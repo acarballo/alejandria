@@ -56,7 +56,7 @@
         () => null,
       );
 
-      const instance = ePub(`/api/books/${bookId}/content`);
+      const instance = ePub(`/api/books/${bookId}/content.epub`, { openAs: 'epub' });
       book = instance;
 
       rendition = instance.renderTo(host, {

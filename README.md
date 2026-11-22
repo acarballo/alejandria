@@ -139,7 +139,7 @@ exponen estáticamente. La descarga anónima y la administración están bloquea
 
 - `/books/[id]/read` · visor con **epub.js**: paginado, botones anterior/siguiente
   y flechas del teclado.
-- El EPUB se sirve en línea con `GET /api/books/:id/content` (requiere sesión).
+- El EPUB se sirve en línea con `GET /api/books/:id/content.epub` (requiere sesión).
 - Progreso por usuario: se guarda el **CFI** y el porcentaje con debounce en
   `PUT /api/me/reading/:bookId`, y se retoma al volver a abrir el libro.
 - `GET /api/me/reading/:bookId` devuelve la posición guardada.

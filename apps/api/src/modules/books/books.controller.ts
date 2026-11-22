@@ -37,7 +37,7 @@ export class BooksController {
     return new StreamableFile(createReadStream(book.filePath));
   }
 
-  @Get(':id/content')
+  @Get(':id/content.epub')
   async content(
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
