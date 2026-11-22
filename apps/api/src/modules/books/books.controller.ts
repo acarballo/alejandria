@@ -36,4 +36,19 @@ export class BooksController {
 
     return new StreamableFile(createReadStream(book.filePath));
   }
+
+  @Get(':id/content')
+  async content(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const book = await this.booksService.getFile(id);
+
+    res.set({
+      'Content-Type': 'application/epub+zip',
+      'Content-Disposition': 'inline',
+    });
+
+    return new StreamableFile(createReadStream(book.filePath));
+  }
 }

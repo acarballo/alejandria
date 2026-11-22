@@ -94,10 +94,10 @@
 
       <div class="actions">
         {#if auth.user}
-          <button class="btn" onclick={download}>Descargar EPUB</button>
-          <span class="muted">La lectura online llegará en la próxima fase.</span>
+          <a class="btn" href={`/books/${book.id}/read`}>Leer online</a>
+          <button class="btn btn-ghost" onclick={download}>Descargar EPUB</button>
         {:else}
-          <a class="btn" href={`/login?redirectTo=/books/${book.id}`}>
+          <a class="btn" href={`/login?redirectTo=/books/${book.id}/read`}>
             Inicia sesión para leer o descargar
           </a>
           <span class="muted">Modo consulta: puedes explorar el catálogo sin cuenta.</span>

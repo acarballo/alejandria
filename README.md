@@ -135,6 +135,15 @@ Requiere sesión:
 Los EPUB se guardan en `LIBRARY_DIR`, **fuera** de `/media`; solo las portadas se
 exponen estáticamente. La descarga anónima y la administración están bloqueadas.
 
+## Lectura online (M6)
+
+- `/books/[id]/read` · visor con **epub.js**: paginado, botones anterior/siguiente
+  y flechas del teclado.
+- El EPUB se sirve en línea con `GET /api/books/:id/content` (requiere sesión).
+- Progreso por usuario: se guarda el **CFI** y el porcentaje con debounce en
+  `PUT /api/me/reading/:bookId`, y se retoma al volver a abrir el libro.
+- `GET /api/me/reading/:bookId` devuelve la posición guardada.
+
 ## Scripts
 
 | Comando                       | Descripción                      |
@@ -168,5 +177,6 @@ antes de ejecutar en producción.
 - **M3** · API de catálogo: listado con filtros/paginación, fichas, autores, series y portadas; EPUB protegido.
 - **M4** · UI de biblioteca: mosaico responsive, búsqueda/filtros, fichas y páginas de autores y series.
 - **M5** · Modo consulta anónimo verificado: catálogo público, EPUB y administración protegidos.
+- **M6** · Visor epub.js y progreso de lectura por usuario (CFI + porcentaje).
 
 Consulta `docs/architecture.md` para el plan por fases.

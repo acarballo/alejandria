@@ -11,6 +11,7 @@ import { AuthorsModule } from './modules/authors/authors.module';
 import { SeriesModule } from './modules/series/series.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { TagsModule } from './modules/tags/tags.module';
+import { ReadingModule } from './modules/reading/reading.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { TagsModule } from './modules/tags/tags.module';
     SeriesModule,
     CategoriesModule,
     TagsModule,
+    ReadingModule,
     HealthModule,
   ],
 })

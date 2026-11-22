@@ -85,6 +85,14 @@ export interface BookDetail extends BookSummary {
   readingPercentage?: number | null;
 }
 
+export interface ReadingProgress {
+  bookId: string;
+  cfi: string | null;
+  percentage: number;
+  status: ReadingStatus;
+  updatedAt?: string;
+}
+
 export interface Paginated<T> {
   items: T[];
   total: number;

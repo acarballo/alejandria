@@ -12,7 +12,8 @@
     "prepare": "svelte-kit sync"
   },
   "dependencies": {
-    "@alejandria/shared": "workspace:*"
+    "@alejandria/shared": "workspace:*",
+    "epubjs": "^0.3.93"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^3.0.8",
