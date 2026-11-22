@@ -54,7 +54,7 @@ Navegador (SvelteKit SPA)
 4. M3 · API de catálogo (filtros, paginación, portada, fichero). ✅
 5. M4 · UI de biblioteca (mosaico, filtros, ficha, autores/series). ✅
 6. M5 · Modo consulta anónimo (listado, búsqueda y fichas sin login; sin leer ni
-   descargar el EPUB).
+   descargar el EPUB). ✅
 7. M6 · Visor epub.js y progreso de lectura.
 8. M7 · Estantes, "por leer" y "leídos".
 9. M8 · `/api/stats` y widget para Homepage.

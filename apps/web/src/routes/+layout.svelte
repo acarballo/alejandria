@@ -41,10 +41,15 @@
       {/if}
     </nav>
     <div class="session">
-      {#if auth.user}
+      {#if auth.loading}
+        <span class="muted">…</span>
+      {:else if auth.user}
         <span class="muted">{auth.user.username}</span>
         <button class="btn btn-ghost" onclick={handleLogout}>Salir</button>
-      {:else if !auth.loading}
+      {:else}
+        <span class="badge muted" title="Puedes explorar el catálogo sin cuenta">
+          Modo consulta
+        </span>
         <a class="btn btn-ghost" href="/login">Entrar</a>
       {/if}
     </div>

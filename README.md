@@ -121,6 +121,20 @@ API (proxy de Vite) y en producción las sirve Nginx con caché inmutable.
 
 La consulta es **anónima**; descargar el EPUB requiere iniciar sesión.
 
+## Modo consulta anónimo (M5)
+
+Sin sesión se puede navegar la biblioteca, buscar, filtrar y consultar fichas,
+autores, series y portadas. La cabecera muestra **"Modo consulta"** con acceso a
+**Entrar**.
+
+Requiere sesión:
+
+- Leer o descargar el EPUB (`GET /api/books/:id/file` → `401`).
+- Gestionar usuarios (`/api/users`) e importar (`/api/import/*`).
+
+Los EPUB se guardan en `LIBRARY_DIR`, **fuera** de `/media`; solo las portadas se
+exponen estáticamente. La descarga anónima y la administración están bloqueadas.
+
 ## Scripts
 
 | Comando                       | Descripción                      |
@@ -153,5 +167,6 @@ antes de ejecutar en producción.
 - **M2** · Importación por carpeta vigilada y subida web, parser OPF, dedupe y miniaturas.
 - **M3** · API de catálogo: listado con filtros/paginación, fichas, autores, series y portadas; EPUB protegido.
 - **M4** · UI de biblioteca: mosaico responsive, búsqueda/filtros, fichas y páginas de autores y series.
+- **M5** · Modo consulta anónimo verificado: catálogo público, EPUB y administración protegidos.
 
 Consulta `docs/architecture.md` para el plan por fases.
