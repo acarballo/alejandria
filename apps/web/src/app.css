@@ -587,6 +587,39 @@ select:focus {
   justify-content: center;
 }
 
+.section {
+  margin-top: 2.25rem;
+}
+
+.section h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+}
+
+.reading-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+}
+
+.reading-panel .filters {
+  margin-bottom: 0;
+}
+
+.shelf-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.shelf-item .chip {
+  align-self: flex-start;
+}
+
 @media (max-width: 720px) {
   .book-detail {
     grid-template-columns: 1fr;

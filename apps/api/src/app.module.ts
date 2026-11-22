@@ -12,6 +12,7 @@ import { SeriesModule } from './modules/series/series.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { TagsModule } from './modules/tags/tags.module';
 import { ReadingModule } from './modules/reading/reading.module';
+import { ShelvesModule } from './modules/shelves/shelves.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { ReadingModule } from './modules/reading/reading.module';
     CategoriesModule,
     TagsModule,
     ReadingModule,
+    ShelvesModule,
     HealthModule,
   ],
 })

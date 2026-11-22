@@ -1,18 +1,42 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import type { BookDetail } from '@alejandria/shared';
+  import type {
+    BookDetail,
+    ReadingProgress,
+    ReadingStatus,
+    ShelfSummary,
+  } from '@alejandria/shared';
   import { catalogApi } from '$lib/api/catalog';
+  import { libraryApi } from '$lib/api/library';
   import CoverImage from '$lib/components/CoverImage.svelte';
   import { auth } from '$lib/stores/auth.svelte';
+
+  const STATUS_OPTIONS: Array<{ value: ReadingStatus; label: string }> = [
+    { value: 'WANT_TO_READ', label: 'Por leer' },
+    { value: 'READING', label: 'Leyendo' },
+    { value: 'READ', label: 'Leído' },
+    { value: 'UNREAD', label: 'Sin empezar' },
+  ];
 
   let book = $state<BookDetail | null>(null);
   let loading = $state(true);
   let error = $state<string | null>(null);
   let requestToken = 0;
 
+  let progress = $state<ReadingProgress | null>(null);
+  let shelves = $state<ShelfSummary[]>([]);
+  let selectedShelf = $state('');
+  let shelfMessage = $state<string | null>(null);
+  let statusError = $state<string | null>(null);
+
   onMount(() => {
-    void auth.load();
+    void (async () => {
+      await auth.load();
+      if (auth.user) {
+        await Promise.all([loadProgress(), loadShelves()]);
+      }
+    })();
   });
 
   $effect(() => {
@@ -37,6 +61,57 @@
         if (token === requestToken) loading = false;
       });
   });
+
+  async function loadProgress(): Promise<void> {
+    const id = page.params.id;
+    if (!id) return;
+    progress = await libraryApi.readingProgress(id).catch(() => null);
+  }
+
+  async function loadShelves(): Promise<void> {
+    const value = await libraryApi.shelves().catch(() => []);
+    shelves = value;
+    if (!selectedShelf && value.length > 0) {
+      selectedShelf = value[0].id;
+    }
+  }
+
+  async function setStatus(status: ReadingStatus): Promise<void> {
+    if (!book) return;
+    statusError = null;
+
+    try {
+      progress = await libraryApi.setReading(book.id, { status });
+    } catch (cause) {
+      statusError = cause instanceof Error ? cause.message : 'No se pudo actualizar el estado';
+    }
+  }
+
+  async function clearStatus(): Promise<void> {
+    if (!book) return;
+    statusError = null;
+
+    try {
+      await libraryApi.clearReading(book.id);
+      progress = null;
+    } catch (cause) {
+      statusError = cause instanceof Error ? cause.message : 'No se pudo quitar el estado';
+    }
+  }
+
+  async function addToShelf(): Promise<void> {
+    if (!book || !selectedShelf) return;
+    shelfMessage = null;
+
+    try {
+      await libraryApi.addToShelf(selectedShelf, book.id);
+      const shelf = shelves.find((item) => item.id === selectedShelf);
+      shelfMessage = shelf ? `Añadido a «${shelf.name}»` : 'Añadido al estante';
+      await loadShelves();
+    } catch (cause) {
+      shelfMessage = cause instanceof Error ? cause.message : 'No se pudo añadir al estante';
+    }
+  }
 
   function formatDate(value?: string | null): string | null {
     if (!value) return null;
@@ -103,6 +178,50 @@
           <span class="muted">Modo consulta: puedes explorar el catálogo sin cuenta.</span>
         {/if}
       </div>
+
+      {#if auth.user}
+        <div class="reading-panel">
+          <div class="filters">
+            <span class="muted">Mi lectura:</span>
+            {#each STATUS_OPTIONS as option (option.value)}
+              <button
+                class="chip"
+                class:active={progress?.status === option.value}
+                onclick={() => setStatus(option.value)}
+              >
+                {option.label}
+              </button>
+            {/each}
+            {#if progress}
+              <button class="chip chip-clear" onclick={clearStatus}>Quitar</button>
+            {/if}
+          </div>
+
+          {#if statusError}
+            <p class="error">{statusError}</p>
+          {/if}
+
+          <div class="filters">
+            {#if shelves.length > 0}
+              <select class="select" bind:value={selectedShelf} aria-label="Estante">
+                {#each shelves as shelf (shelf.id)}
+                  <option value={shelf.id}>{shelf.name}</option>
+                {/each}
+              </select>
+              <button class="btn btn-ghost" onclick={addToShelf} disabled={!selectedShelf}>
+                Añadir a estante
+              </button>
+            {:else}
+              <span class="muted">
+                Aún no tienes estantes. <a href="/mi-biblioteca">Crea uno</a>.
+              </span>
+            {/if}
+            {#if shelfMessage}
+              <span class="muted">{shelfMessage}</span>
+            {/if}
+          </div>
+        </div>
+      {/if}
 
       <dl class="meta">
         {#if book.publisher}

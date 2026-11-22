@@ -93,6 +93,23 @@ export interface ReadingProgress {
   updatedAt?: string;
 }
 
+export interface ReadingBook extends BookSummary {
+  readingStatus: ReadingStatus;
+  readingPercentage: number;
+}
+
+export interface ShelfSummary {
+  id: string;
+  name: string;
+  description?: string | null;
+  isPublic: boolean;
+  bookCount: number;
+}
+
+export interface ShelfDetail extends ShelfSummary {
+  books: Paginated<BookSummary>;
+}
+
 export interface Paginated<T> {
   items: T[];
   total: number;

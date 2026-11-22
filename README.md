@@ -144,6 +144,21 @@ exponen estáticamente. La descarga anónima y la administración están bloquea
   `PUT /api/me/reading/:bookId`, y se retoma al volver a abrir el libro.
 - `GET /api/me/reading/:bookId` devuelve la posición guardada.
 
+## Mi biblioteca (M7)
+
+Requiere sesión. En `/mi-biblioteca`:
+
+- Listas por estado, paginadas: **Por leer**, **Leyendo**, **Leídos** y **Sin empezar**.
+- **Estantes personalizados**: crear, abrir y eliminar; añadir o quitar libros.
+- En la ficha de cada libro: marcar el estado de lectura y añadir a un estante.
+
+> "Por leer" es el nombre elegido para la lista de próximas lecturas; está
+> centralizado en la UI, así que se puede renombrar fácilmente (p. ej. "Quiero
+> leer" o "Próximas lecturas").
+
+API: `GET/PUT/DELETE /api/me/reading` y `/api/me/reading/:bookId`; `GET/POST/PATCH/DELETE /api/me/shelves`
+y `POST/DELETE /api/me/shelves/:id/books`.
+
 ## Scripts
 
 | Comando                       | Descripción                      |
@@ -178,5 +193,6 @@ antes de ejecutar en producción.
 - **M4** · UI de biblioteca: mosaico responsive, búsqueda/filtros, fichas y páginas de autores y series.
 - **M5** · Modo consulta anónimo verificado: catálogo público, EPUB y administración protegidos.
 - **M6** · Visor epub.js y progreso de lectura por usuario (CFI + porcentaje).
+- **M7** · Mi biblioteca: listas por estado, estantes personalizados y acciones en la ficha.
 
 Consulta `docs/architecture.md` para el plan por fases.

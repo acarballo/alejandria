@@ -31,6 +31,14 @@
       <a href="/series" aria-current={page.url.pathname.startsWith('/series') ? 'page' : undefined}>
         Series
       </a>
+      {#if auth.user}
+        <a
+          href="/mi-biblioteca"
+          aria-current={page.url.pathname.startsWith('/mi-biblioteca') ? 'page' : undefined}
+        >
+          Mi biblioteca
+        </a>
+      {/if}
       {#if auth.isAdmin}
         <a
           href="/admin/users"
