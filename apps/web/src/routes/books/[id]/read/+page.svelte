@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import ePub, { type Book, type Location, type Rendition } from 'epubjs';
+  import ePub, { type Book, type Location, type NavItem, type Rendition } from 'epubjs';
   import type { ReadingProgress } from '@alejandria/shared';
   import { apiFetch } from '$lib/api/client';
   import { auth } from '$lib/stores/auth.svelte';
@@ -18,6 +18,17 @@
   let locationsReady = false;
   let currentCfi: string | null = null;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  interface TocEntry {
+    key: string;
+    href: string;
+    label: string;
+    depth: number;
+  }
+
+  let toc = $state<TocEntry[]>([]);
+  let tocOpen = $state(false);
+  let currentHref = $state<string | null>(null);
 
   onMount(() => {
     window.addEventListener('keydown', handleKeydown);
@@ -82,6 +93,12 @@
         })
         .catch(() => {});
 
+      void instance.loaded.navigation
+        .then((navigation) => {
+          toc = flattenToc(navigation.toc);
+        })
+        .catch(() => {});
+
       void instance.locations
         .generate(1200)
         .then(() => {
@@ -97,6 +114,7 @@
   function handleRelocated(location: Location): void {
     const start = location.start;
     currentCfi = start.cfi ?? currentCfi;
+    currentHref = start.href;
 
     let value = -1;
     if (locationsReady && book) {
@@ -146,8 +164,45 @@
   }
 
   function handleKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && tocOpen) {
+      tocOpen = false;
+      return;
+    }
+
     if (event.key === 'ArrowLeft') prev();
     else if (event.key === 'ArrowRight') next();
+  }
+
+  function flattenToc(items: NavItem[], depth = 0): TocEntry[] {
+    const entries: TocEntry[] = [];
+
+    for (const item of items) {
+      const label = (item.label ?? '').replace(/\s+/g, ' ').trim();
+      if (item.href) {
+        entries.push({
+          key: `${entries.length}-${item.id ?? item.href}`,
+          href: item.href,
+          label: label || 'Sin título',
+          depth,
+        });
+      }
+
+      if (item.subitems?.length) {
+        entries.push(...flattenToc(item.subitems, depth + 1));
+      }
+    }
+
+    return entries;
+  }
+
+  function goToChapter(href: string): void {
+    tocOpen = false;
+    void rendition?.display(href);
+  }
+
+  function isCurrentChapter(href: string): boolean {
+    const current = currentHref?.split('#')[0];
+    return Boolean(current) && current === href.split('#')[0];
   }
 
   function download(): void {
@@ -165,6 +220,9 @@
     <a class="back" href={`/books/${page.params.id}`}>← Ficha</a>
     <span class="reader-title">{title}</span>
     <span class="muted">{percentage}%</span>
+    <button class="btn btn-ghost" onclick={() => (tocOpen = !tocOpen)} aria-expanded={tocOpen}>
+      Capítulos
+    </button>
     <div class="reader-nav">
       <button class="btn btn-ghost" onclick={prev} aria-label="Página anterior">Anterior</button>
       <button class="btn btn-ghost" onclick={next} aria-label="Página siguiente">Siguiente</button>
@@ -177,6 +235,33 @@
   {/if}
 
   <div class="reader-stage">
+    {#if tocOpen}
+      <nav class="toc-panel" aria-label="Índice de capítulos">
+        <div class="toc-head">
+          <strong>Capítulos</strong>
+          <button class="chip" onclick={() => (tocOpen = false)}>Cerrar</button>
+        </div>
+
+        {#if toc.length === 0}
+          <p class="muted">Este EPUB no incluye un índice navegable.</p>
+        {:else}
+          <ul class="toc-list">
+            {#each toc as entry (entry.key)}
+              <li style={`padding-left: ${entry.depth * 0.85}rem`}>
+                <button
+                  class="toc-item"
+                  class:active={isCurrentChapter(entry.href)}
+                  onclick={() => goToChapter(entry.href)}
+                >
+                  {entry.label}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </nav>
+    {/if}
+
     {#if loading && !error}
       <p class="reader-loading muted">Abriendo libro…</p>
     {/if}
