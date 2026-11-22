@@ -1,0 +1,85 @@
+export type UserRole = 'ADMIN' | 'READER';
+
+export type AuthorRole = 'AUTHOR' | 'TRANSLATOR' | 'ILLUSTRATOR' | 'EDITOR';
+
+export type ReadingStatus = 'UNREAD' | 'WANT_TO_READ' | 'READING' | 'READ';
+
+export type CategoryStandard = 'THEMA' | 'BISAC';
+
+export interface AuthorSummary {
+  id: string;
+  name: string;
+}
+
+export interface SeriesSummary {
+  id: string;
+  name: string;
+}
+
+export interface BookAuthorSummary {
+  author: AuthorSummary;
+  role: AuthorRole;
+}
+
+export interface BookSummary {
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  authors: BookAuthorSummary[];
+  series?: (SeriesSummary & { index?: number | null }) | null;
+  coverUrl?: string | null;
+}
+
+export interface CategorySummary {
+  id: string;
+  name: string;
+  slug: string;
+  code?: string | null;
+}
+
+export interface TagSummary {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface BookDetail extends BookSummary {
+  isbn13?: string | null;
+  language?: string | null;
+  publisher?: string | null;
+  publishedDate?: string | null;
+  description?: string | null;
+  pageCount?: number | null;
+  categories: CategorySummary[];
+  tags: TagSummary[];
+  readingStatus?: ReadingStatus | null;
+  readingPercentage?: number | null;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface LibraryStats {
+  books: number;
+  authors: number;
+  categories: number;
+  series: number;
+  recentlyAdded?: BookSummary[];
+}
+
+export interface ApiErrorBody {
+  statusCode: number;
+  message: string | string[];
+  error?: string;
+}
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  username: string;
+  role: UserRole;
+}

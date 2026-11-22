@@ -1,0 +1,57 @@
+# Arquitectura de Alejandría
+
+## Visión general
+
+Aplicación cliente-servidor para gestionar una biblioteca personal de ePubs.
+El frontend es una SPA estática; el backend expone una API REST; MariaDB guarda
+los datos y las portadas/miniaturas viven en el sistema de ficheros.
+
+```
+Navegador (SvelteKit SPA)
+        │  HTTP /api
+        ▼
+      Nginx ── /media ──► sistema de ficheros (portadas WebP)
+        │  proxy
+        ▼
+   NestJS (API REST) ──► MariaDB
+        ▲
+        │ watcher de carpeta + subida web
+   Biblioteca EPUB
+```
+
+## Stack
+
+| Capa | Tecnología |
+| --- | --- |
+| Frontend | Svelte 5 + SvelteKit (adapter-static) + Vite + TypeScript |
+| Backend | Node.js + NestJS + Prisma |
+| Base de datos | MariaDB 11 |
+| Visor EPUB | epub.js |
+| Imágenes | sharp (generación de miniaturas WebP) |
+| Despliegue | LXC (Debian/Ubuntu) con systemd + Nginx |
+
+## Decisiones clave
+
+- **Monorepo pnpm** con `apps/api`, `apps/web` y `packages/shared`.
+- **Sesión** mediante JWT en cookie HttpOnly (se implementa en M1).
+- **Importación** por carpeta vigilada (`chokidar`) y subida web (`multipart`).
+- **Autores** normalizados por `normalized_key` (sin acentos, minúsculas) con
+  `sort_name` tipo `Apellido, Nombre`; fusión manual de duplicados en admin.
+- **Categorías** con vocabulario controlado Thema + tags libres.
+- **Miniaturas** generadas al importar en dos tamaños (200 px y 400 px) y
+  servidas por Nginx con caché inmutable.
+- **Estados de lectura** por usuario: no leído, por leer, leyendo, leído, con CFI
+  para retomar la lectura.
+
+## Fases
+
+1. M0 · Bootstrap del monorepo, esquema y migración inicial.
+2. M1 · Autenticación y usuarios (roles admin/reader).
+3. M2 · Importación (watcher + upload + parser OPF + miniaturas).
+4. M3 · API de catálogo (filtros, paginación, portada, fichero).
+5. M4 · UI de biblioteca (mosaico, filtros, ficha, autores/series).
+6. M5 · Visor epub.js y progreso de lectura.
+7. M6 · Estantes, "por leer" y "leídos".
+8. M7 · `/api/stats` y widget para Homepage.
+9. M8 · `install.sh`, systemd y Nginx.
+10. M9 · Flujo GitHub (issues, ramas, PR) y CI.

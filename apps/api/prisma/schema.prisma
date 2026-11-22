@@ -1,0 +1,271 @@
+// Esquema de datos de Alejandría
+// Motor: MariaDB (provider "mysql")
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  READER
+}
+
+enum AuthorRole {
+  AUTHOR
+  TRANSLATOR
+  ILLUSTRATOR
+  EDITOR
+}
+
+enum ExternalIdSource {
+  VIAF
+  OPENLIBRARY
+  WIKIDATA
+}
+
+enum CategoryStandard {
+  THEMA
+  BISAC
+}
+
+enum ReadingStatus {
+  UNREAD
+  WANT_TO_READ
+  READING
+  READ
+}
+
+enum ImportSource {
+  WATCH
+  UPLOAD
+}
+
+enum ImportStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+  SKIPPED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(READER)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  shelves       Shelf[]
+  readingStates ReadingState[]
+  addedBooks    Book[]         @relation("AddedBy")
+
+  @@map("users")
+}
+
+model Author {
+  id            String   @id @default(cuid())
+  name          String
+  sortName      String?  @map("sort_name")
+  normalizedKey String   @unique @map("normalized_key")
+  bio           String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  externalIds AuthorExternalId[]
+  books       BookAuthor[]
+
+  @@index([name])
+  @@map("authors")
+}
+
+model AuthorExternalId {
+  id         String           @id @default(cuid())
+  authorId   String           @map("author_id")
+  source     ExternalIdSource
+  externalId String           @map("external_id")
+
+  author Author @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@unique([source, externalId])
+  @@index([authorId])
+  @@map("author_external_ids")
+}
+
+model Series {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  sortName  String?  @map("sort_name")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  books Book[]
+
+  @@map("series")
+}
+
+model Book {
+  id            String    @id @default(cuid())
+  title         String
+  sortTitle     String?   @map("sort_title")
+  subtitle      String?
+  seriesId      String?   @map("series_id")
+  seriesIndex   Decimal?  @map("series_index") @db.Decimal(6, 2)
+  isbn13        String?   @map("isbn13")
+  language      String?
+  publisher     String?
+  publishedDate DateTime? @map("published_date")
+  description   String?   @db.Text
+  pageCount     Int?      @map("page_count")
+  coverHash     String?   @map("cover_hash")
+  filePath      String    @map("file_path") @db.Text
+  fileSha256    String    @unique @map("file_sha256")
+  addedById     String?   @map("added_by_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  series        Series?        @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  addedBy       User?          @relation("AddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  authors       BookAuthor[]
+  categories    BookCategory[]
+  tags          BookTag[]
+  shelves       ShelfBook[]
+  readingStates ReadingState[]
+
+  @@index([seriesId])
+  @@index([title])
+  @@index([addedById])
+  @@map("books")
+}
+
+model BookAuthor {
+  bookId   String     @map("book_id")
+  authorId String     @map("author_id")
+  role     AuthorRole @default(AUTHOR)
+  position Int        @default(0)
+
+  book   Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  author Author @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, authorId, role])
+  @@index([authorId])
+  @@map("book_authors")
+}
+
+model Category {
+  id       String           @id @default(cuid())
+  parentId String?          @map("parent_id")
+  standard CategoryStandard @default(THEMA)
+  code     String?
+  name     String
+  slug     String           @unique
+
+  parent   Category?      @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[]     @relation("CategoryTree")
+  books    BookCategory[]
+
+  @@index([parentId])
+  @@index([standard])
+  @@map("categories")
+}
+
+model BookCategory {
+  bookId     String @map("book_id")
+  categoryId String @map("category_id")
+
+  book     Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, categoryId])
+  @@index([categoryId])
+  @@map("book_categories")
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  books BookTag[]
+
+  @@map("tags")
+}
+
+model BookTag {
+  bookId String @map("book_id")
+  tagId  String @map("tag_id")
+
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, tagId])
+  @@index([tagId])
+  @@map("book_tags")
+}
+
+model Shelf {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  name        String
+  description String?  @db.Text
+  isPublic    Boolean  @default(false) @map("is_public")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  books ShelfBook[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("shelves")
+}
+
+model ShelfBook {
+  shelfId String   @map("shelf_id")
+  bookId  String   @map("book_id")
+  position Int     @default(0)
+  addedAt DateTime @default(now()) @map("added_at")
+
+  shelf Shelf @relation(fields: [shelfId], references: [id], onDelete: Cascade)
+  book  Book  @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([shelfId, bookId])
+  @@index([bookId])
+  @@map("shelf_books")
+}
+
+model ReadingState {
+  userId     String        @map("user_id")
+  bookId     String        @map("book_id")
+  status     ReadingStatus @default(UNREAD)
+  cfi        String?       @db.Text
+  percentage Float         @default(0)
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([userId, bookId])
+  @@index([bookId])
+  @@index([status])
+  @@map("reading_states")
+}
+
+model ImportJob {
+  id         String       @id @default(cuid())
+  source     ImportSource
+  path       String       @db.Text
+  status     ImportStatus @default(PENDING)
+  message    String?      @db.Text
+  createdAt  DateTime     @default(now()) @map("created_at")
+  finishedAt DateTime?    @map("finished_at")
+
+  @@index([status])
+  @@map("import_jobs")
+}

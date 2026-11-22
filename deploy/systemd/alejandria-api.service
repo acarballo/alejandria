@@ -1,0 +1,19 @@
+[Unit]
+Description=Alejandría API (NestJS)
+After=network.target mariadb.service
+Wants=mariadb.service
+
+[Service]
+Type=simple
+User=alejandria
+Group=alejandria
+WorkingDirectory=/srv/alejandria/app/apps/api
+EnvironmentFile=/srv/alejandria/app/.env
+ExecStart=/usr/bin/node dist/main.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
