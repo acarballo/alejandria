@@ -27,6 +27,10 @@ export class ListBooksQueryDto {
   tag?: string;
 
   @IsOptional()
+  @IsString()
+  language?: string;
+
+  @IsOptional()
   @IsIn([...SORTS])
   sort?: BookSort = 'recent';
 

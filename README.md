@@ -162,13 +162,14 @@ ejecución del reescan sigue estando en **Ajustes → Mantenimiento**.
 
 Endpoints **públicos** (sin sesión, modo consulta):
 
-| Endpoint                                    | Descripción                                                                                                                |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/books`                            | Listado paginado con `search`, `author`, `series`, `category`, `tag`, `sort` (`recent`/`title`/`series`), `page` y `limit` |
-| `GET /api/books/:id`                        | Ficha del libro                                                                                                            |
-| `GET /api/authors` · `GET /api/authors/:id` | Autores y libros del autor                                                                                                 |
-| `GET /api/series` · `GET /api/series/:id`   | Series y libros de la serie                                                                                                |
-| `GET /api/categories` · `GET /api/tags`     | Categorías y etiquetas con recuento                                                                                        |
+| Endpoint                                    | Descripción                                                                                                                            |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/books`                            | Listado paginado con `search`, `author`, `series`, `category`, `tag`, `language`, `sort` (`recent`/`title`/`series`), `page` y `limit` |
+| `GET /api/books/:id`                        | Ficha del libro                                                                                                                        |
+| `GET /api/authors` · `GET /api/authors/:id` | Autores y libros del autor                                                                                                             |
+| `GET /api/series` · `GET /api/series/:id`   | Series y libros de la serie                                                                                                            |
+| `GET /api/categories` · `GET /api/tags`     | Categorías y etiquetas con recuento                                                                                                    |
+| `GET /api/languages`                        | Idiomas disponibles con recuento (normaliza `spa`/`es` → `es`)                                                                         |
 
 Protegido (requiere sesión): `GET /api/books/:id/file` (descarga del EPUB).
 

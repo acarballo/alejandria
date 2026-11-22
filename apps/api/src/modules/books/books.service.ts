@@ -1,11 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { BookDetail, BookSummary, Paginated } from '@alejandria/shared';
+import type { BookDetail, BookSummary, LanguageOption, Paginated } from '@alejandria/shared';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { toBookDetail, toBookSummary } from './book.mapper';
+import { canonicalLanguage, languageVariants } from './language';
 import { ListBooksQueryDto } from './dto/list-books-query.dto';
 
 const SUMMARY_INCLUDE = {
@@ -66,6 +67,25 @@ export class BooksService {
     return toBookDetail(book, this.coverUrl);
   }
 
+  async languages(): Promise<LanguageOption[]> {
+    const rows = await this.prisma.book.groupBy({
+      by: ['language'],
+      where: { language: { not: null } },
+      _count: { _all: true },
+    });
+
+    const merged = new Map<string, number>();
+    for (const row of rows) {
+      const canonical = canonicalLanguage(row.language);
+      if (!canonical) continue;
+      merged.set(canonical, (merged.get(canonical) ?? 0) + row._count._all);
+    }
+
+    return [...merged.entries()]
+      .map(([code, bookCount]) => ({ code, bookCount }))
+      .sort((a, b) => b.bookCount - a.bookCount || a.code.localeCompare(b.code));
+  }
+
   async getFile(id: string): Promise<{ filePath: string; title: string }> {
     const book = await this.prisma.book.findUnique({
       where: { id },
@@ -114,6 +134,16 @@ export class BooksService {
 
     if (query.tag) {
       filters.push({ tags: { some: { tag: { slug: query.tag } } } });
+    }
+
+    if (query.language) {
+      const canonical = canonicalLanguage(query.language);
+      if (canonical) {
+        const variants = languageVariants(canonical);
+        filters.push({
+          OR: [{ language: { in: variants } }, { language: { startsWith: `${canonical}-` } }],
+        });
+      }
     }
 
     return filters.length > 0 ? { AND: filters } : {};

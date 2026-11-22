@@ -63,6 +63,11 @@ export interface TagSummaryWithCount extends TagSummary {
   bookCount: number;
 }
 
+export interface LanguageOption {
+  code: string;
+  bookCount: number;
+}
+
 export interface AuthorDetail extends AuthorSummaryWithCount {
   bio?: string | null;
   books: Paginated<BookSummary>;

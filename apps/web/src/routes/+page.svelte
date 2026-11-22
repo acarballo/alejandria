@@ -5,6 +5,7 @@
   import type {
     BookSummary,
     CategorySummaryWithCount,
+    LanguageOption,
     Paginated,
     TagSummaryWithCount,
   } from '@alejandria/shared';
@@ -20,6 +21,7 @@
   const search = $derived(params.get('search') ?? '');
   const tag = $derived(params.get('tag') ?? '');
   const category = $derived(params.get('category') ?? '');
+  const language = $derived(params.get('language') ?? '');
   const sort = $derived((params.get('sort') as Sort | null) ?? 'recent');
   const currentPage = $derived(Math.max(1, Number(params.get('page') ?? '1') || 1));
 
@@ -29,6 +31,7 @@
   let error = $state<string | null>(null);
   let categories = $state<CategorySummaryWithCount[]>([]);
   let tags = $state<TagSummaryWithCount[]>([]);
+  let languages = $state<LanguageOption[]>([]);
   let requestToken = 0;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let lastUrlSearch = '';
@@ -41,6 +44,10 @@
     void catalogApi
       .tags()
       .then((value) => (tags = value))
+      .catch(() => {});
+    void catalogApi
+      .languages()
+      .then((value) => (languages = value))
       .catch(() => {});
   });
 
@@ -66,7 +73,7 @@
     error = null;
 
     catalogApi
-      .books({ search, tag, category, sort, page: currentPage, limit: LIMIT })
+      .books({ search, tag, category, language, sort, page: currentPage, limit: LIMIT })
       .then((value) => {
         if (token === requestToken) books = value;
       })
@@ -110,9 +117,27 @@
     updateQuery({ category: value || undefined }, true);
   }
 
+  function changeLanguage(value: string): void {
+    updateQuery({ language: value || undefined }, true);
+  }
+
+  let languageNames: Intl.DisplayNames | undefined;
+  function languageLabel(code: string): string {
+    try {
+      languageNames ??= new Intl.DisplayNames(['es'], { type: 'language' });
+      const name = languageNames.of(code) ?? code;
+      return name.charAt(0).toUpperCase() + name.slice(1);
+    } catch {
+      return code;
+    }
+  }
+
   function clearFilters(): void {
     searchInput = '';
-    updateQuery({ search: undefined, tag: undefined, category: undefined }, true);
+    updateQuery(
+      { search: undefined, tag: undefined, category: undefined, language: undefined },
+      true,
+    );
   }
 </script>
 
@@ -152,7 +177,7 @@
   </select>
 </div>
 
-{#if tags.length > 0 || search || tag || category}
+{#if tags.length > 0 || languages.length > 0 || search || tag || category || language}
   <div class="filters">
     {#each tags as entry (entry.id)}
       <button class="chip" class:active={tag === entry.slug} onclick={() => toggleTag(entry.slug)}>
@@ -174,7 +199,21 @@
       </select>
     {/if}
 
-    {#if search || tag || category}
+    {#if languages.length > 0}
+      <select
+        class="select"
+        aria-label="Idioma"
+        value={language}
+        onchange={(event) => changeLanguage(event.currentTarget.value)}
+      >
+        <option value="">Todos los idiomas</option>
+        {#each languages as entry (entry.code)}
+          <option value={entry.code}>{languageLabel(entry.code)} · {entry.bookCount}</option>
+        {/each}
+      </select>
+    {/if}
+
+    {#if search || tag || category || language}
       <button class="chip chip-clear" onclick={clearFilters}>Limpiar filtros</button>
     {/if}
   </div>
