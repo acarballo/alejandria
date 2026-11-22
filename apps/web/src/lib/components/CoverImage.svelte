@@ -1,0 +1,35 @@
+<script lang="ts">
+  let { src = null, alt = '' }: { src?: string | null; alt?: string } = $props();
+
+  const srcset = $derived(
+    src ? `${src} 200w, ${src.replace('-sm.webp', '-md.webp')} 400w` : undefined,
+  );
+</script>
+
+<div class="cover">
+  {#if src}
+    <img
+      {src}
+      {alt}
+      {srcset}
+      sizes="(max-width: 600px) 45vw, 180px"
+      loading="lazy"
+      decoding="async"
+    />
+  {:else}
+    <div class="cover-placeholder" aria-label="Sin portada">
+      <svg
+        width="40"
+        height="40"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
+        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5V5.5Z" />
+        <path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5Z" />
+      </svg>
+    </div>
+  {/if}
+</div>

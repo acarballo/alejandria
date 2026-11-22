@@ -22,6 +22,15 @@
     <a class="brand" href="/">Alejandría</a>
     <nav>
       <a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Biblioteca</a>
+      <a
+        href="/authors"
+        aria-current={page.url.pathname.startsWith('/authors') ? 'page' : undefined}
+      >
+        Autores
+      </a>
+      <a href="/series" aria-current={page.url.pathname.startsWith('/series') ? 'page' : undefined}>
+        Series
+      </a>
       {#if auth.isAdmin}
         <a
           href="/admin/users"

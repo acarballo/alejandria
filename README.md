@@ -111,6 +111,16 @@ Protegido (requiere sesión): `GET /api/books/:id/file` (descarga del EPUB).
 Las portadas se sirven desde `/media/covers/...`: en desarrollo las publica la
 API (proxy de Vite) y en producción las sirve Nginx con caché inmutable.
 
+## Interfaz web (M4)
+
+- `/` · mosaico de biblioteca con búsqueda, orden y filtros por etiqueta/categoría, con paginación.
+- `/books/[id]` · ficha con metadatos, autores, serie, etiquetas y sinopsis.
+- `/authors` y `/authors/[id]` · autores y sus libros.
+- `/series` y `/series/[id]` · series y sus libros ordenados por número.
+- Portadas con `loading="lazy"`, `srcset` (200/400 px) y relación de aspecto fija para evitar saltos.
+
+La consulta es **anónima**; descargar el EPUB requiere iniciar sesión.
+
 ## Scripts
 
 | Comando                       | Descripción                      |
@@ -142,5 +152,6 @@ antes de ejecutar en producción.
 - **M1** · Autenticación con cookie HttpOnly, roles admin/reader y gestión de usuarios.
 - **M2** · Importación por carpeta vigilada y subida web, parser OPF, dedupe y miniaturas.
 - **M3** · API de catálogo: listado con filtros/paginación, fichas, autores, series y portadas; EPUB protegido.
+- **M4** · UI de biblioteca: mosaico responsive, búsqueda/filtros, fichas y páginas de autores y series.
 
 Consulta `docs/architecture.md` para el plan por fases.
