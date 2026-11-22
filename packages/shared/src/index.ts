@@ -156,3 +156,29 @@ export interface RescanState {
   finishedAt: string | null;
   lastError: string | null;
 }
+
+export interface NormalizeMove {
+  bookId: string;
+  title: string;
+  from: string;
+  to: string;
+}
+
+export interface NormalizePlan {
+  total: number;
+  moves: NormalizeMove[];
+  unchanged: number;
+  errors: string[];
+}
+
+export interface NormalizeState {
+  running: boolean;
+  total: number;
+  processed: number;
+  moved: number;
+  unchanged: number;
+  failed: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  lastError: string | null;
+}

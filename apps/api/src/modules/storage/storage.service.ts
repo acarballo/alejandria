@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { SettingsService } from '../settings/settings.service';
@@ -103,10 +103,62 @@ export class StorageService implements OnModuleInit {
       await sharp(cover).rotate().jpeg({ quality: 85 }).toFile(path.join(directory, 'cover.jpg'));
     }
 
+    await this.writeOpf(directory, opf);
+  }
+
+  async writeOpf(directory: string, opf: string): Promise<void> {
     const destination = path.join(directory, 'metadata.opf');
     const temporary = `${destination}.tmp`;
     await writeFile(temporary, opf, 'utf8');
     await rename(temporary, destination);
+  }
+
+  async writeCoverJpegFromHash(coverHash: string, directory: string): Promise<boolean> {
+    for (const size of ['md', 'sm']) {
+      const webp = path.join(this.coverDir, `${coverHash}-${size}.webp`);
+      if (!(await this.pathExists(webp))) continue;
+
+      await sharp(webp).jpeg({ quality: 85 }).toFile(path.join(directory, 'cover.jpg'));
+      return true;
+    }
+
+    return false;
+  }
+
+  async moveCoverAsJpeg(sourcePath: string, directory: string): Promise<void> {
+    const destination = path.join(directory, 'cover.jpg');
+    if (path.resolve(sourcePath) === path.resolve(destination)) {
+      return;
+    }
+
+    await sharp(sourcePath).rotate().jpeg({ quality: 85 }).toFile(destination);
+    await unlink(sourcePath);
+  }
+
+  async movePath(sourcePath: string, destinationPath: string): Promise<void> {
+    try {
+      await rename(sourcePath, destinationPath);
+    } catch {
+      await copyFile(sourcePath, destinationPath);
+      await unlink(sourcePath);
+    }
+  }
+
+  async pathExists(target: string): Promise<boolean> {
+    try {
+      await access(target);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async removeEmptyDirectory(directory: string): Promise<void> {
+    try {
+      await rmdir(directory);
+    } catch {
+      // El directorio no está vacío o no existe.
+    }
   }
 
   async writeCoverVariants(cover: Buffer, key: string): Promise<string> {

@@ -1,4 +1,4 @@
-import type { RescanState } from '@alejandria/shared';
+import type { NormalizePlan, NormalizeState, RescanState } from '@alejandria/shared';
 import { apiFetch } from './client';
 
 export const importApi = {
@@ -9,4 +9,17 @@ export const importApi = {
       body: JSON.stringify({ path: path || undefined }),
     }),
   rescanState: () => apiFetch<RescanState>('/import/rescan'),
+  normalizePreview: (path?: string) =>
+    apiFetch<NormalizePlan>('/import/normalize/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: path || undefined }),
+    }),
+  normalizeApply: (path?: string) =>
+    apiFetch<NormalizeState>('/import/normalize/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: path || undefined }),
+    }),
+  normalizeState: () => apiFetch<NormalizeState>('/import/normalize'),
 };

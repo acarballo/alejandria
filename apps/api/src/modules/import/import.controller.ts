@@ -10,18 +10,23 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { ImportJob } from '@prisma/client';
-import type { RescanState, SessionUser } from '@alejandria/shared';
+import type { NormalizePlan, NormalizeState, RescanState, SessionUser } from '@alejandria/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ImportService } from './import.service';
+import { NormalizeService } from './normalize.service';
 import { StartRescanDto } from './dto/start-rescan.dto';
+import { NormalizeDto } from './dto/normalize.dto';
 
 const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
 
 @Controller('import')
 @Roles('ADMIN')
 export class ImportController {
-  constructor(private readonly importService: ImportService) {}
+  constructor(
+    private readonly importService: ImportService,
+    private readonly normalizeService: NormalizeService,
+  ) {}
 
   @Post('upload')
   @UseInterceptors(
@@ -73,5 +78,22 @@ export class ImportController {
   @Get('rescan')
   rescan(): RescanState {
     return this.importService.getRescanState();
+  }
+
+  @Post('normalize/preview')
+  @HttpCode(200)
+  normalizePreview(@Body() dto: NormalizeDto): Promise<NormalizePlan> {
+    return this.normalizeService.preview(dto.path);
+  }
+
+  @Post('normalize/apply')
+  @HttpCode(202)
+  normalizeApply(@Body() dto: NormalizeDto): NormalizeState {
+    return this.normalizeService.start(dto.path);
+  }
+
+  @Get('normalize')
+  normalizeState(): NormalizeState {
+    return this.normalizeService.getState();
   }
 }

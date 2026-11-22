@@ -44,8 +44,11 @@ Navegador (SvelteKit SPA)
   `LIBRARY_DIR/<Autor>/<Título>/<Título> - <Autor>.epub` + `cover.jpg` +
   `metadata.opf`. Autor principal en carpeta/fichero; todos los autores en BD/OPF.
 - **Reescan en sitio:** importa bibliotecas existentes sin mover ficheros, usando
-  `metadata.opf`/`cover.jpg` cuando están disponibles. La normalización posterior
-  moverá a la estructura canónica. Progreso vía `RescanState` en memoria.
+  `metadata.opf`/`cover.jpg` cuando están disponibles. Progreso vía `RescanState`
+  en memoria.
+- **Normalización:** dry-run y aplicación que mueven EPUB+sidecars a la estructura
+  canónica, eliminan el numeral de Calibre y generan los sidecars que falten.
+  Progreso vía `NormalizeState` en memoria.
 - **Acceso anónimo de consulta:** el catálogo (listado, búsqueda, ficha y
   portada) es público sin iniciar sesión; leer o descargar el EPUB, los
   estantes y el progreso requieren sesión.
