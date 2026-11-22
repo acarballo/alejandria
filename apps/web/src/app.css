@@ -221,7 +221,8 @@ main {
 }
 
 input,
-select {
+select,
+textarea {
   padding: 0.5rem 0.6rem;
   border-radius: 8px;
   border: 1px solid var(--surface-2);
@@ -232,9 +233,14 @@ select {
 }
 
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   outline: 2px solid color-mix(in srgb, var(--primary) 60%, transparent);
   outline-offset: 1px;
+}
+
+textarea {
+  resize: vertical;
 }
 
 .error {
@@ -695,6 +701,31 @@ select:focus {
 
 .issue-authors .muted {
   font-size: 0.8rem;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.form-grid .full {
+  grid-column: 1 / -1;
+}
+
+.author-editor {
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.author-editor li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 @media (max-width: 720px) {

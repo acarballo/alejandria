@@ -52,6 +52,9 @@ Navegador (SvelteKit SPA)
 - **Curaduría de autores:** detección de variantes y nombres combinados; fusión con
   alias (`Author.mergedIntoId`) para que las importaciones futuras resuelvan al
   autor canónico, y renombrado editable.
+- **Curaduría de libros:** incidencias (sin portada/ISBN/descripción, varios
+  autores, autor combinado, ruta no canónica, importaciones fallidas) y edición
+  completa de metadatos/autores con regeneración de sidecars.
 - **Acceso anónimo de consulta:** el catálogo (listado, búsqueda, ficha y
   portada) es público sin iniciar sesión; leer o descargar el EPUB, los
   estantes y el progreso requieren sesión.

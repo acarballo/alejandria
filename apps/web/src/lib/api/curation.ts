@@ -1,8 +1,33 @@
-import type { AuthorIssuesResponse, AuthorSummaryWithCount } from '@alejandria/shared';
+import type {
+  AuthorIssuesResponse,
+  AuthorSummaryWithCount,
+  BookIssuesResponse,
+} from '@alejandria/shared';
 import { apiFetch } from './client';
+
+export interface BookUpdatePayload {
+  title?: string;
+  subtitle?: string | null;
+  isbn13?: string | null;
+  language?: string | null;
+  publisher?: string | null;
+  publishedDate?: string | null;
+  description?: string | null;
+  pageCount?: number | null;
+  seriesName?: string | null;
+  seriesIndex?: number | null;
+}
+
+export interface BookAuthorPayload {
+  authorId?: string;
+  name?: string;
+  role?: 'AUTHOR' | 'TRANSLATOR' | 'ILLUSTRATOR' | 'EDITOR';
+  position?: number;
+}
 
 export const curationApi = {
   authorIssues: () => apiFetch<AuthorIssuesResponse>('/admin/issues/authors'),
+  bookIssues: () => apiFetch<BookIssuesResponse>('/admin/issues/books'),
   mergeAuthors: (targetId: string, sourceAuthorIds: string[]) =>
     apiFetch<AuthorSummaryWithCount>(`/admin/authors/${targetId}/merge`, {
       method: 'POST',
@@ -14,5 +39,17 @@ export const curationApi = {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+    }),
+  updateBook: (id: string, body: BookUpdatePayload) =>
+    apiFetch<void>(`/admin/books/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  updateBookAuthors: (id: string, authors: BookAuthorPayload[]) =>
+    apiFetch<void>(`/admin/books/${id}/authors`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ authors }),
     }),
 };

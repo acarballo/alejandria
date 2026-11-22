@@ -1,18 +1,59 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { AuthorRole, Prisma, type Author } from '@prisma/client';
 import type {
   AuthorIssueGroup,
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
+  BookIssueGroup,
+  BookIssueItem,
+  BookIssueKind,
+  BookIssuesResponse,
 } from '@alejandria/shared';
+import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
+import { buildMetadataOpf } from '../import/epub/opf-writer';
+import { normalizeName, titleSort } from '../import/normalize';
+import { buildBookSegments } from '../storage/naming';
+import { StorageService } from '../storage/storage.service';
 import { MergeAuthorsDto } from './dto/merge-authors.dto';
 import { UpdateAuthorDto } from './dto/update-author.dto';
+import { UpdateBookAuthorsDto, type BookAuthorInputDto } from './dto/update-book-authors.dto';
+import { UpdateBookDto } from './dto/update-book.dto';
 
 const COMBINED_PATTERN = /\s(?:y|e|and|&)\s|&/i;
 
+const BOOK_ISSUE_LABELS: Record<BookIssueKind, string> = {
+  'missing-cover': 'Sin portada',
+  'missing-isbn': 'Sin ISBN',
+  'missing-description': 'Sin descripción',
+  'multiple-authors': 'Varios autores',
+  'combined-author': 'Autor combinado',
+  'non-canonical-path': 'Ruta no canónica',
+};
+
+const BOOK_ISSUE_ORDER: BookIssueKind[] = [
+  'missing-cover',
+  'missing-isbn',
+  'missing-description',
+  'multiple-authors',
+  'combined-author',
+  'non-canonical-path',
+];
+
+type BookWithRelations = Prisma.BookGetPayload<{
+  include: {
+    authors: { include: { author: true } };
+    series: true;
+    tags: { include: { tag: true } };
+  };
+}>;
+
 @Injectable()
 export class CurationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
 
   async authorIssues(): Promise<AuthorIssuesResponse> {
     const authors = await this.prisma.author.findMany({
@@ -147,6 +188,287 @@ export class CurationService {
     return this.summary(id);
   }
 
+  async bookIssues(): Promise<BookIssuesResponse> {
+    const books = await this.prisma.book.findMany({
+      include: {
+        authors: { orderBy: { position: 'asc' }, include: { author: true } },
+        series: true,
+        tags: { include: { tag: true } },
+      },
+      orderBy: { sortTitle: 'asc' },
+    });
+
+    const buckets = new Map<BookIssueKind, BookIssueItem[]>();
+    const add = (kind: BookIssueKind, item: BookIssueItem): void => {
+      const list = buckets.get(kind) ?? [];
+      list.push(item);
+      buckets.set(kind, list);
+    };
+
+    for (const book of books) {
+      const authors = book.authors.map((entry) => ({
+        id: entry.author.id,
+        name: entry.author.name,
+      }));
+      const base: BookIssueItem = {
+        id: book.id,
+        title: book.title,
+        authors,
+        filePath: book.filePath,
+        coverUrl: book.coverHash ? this.storage.coverUrl(book.coverHash, 'sm') : null,
+      };
+
+      if (!book.coverHash) add('missing-cover', base);
+      if (!book.isbn13) add('missing-isbn', base);
+      if (!book.description) add('missing-description', base);
+
+      const authorLinks = book.authors.filter((entry) => entry.role === 'AUTHOR');
+      if (authorLinks.length > 1) {
+        add('multiple-authors', {
+          ...base,
+          detail: authorLinks.map((entry) => entry.author.name).join(', '),
+        });
+      }
+
+      const primary = authorLinks[0] ?? book.authors[0];
+      if (primary && COMBINED_PATTERN.test(primary.author.name)) {
+        add('combined-author', { ...base, detail: primary.author.name });
+      }
+
+      if (!this.isCanonicalPath(book)) {
+        add('non-canonical-path', base);
+      }
+    }
+
+    const groups: BookIssueGroup[] = BOOK_ISSUE_ORDER.filter(
+      (kind) => (buckets.get(kind)?.length ?? 0) > 0,
+    ).map((kind) => {
+      const items = buckets.get(kind) ?? [];
+      return {
+        kind,
+        label: BOOK_ISSUE_LABELS[kind],
+        count: items.length,
+        items: items.slice(0, 100),
+      };
+    });
+
+    const failedImports = await this.prisma.importJob.findMany({
+      where: { status: 'FAILED' },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    return {
+      groups,
+      failedImports: failedImports.map((job) => ({
+        id: job.id,
+        path: job.path,
+        message: job.message,
+        createdAt: job.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  async updateBook(id: string, dto: UpdateBookDto): Promise<void> {
+    const book = await this.prisma.book.findUnique({ where: { id } });
+    if (!book) {
+      throw new NotFoundException('Libro no encontrado');
+    }
+
+    const data: Prisma.BookUpdateInput = {};
+
+    if (dto.title !== undefined) {
+      const title = dto.title.trim();
+      if (!title) {
+        throw new BadRequestException('El título no puede estar vacío');
+      }
+      data.title = title;
+      data.sortTitle = titleSort(title);
+    }
+    if (dto.subtitle !== undefined) data.subtitle = clean(dto.subtitle);
+    if (dto.isbn13 !== undefined) data.isbn13 = clean(dto.isbn13);
+    if (dto.language !== undefined) data.language = clean(dto.language);
+    if (dto.publisher !== undefined) data.publisher = clean(dto.publisher);
+    if (dto.description !== undefined) data.description = clean(dto.description);
+    if (dto.pageCount !== undefined) data.pageCount = dto.pageCount ?? null;
+
+    if (dto.publishedDate !== undefined) {
+      if (!dto.publishedDate) {
+        data.publishedDate = null;
+      } else {
+        const date = new Date(dto.publishedDate);
+        if (Number.isNaN(date.getTime())) {
+          throw new BadRequestException('Fecha no válida');
+        }
+        data.publishedDate = date;
+      }
+    }
+
+    if (dto.seriesName !== undefined) {
+      const name = clean(dto.seriesName);
+      if (name) {
+        const series = await this.prisma.series.upsert({
+          where: { name },
+          update: {},
+          create: { name, sortName: titleSort(name) },
+        });
+        data.series = { connect: { id: series.id } };
+      } else {
+        data.series = { disconnect: true };
+        data.seriesIndex = null;
+      }
+    }
+    if (dto.seriesIndex !== undefined) {
+      data.seriesIndex = dto.seriesIndex ?? null;
+    }
+
+    await this.prisma.book.update({ where: { id }, data });
+    await this.regenerateSidecars(id);
+  }
+
+  async updateBookAuthors(bookId: string, dto: UpdateBookAuthorsDto): Promise<void> {
+    const book = await this.prisma.book.findUnique({
+      where: { id: bookId },
+      select: { id: true },
+    });
+    if (!book) {
+      throw new NotFoundException('Libro no encontrado');
+    }
+
+    const resolved = new Map<string, { authorId: string; role: AuthorRole; position: number }>();
+    let index = 0;
+
+    for (const input of dto.authors) {
+      const author = await this.resolveAuthor(input);
+      const role = input.role ?? 'AUTHOR';
+      const key = `${author.id}:${role}`;
+
+      if (!resolved.has(key)) {
+        resolved.set(key, {
+          authorId: author.id,
+          role,
+          position: input.position ?? index,
+        });
+      }
+      index += 1;
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.bookAuthor.deleteMany({ where: { bookId } }),
+      this.prisma.bookAuthor.createMany({
+        data: [...resolved.values()].map((entry) => ({ bookId, ...entry })),
+      }),
+    ]);
+
+    await this.regenerateSidecars(bookId);
+  }
+
+  private async resolveAuthor(input: BookAuthorInputDto): Promise<Author> {
+    let author: Author | null;
+
+    if (input.authorId) {
+      author = await this.prisma.author.findUnique({ where: { id: input.authorId } });
+      if (!author) {
+        throw new NotFoundException(`Autor no encontrado: ${input.authorId}`);
+      }
+    } else if (input.name?.trim()) {
+      const name = input.name.trim();
+      const normalizedKey = normalizeName(name);
+      if (!normalizedKey) {
+        throw new BadRequestException('Nombre de autor no válido');
+      }
+      author = await this.prisma.author.upsert({
+        where: { normalizedKey },
+        update: {},
+        create: { name, sortName: name, normalizedKey },
+      });
+    } else {
+      throw new BadRequestException('Cada autor necesita authorId o name');
+    }
+
+    if (author.mergedIntoId) {
+      const canonical = await this.prisma.author.findUnique({
+        where: { id: author.mergedIntoId },
+      });
+      if (canonical) {
+        author = canonical;
+      }
+    }
+
+    return author;
+  }
+
+  private async regenerateSidecars(bookId: string): Promise<void> {
+    const book = await this.prisma.book.findUnique({
+      where: { id: bookId },
+      include: {
+        authors: { orderBy: { position: 'asc' }, include: { author: true } },
+        series: true,
+        tags: { include: { tag: true } },
+      },
+    });
+    if (!book) return;
+
+    const directory = path.dirname(book.filePath);
+    if (!(await this.storage.pathExists(directory))) return;
+
+    try {
+      let hasCover = await this.storage.pathExists(path.join(directory, 'cover.jpg'));
+      if (!hasCover && book.coverHash) {
+        hasCover = await this.storage.writeCoverJpegFromHash(book.coverHash, directory);
+      }
+
+      const opf = buildMetadataOpf({
+        title: book.title,
+        creators: book.authors.map((entry) => ({
+          name: entry.author.name,
+          fileAs: entry.author.sortName ?? undefined,
+          role: entry.role,
+        })),
+        language: book.language ?? undefined,
+        publisher: book.publisher ?? undefined,
+        publishedDate: book.publishedDate,
+        description: book.description ?? undefined,
+        isbn13: book.isbn13 ?? undefined,
+        subjects: book.tags.map((entry) => entry.tag.name),
+        seriesName: book.series?.name,
+        seriesIndex: book.seriesIndex ? Number(book.seriesIndex) : undefined,
+        hasCover,
+        identifier: book.fileSha256,
+      });
+
+      await this.storage.writeOpf(directory, opf);
+    } catch {
+      // Los sidecars viven en la biblioteca; si es de solo lectura, la BD ya está actualizada.
+    }
+  }
+
+  private isCanonicalPath(book: BookWithRelations): boolean {
+    const sourceDir = path.dirname(book.filePath);
+    const segments = buildBookSegments({
+      title: book.title,
+      authors: book.authors.map((entry) => ({
+        name: entry.author.name,
+        role: entry.role,
+        position: entry.position,
+      })),
+      sha256: book.fileSha256,
+    });
+    const targetDir = path.join(this.storage.libraryDir, segments.authorDir, segments.titleDir);
+
+    if (path.resolve(sourceDir) === path.resolve(targetDir)) {
+      return true;
+    }
+
+    const parent = path.dirname(targetDir);
+    const sourceName = path.basename(sourceDir);
+    return (
+      path.resolve(path.dirname(sourceDir)) === path.resolve(parent) &&
+      sourceName.startsWith(`${segments.titleDir} [`) &&
+      sourceName.endsWith(']')
+    );
+  }
+
   private async summary(id: string): Promise<AuthorSummaryWithCount> {
     const author = await this.prisma.author.findUnique({
       where: { id },
@@ -172,4 +494,10 @@ function looseKey(name: string): string {
     .replace(/\p{M}/gu, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+function clean(value: string | null | undefined): string | null {
+  if (value === undefined || value === null) return null;
+  const trimmed = value.trim();
+  return trimmed || null;
 }

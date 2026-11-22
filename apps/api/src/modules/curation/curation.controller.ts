@@ -1,9 +1,15 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
-import type { AuthorIssuesResponse, AuthorSummaryWithCount } from '@alejandria/shared';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
+import type {
+  AuthorIssuesResponse,
+  AuthorSummaryWithCount,
+  BookIssuesResponse,
+} from '@alejandria/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurationService } from './curation.service';
 import { MergeAuthorsDto } from './dto/merge-authors.dto';
 import { UpdateAuthorDto } from './dto/update-author.dto';
+import { UpdateBookAuthorsDto } from './dto/update-book-authors.dto';
+import { UpdateBookDto } from './dto/update-book.dto';
 
 @Controller('admin')
 @Roles('ADMIN')
@@ -13,6 +19,11 @@ export class CurationController {
   @Get('issues/authors')
   authorIssues(): Promise<AuthorIssuesResponse> {
     return this.curationService.authorIssues();
+  }
+
+  @Get('issues/books')
+  bookIssues(): Promise<BookIssuesResponse> {
+    return this.curationService.bookIssues();
   }
 
   @Post('authors/:id/merge')
@@ -26,5 +37,20 @@ export class CurationController {
     @Body() dto: UpdateAuthorDto,
   ): Promise<AuthorSummaryWithCount> {
     return this.curationService.updateAuthor(id, dto);
+  }
+
+  @Patch('books/:id')
+  @HttpCode(204)
+  async updateBook(@Param('id') id: string, @Body() dto: UpdateBookDto): Promise<void> {
+    await this.curationService.updateBook(id, dto);
+  }
+
+  @Put('books/:id/authors')
+  @HttpCode(204)
+  async updateBookAuthors(
+    @Param('id') id: string,
+    @Body() dto: UpdateBookAuthorsDto,
+  ): Promise<void> {
+    await this.curationService.updateBookAuthors(id, dto);
   }
 }

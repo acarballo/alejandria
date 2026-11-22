@@ -141,6 +141,21 @@ Acciones:
 API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
 `PATCH /api/admin/authors/:id`.
 
+## Incidencias de libros (M9.5 fase 5)
+
+`/admin/incidencias` → pestaña **Libros**:
+
+- Detecta: sin portada, sin ISBN, sin descripción, varios autores, autor combinado
+  y ruta no canónica.
+- Cada libro enlaza a un **editor completo**: título, subtítulo, ISBN, idioma,
+  editorial, fecha, páginas, serie/número y descripción.
+- **Reasignación de autores**: añadir existentes o nuevos, cambiar rol y orden.
+- Al guardar se **regeneran** `metadata.opf` y, si hay portada, `cover.jpg`.
+- Pestaña **Importaciones fallidas** con ruta, error y fecha.
+
+API: `GET /api/admin/issues/books`, `PATCH /api/admin/books/:id`,
+`PUT /api/admin/books/:id/authors`.
+
 ## Catálogo (M3)
 
 Endpoints **públicos** (sin sesión, modo consulta):
@@ -278,5 +293,6 @@ en `.env`.
 - **M9.5 (fase 2)** · Reescan en sitio de bibliotecas existentes con sidecars y progreso.
 - **M9.5 (fase 3)** · Normalización con dry-run/aplicar: mover a `Autor/Título`, quitar numeral y generar sidecars.
 - **M9.5 (fase 4)** · Incidencias de autores: detectar variantes/combinados, fusionar y renombrar.
+- **M9.5 (fase 5)** · Incidencias de libros, edición completa de metadatos y reasignación de autores.
 
 Consulta `docs/architecture.md` para el plan por fases.

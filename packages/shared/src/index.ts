@@ -199,3 +199,39 @@ export interface AuthorIssuesResponse {
   variants: AuthorIssueGroup[];
   combined: AuthorIssueGroup[];
 }
+
+export type BookIssueKind =
+  | 'missing-cover'
+  | 'missing-isbn'
+  | 'missing-description'
+  | 'multiple-authors'
+  | 'combined-author'
+  | 'non-canonical-path';
+
+export interface BookIssueItem {
+  id: string;
+  title: string;
+  authors: Array<{ id: string; name: string }>;
+  filePath: string;
+  coverUrl?: string | null;
+  detail?: string | null;
+}
+
+export interface BookIssueGroup {
+  kind: BookIssueKind;
+  label: string;
+  count: number;
+  items: BookIssueItem[];
+}
+
+export interface FailedImportItem {
+  id: string;
+  path: string;
+  message: string | null;
+  createdAt: string;
+}
+
+export interface BookIssuesResponse {
+  groups: BookIssueGroup[];
+  failedImports: FailedImportItem[];
+}
