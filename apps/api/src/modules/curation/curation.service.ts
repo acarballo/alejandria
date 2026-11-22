@@ -307,11 +307,7 @@ export class CurationService {
     if (dto.seriesName !== undefined) {
       const name = clean(dto.seriesName);
       if (name) {
-        const series = await this.prisma.series.upsert({
-          where: { name },
-          update: {},
-          create: { name, sortName: titleSort(name) },
-        });
+        const series = await this.resolveOrCreateSeries(name);
         data.series = { connect: { id: series.id } };
       } else {
         data.series = { disconnect: true };
@@ -377,11 +373,7 @@ export class CurationService {
       if (!normalizedKey) {
         throw new BadRequestException('Nombre de autor no válido');
       }
-      author = await this.prisma.author.upsert({
-        where: { normalizedKey },
-        update: {},
-        create: { name, sortName: name, normalizedKey },
-      });
+      author = await this.resolveOrCreateAuthor(normalizedKey, name);
     } else {
       throw new BadRequestException('Cada autor necesita authorId o name');
     }
@@ -396,6 +388,38 @@ export class CurationService {
     }
 
     return author;
+  }
+
+  private async resolveOrCreateAuthor(normalizedKey: string, name: string): Promise<Author> {
+    try {
+      return await this.prisma.author.upsert({
+        where: { normalizedKey },
+        update: {},
+        create: { name, sortName: name, normalizedKey },
+      });
+    } catch (error) {
+      if (isUniqueConstraint(error)) {
+        const existing = await this.prisma.author.findUnique({ where: { normalizedKey } });
+        if (existing) return existing;
+      }
+      throw error;
+    }
+  }
+
+  private async resolveOrCreateSeries(name: string): Promise<{ id: string }> {
+    try {
+      return await this.prisma.series.upsert({
+        where: { name },
+        update: {},
+        create: { name, sortName: titleSort(name) },
+      });
+    } catch (error) {
+      if (isUniqueConstraint(error)) {
+        const existing = await this.prisma.series.findUnique({ where: { name } });
+        if (existing) return existing;
+      }
+      throw error;
+    }
   }
 
   private async regenerateSidecars(bookId: string): Promise<void> {
@@ -486,6 +510,10 @@ export class CurationService {
       bookCount: author._count.books,
     };
   }
+}
+
+function isUniqueConstraint(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
 function looseKey(name: string): string {

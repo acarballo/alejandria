@@ -5,7 +5,16 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { AuthorRole, ImportJob, ImportSource, type Book } from '@prisma/client';
+import {
+  AuthorRole,
+  ImportJob,
+  ImportSource,
+  Prisma,
+  type Author,
+  type Book,
+  type Series,
+  type Tag,
+} from '@prisma/client';
 import { watch, type FSWatcher } from 'chokidar';
 import { readFile, readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -404,13 +413,24 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
   private async upsertSeries(name?: string): Promise<string | null> {
     if (!name) return null;
 
-    const series = await this.prisma.series.upsert({
-      where: { name },
-      update: {},
-      create: { name, sortName: titleSort(name) },
-    });
-
+    const series = await this.resolveOrCreateSeries(name);
     return series.id;
+  }
+
+  private async resolveOrCreateSeries(name: string): Promise<Series> {
+    try {
+      return await this.prisma.series.upsert({
+        where: { name },
+        update: {},
+        create: { name, sortName: titleSort(name) },
+      });
+    } catch (error) {
+      if (isUniqueConstraint(error)) {
+        const existing = await this.prisma.series.findUnique({ where: { name } });
+        if (existing) return existing;
+      }
+      throw error;
+    }
   }
 
   private async upsertAuthors(creators: ParsedCreator[]): Promise<ResolvedAuthor[]> {
@@ -421,14 +441,9 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
       const normalizedKey = normalizeName(creator.name);
       if (!normalizedKey) continue;
 
-      const author = await this.prisma.author.upsert({
-        where: { normalizedKey },
-        update: {},
-        create: {
-          name: creator.name,
-          sortName: creator.fileAs ?? creator.name,
-          normalizedKey,
-        },
+      const author = await this.resolveOrCreateAuthor(normalizedKey, {
+        name: creator.name,
+        sortName: creator.fileAs ?? creator.name,
       });
 
       let canonical = author;
@@ -453,6 +468,25 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     return [...byKey.values()];
   }
 
+  private async resolveOrCreateAuthor(
+    normalizedKey: string,
+    data: { name: string; sortName: string },
+  ): Promise<Author> {
+    try {
+      return await this.prisma.author.upsert({
+        where: { normalizedKey },
+        update: {},
+        create: { ...data, normalizedKey },
+      });
+    } catch (error) {
+      if (isUniqueConstraint(error)) {
+        const existing = await this.prisma.author.findUnique({ where: { normalizedKey } });
+        if (existing) return existing;
+      }
+      throw error;
+    }
+  }
+
   private async upsertTags(subjects: string[]): Promise<Array<{ id: string }>> {
     const bySlug = new Map<string, { id: string }>();
 
@@ -460,15 +494,27 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
       const slug = slugify(subject);
       if (!slug || bySlug.has(slug)) continue;
 
-      const tag = await this.prisma.tag.upsert({
-        where: { slug },
-        update: {},
-        create: { name: subject, slug },
-      });
+      const tag = await this.resolveOrCreateTag(subject, slug);
       bySlug.set(slug, { id: tag.id });
     }
 
     return [...bySlug.values()];
+  }
+
+  private async resolveOrCreateTag(name: string, slug: string): Promise<Tag> {
+    try {
+      return await this.prisma.tag.upsert({
+        where: { slug },
+        update: {},
+        create: { name, slug },
+      });
+    } catch (error) {
+      if (isUniqueConstraint(error)) {
+        const existing = await this.prisma.tag.findUnique({ where: { slug } });
+        if (existing) return existing;
+      }
+      throw error;
+    }
   }
 
   private createJob(
@@ -508,6 +554,10 @@ function createRescanState(): RescanState {
     finishedAt: null,
     lastError: null,
   };
+}
+
+function isUniqueConstraint(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
 function mapAuthorRole(role?: string): AuthorRole {
