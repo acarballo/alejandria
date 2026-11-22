@@ -43,6 +43,35 @@ export interface TagSummary {
   slug: string;
 }
 
+export interface AuthorSummaryWithCount extends AuthorSummary {
+  sortName?: string | null;
+  bookCount: number;
+}
+
+export interface SeriesSummaryWithCount extends SeriesSummary {
+  sortName?: string | null;
+  bookCount: number;
+}
+
+export interface CategorySummaryWithCount extends CategorySummary {
+  parentId?: string | null;
+  standard: CategoryStandard;
+  bookCount: number;
+}
+
+export interface TagSummaryWithCount extends TagSummary {
+  bookCount: number;
+}
+
+export interface AuthorDetail extends AuthorSummaryWithCount {
+  bio?: string | null;
+  books: Paginated<BookSummary>;
+}
+
+export interface SeriesDetail extends SeriesSummaryWithCount {
+  books: Paginated<BookSummary>;
+}
+
 export interface BookDetail extends BookSummary {
   isbn13?: string | null;
   language?: string | null;

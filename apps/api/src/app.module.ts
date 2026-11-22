@@ -6,6 +6,11 @@ import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { ImportModule } from './modules/import/import.module';
+import { BooksModule } from './modules/books/books.module';
+import { AuthorsModule } from './modules/authors/authors.module';
+import { SeriesModule } from './modules/series/series.module';
+import { CategoriesModule } from './modules/categories/categories.module';
+import { TagsModule } from './modules/tags/tags.module';
 
 @Module({
   imports: [
@@ -18,6 +23,11 @@ import { ImportModule } from './modules/import/import.module';
     AuthModule,
     UsersModule,
     ImportModule,
+    BooksModule,
+    AuthorsModule,
+    SeriesModule,
+    CategoriesModule,
+    TagsModule,
     HealthModule,
   ],
 })

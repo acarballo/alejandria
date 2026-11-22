@@ -94,6 +94,23 @@ EPUB3, subjects, ISBN, idioma y fecha), deduplica por SHA-256 y genera portadas
 WebP de 200 y 400 px en `MEDIA_DIR/covers`. Los EPUB se guardan en `LIBRARY_DIR`
 (en desarrollo, `apps/api/storage/library`).
 
+## Catálogo (M3)
+
+Endpoints **públicos** (sin sesión, modo consulta):
+
+| Endpoint                                    | Descripción                                                                                                                |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/books`                            | Listado paginado con `search`, `author`, `series`, `category`, `tag`, `sort` (`recent`/`title`/`series`), `page` y `limit` |
+| `GET /api/books/:id`                        | Ficha del libro                                                                                                            |
+| `GET /api/authors` · `GET /api/authors/:id` | Autores y libros del autor                                                                                                 |
+| `GET /api/series` · `GET /api/series/:id`   | Series y libros de la serie                                                                                                |
+| `GET /api/categories` · `GET /api/tags`     | Categorías y etiquetas con recuento                                                                                        |
+
+Protegido (requiere sesión): `GET /api/books/:id/file` (descarga del EPUB).
+
+Las portadas se sirven desde `/media/covers/...`: en desarrollo las publica la
+API (proxy de Vite) y en producción las sirve Nginx con caché inmutable.
+
 ## Scripts
 
 | Comando                       | Descripción                      |
@@ -124,5 +141,6 @@ antes de ejecutar en producción.
 - **M0** · Bootstrap del monorepo, esquema de datos y migración inicial.
 - **M1** · Autenticación con cookie HttpOnly, roles admin/reader y gestión de usuarios.
 - **M2** · Importación por carpeta vigilada y subida web, parser OPF, dedupe y miniaturas.
+- **M3** · API de catálogo: listado con filtros/paginación, fichas, autores, series y portadas; EPUB protegido.
 
 Consulta `docs/architecture.md` para el plan por fases.
