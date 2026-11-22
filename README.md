@@ -81,6 +81,19 @@ app por HTTPS pon `COOKIE_SECURE="true"`.
 
 En la web: `/login` para entrar y `/admin/users` para la gestión de usuarios.
 
+## Importación (M2)
+
+- **Watcher:** vigila `LIBRARY_DIR` (chokidar); cada `.epub` nuevo se importa
+  automáticamente con concurrencia limitada.
+- **Subida:** `POST /api/import/upload` (admin, multipart, campo `file`, máx. 200 MB).
+- **Reescaneo:** `POST /api/import/scan` (admin).
+- **Historial:** `GET /api/import/jobs` (admin).
+
+El importador lee el OPF (título, autores con `file-as` y rol, serie Calibre o
+EPUB3, subjects, ISBN, idioma y fecha), deduplica por SHA-256 y genera portadas
+WebP de 200 y 400 px en `MEDIA_DIR/covers`. Los EPUB se guardan en `LIBRARY_DIR`
+(en desarrollo, `apps/api/storage/library`).
+
 ## Scripts
 
 | Comando                       | Descripción                      |
@@ -110,5 +123,6 @@ antes de ejecutar en producción.
 
 - **M0** · Bootstrap del monorepo, esquema de datos y migración inicial.
 - **M1** · Autenticación con cookie HttpOnly, roles admin/reader y gestión de usuarios.
+- **M2** · Importación por carpeta vigilada y subida web, parser OPF, dedupe y miniaturas.
 
 Consulta `docs/architecture.md` para el plan por fases.

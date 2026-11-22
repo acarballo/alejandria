@@ -40,6 +40,9 @@ Navegador (SvelteKit SPA)
 - **Categorías** con vocabulario controlado Thema + tags libres.
 - **Miniaturas** generadas al importar en dos tamaños (200 px y 400 px) y
   servidas por Nginx con caché inmutable.
+- **Acceso anónimo de consulta:** el catálogo (listado, búsqueda, ficha y
+  portada) es público sin iniciar sesión; leer o descargar el EPUB, los
+  estantes y el progreso requieren sesión.
 - **Estados de lectura** por usuario: no leído, por leer, leyendo, leído, con CFI
   para retomar la lectura.
 
@@ -47,11 +50,13 @@ Navegador (SvelteKit SPA)
 
 1. M0 · Bootstrap del monorepo, esquema y migración inicial. ✅
 2. M1 · Autenticación y usuarios (roles admin/reader). ✅
-3. M2 · Importación (watcher + upload + parser OPF + miniaturas).
+3. M2 · Importación (watcher + upload + parser OPF + miniaturas). ✅
 4. M3 · API de catálogo (filtros, paginación, portada, fichero).
 5. M4 · UI de biblioteca (mosaico, filtros, ficha, autores/series).
-6. M5 · Visor epub.js y progreso de lectura.
-7. M6 · Estantes, "por leer" y "leídos".
-8. M7 · `/api/stats` y widget para Homepage.
-9. M8 · `install.sh`, systemd y Nginx.
-10. M9 · Flujo GitHub (issues, ramas, PR) y CI.
+6. M5 · Modo consulta anónimo (listado, búsqueda y fichas sin login; sin leer ni
+   descargar el EPUB).
+7. M6 · Visor epub.js y progreso de lectura.
+8. M7 · Estantes, "por leer" y "leídos".
+9. M8 · `/api/stats` y widget para Homepage.
+10. M9 · `install.sh`, systemd y Nginx.
+11. M10 · Flujo GitHub (issues, ramas, PR) y CI.

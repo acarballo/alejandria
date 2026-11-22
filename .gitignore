@@ -13,10 +13,10 @@ build/
 .env.*
 !.env.example
 
-# Database / storage
+# Database / datos de ejecución (biblioteca y miniaturas)
 *.sqlite
-storage/
-library/
+/storage/
+/apps/api/storage/
 
 # Logs
 logs/
