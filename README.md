@@ -159,6 +159,13 @@ Requiere sesión. En `/mi-biblioteca`:
 API: `GET/PUT/DELETE /api/me/reading` y `/api/me/reading/:bookId`; `GET/POST/PATCH/DELETE /api/me/shelves`
 y `POST/DELETE /api/me/shelves/:id/books`.
 
+## Estadísticas y Homepage (M8)
+
+`GET /api/stats` (público) devuelve recuentos de **libros, autores, categorías y
+series**, más los 5 últimos libros añadidos. Está pensado para el widget
+**Custom API** de Homepage. Ejemplo de configuración en
+[`docs/homepage-widget.md`](docs/homepage-widget.md).
+
 ## Scripts
 
 | Comando                       | Descripción                      |
@@ -194,5 +201,6 @@ antes de ejecutar en producción.
 - **M5** · Modo consulta anónimo verificado: catálogo público, EPUB y administración protegidos.
 - **M6** · Visor epub.js y progreso de lectura por usuario (CFI + porcentaje).
 - **M7** · Mi biblioteca: listas por estado, estantes personalizados y acciones en la ficha.
+- **M8** · Estadísticas públicas (`/api/stats`) e integración con Homepage.
 
 Consulta `docs/architecture.md` para el plan por fases.

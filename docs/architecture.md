@@ -57,6 +57,6 @@ Navegador (SvelteKit SPA)
    descargar el EPUB). ✅
 7. M6 · Visor epub.js y progreso de lectura. ✅
 8. M7 · Estantes, "por leer" y "leídos". ✅
-9. M8 · `/api/stats` y widget para Homepage.
+9. M8 · `/api/stats` y widget para Homepage. ✅
 10. M9 · `install.sh`, systemd y Nginx.
 11. M10 · Flujo GitHub (issues, ramas, PR) y CI.

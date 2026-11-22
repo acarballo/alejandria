@@ -1,14 +1,14 @@
 # Integración con Homepage
 
-Homepage soporta un widget **Custom API** que consume un endpoint JSON.
+Homepage puede consumir Alejandría con el widget **Custom API**.
 
-Alejandría expondrá (a partir de M7):
+## Endpoint
 
 ```
 GET /api/stats
 ```
 
-Respuesta:
+Es **público** (solo lectura) y no requiere sesión. Respuesta:
 
 ```json
 {
@@ -16,17 +16,30 @@ Respuesta:
   "authors": 700,
   "categories": 120,
   "series": 90,
-  "recentlyAdded": []
+  "recentlyAdded": [
+    {
+      "id": "…",
+      "title": "La máquina del tiempo",
+      "subtitle": null,
+      "authors": [{ "author": { "id": "…", "name": "H. G. Wells" }, "role": "AUTHOR" }],
+      "series": { "id": "…", "name": "Clásicos", "index": 1 },
+      "coverUrl": "/media/covers/…-sm.webp"
+    }
+  ]
 }
 ```
 
-Ejemplo de configuración del widget en Homepage:
+`recentlyAdded` devuelve los 5 últimos libros importados.
+
+## Configuración en Homepage
 
 ```yaml
-- Biblioteca:
+- Alejandría:
+    icon: mdi-book-open-page-variant
     widget:
       type: customapi
       url: http://<ip-del-lxc>/api/stats
+      method: GET
       refreshInterval: 60000
       mappings:
         - field: books
@@ -43,5 +56,5 @@ Ejemplo de configuración del widget en Homepage:
           format: number
 ```
 
-> El endpoint definitivo, la autenticación (si aplica) y los campos exactos se
-> fijarán en M7.
+Homepage consulta el endpoint desde su backend, por lo que no hace falta CORS.
+Si cambias el puerto o publicas la app detrás de otro host, ajusta `url`.

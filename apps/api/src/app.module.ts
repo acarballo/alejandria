@@ -13,6 +13,7 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { TagsModule } from './modules/tags/tags.module';
 import { ReadingModule } from './modules/reading/reading.module';
 import { ShelvesModule } from './modules/shelves/shelves.module';
+import { StatsModule } from './modules/stats/stats.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { ShelvesModule } from './modules/shelves/shelves.module';
     TagsModule,
     ReadingModule,
     ShelvesModule,
+    StatsModule,
     HealthModule,
   ],
 })
