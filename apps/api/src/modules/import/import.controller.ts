@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -9,10 +10,11 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { ImportJob } from '@prisma/client';
-import type { SessionUser } from '@alejandria/shared';
+import type { RescanState, SessionUser } from '@alejandria/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ImportService } from './import.service';
+import { StartRescanDto } from './dto/start-rescan.dto';
 
 const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
 
@@ -60,5 +62,16 @@ export class ImportController {
   @HttpCode(202)
   scan(): Promise<{ total: number; queued: number }> {
     return this.importService.scanLibrary();
+  }
+
+  @Post('rescan')
+  @HttpCode(202)
+  startRescan(@CurrentUser() user: SessionUser, @Body() dto: StartRescanDto): RescanState {
+    return this.importService.startRescan(dto.path, user.id);
+  }
+
+  @Get('rescan')
+  rescan(): RescanState {
+    return this.importService.getRescanState();
   }
 }

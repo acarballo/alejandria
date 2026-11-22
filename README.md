@@ -87,6 +87,9 @@ En la web: `/login` para entrar y `/admin/users` para la gestión de usuarios.
   mueve a la biblioteca con concurrencia limitada.
 - **Subida:** `POST /api/import/upload` (admin, multipart, campo `file`, máx. 200 MB).
 - **Reescaneo:** `POST /api/import/scan` (admin) sobre la carpeta de importación.
+- **Reescan de biblioteca existente:** `POST /api/import/rescan` (admin; ruta
+  opcional) importa **en sitio** los EPUB ya presentes, sin moverlos. Progreso en
+  `GET /api/import/rescan`.
 - **Historial:** `GET /api/import/jobs` (admin).
 
 El importador lee el OPF (título, autores con `file-as` y rol, serie Calibre o
@@ -108,9 +111,11 @@ LIBRARY_DIR/
 - Nombres saneados y con sufijo determinista ante colisiones.
 - `cover.jpg` (JPEG) y `metadata.opf` (Calibre) se generan junto al EPUB.
 
-> La migración de bibliotecas existentes (reescan en sitio y normalización) llega
-> en las siguientes fases de M9.5. Hasta entonces, los EPUB antiguos conservan su
-> ruta original y siguen siendo accesibles.
+> La normalización (mover a la estructura canónica y quitar el numeral de Calibre)
+> y la curaduría de incidencias llegan en las siguientes fases de M9.5. Hasta
+> entonces, los EPUB antiguos conservan su ruta original y siguen siendo
+> accesibles. El reescan usa `metadata.opf` y `cover.jpg` si existen para no
+> reabrir cada EPUB.
 
 ## Catálogo (M3)
 
@@ -246,5 +251,6 @@ en `.env`.
 - **M8** · Estadísticas públicas (`/api/stats`) e integración con Homepage.
 - **M9** · Despliegue LXC: script de Proxmox, `install.sh`, `update`, sistema y rutas configurables.
 - **M9.5 (fase 1)** · Estructura canónica `Autor/Título` con `cover.jpg` y `metadata.opf` en nuevas importaciones.
+- **M9.5 (fase 2)** · Reescan en sitio de bibliotecas existentes con sidecars y progreso.
 
 Consulta `docs/architecture.md` para el plan por fases.

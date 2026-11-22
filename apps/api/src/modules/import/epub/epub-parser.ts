@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { XMLParser } from 'fast-xml-parser';
@@ -8,7 +10,7 @@ export interface ParsedCreator {
   role?: string;
 }
 
-export interface ParsedEpub {
+export interface ParsedMetadata {
   title: string;
   creators: ParsedCreator[];
   subjects: string[];
@@ -20,6 +22,9 @@ export interface ParsedEpub {
   seriesName?: string;
   seriesIndex?: number;
   pageCount?: number;
+}
+
+export interface ParsedEpub extends ParsedMetadata {
   cover?: { data: Buffer };
 }
 
@@ -70,11 +75,48 @@ export async function parseEpub(buffer: Buffer): Promise<ParsedEpub> {
   }
 
   const opf = xmlParser.parse(await opfFile.async('string')) as XmlNode;
-  const pkg = asNode(opf.package);
-  const metadata = asNode(pkg.metadata);
-  const manifest = asNode(pkg.manifest);
+  const metadata = parsePackageDocument(opf);
+  const manifest = asNode(asNode(opf.package).manifest);
 
+  const coverHref = extractCoverHref(asArray(metadataMeta(opf)), asArray(manifest.item));
+  let cover: { data: Buffer } | undefined;
+
+  if (coverHref) {
+    const coverPath = resolveZipPath(opfPath, coverHref);
+    const coverFile = zip.file(coverPath);
+    if (coverFile) {
+      cover = { data: await coverFile.async('nodebuffer') };
+    }
+  }
+
+  return { ...metadata, cover };
+}
+
+export async function parseSidecarMetadata(folderPath: string): Promise<ParsedEpub | null> {
+  const opfPath = path.join(folderPath, 'metadata.opf');
+  if (!existsSync(opfPath)) {
+    return null;
+  }
+
+  const opf = xmlParser.parse(await readFile(opfPath, 'utf8')) as XmlNode;
+  const metadata = parsePackageDocument(opf);
+
+  let cover: { data: Buffer } | undefined;
+  for (const name of ['cover.jpg', 'cover.jpeg', 'cover.png']) {
+    const coverPath = path.join(folderPath, name);
+    if (existsSync(coverPath)) {
+      cover = { data: await readFile(coverPath) };
+      break;
+    }
+  }
+
+  return { ...metadata, cover };
+}
+
+function parsePackageDocument(doc: XmlNode): ParsedMetadata {
+  const metadata = asNode(asNode(doc.package).metadata);
   const metas = asArray(metadata.meta);
+
   const creators = asArray(metadata.creator)
     .map((node) => ({
       name: text(node) ?? '',
@@ -96,16 +138,6 @@ export async function parseEpub(buffer: Buffer): Promise<ParsedEpub> {
     .find((value) => /^97[89]\d{10}$/.test(value));
 
   const series = extractSeries(metas);
-  const coverHref = extractCoverHref(metas, asArray(manifest.item));
-  let cover: { data: Buffer } | undefined;
-
-  if (coverHref) {
-    const coverPath = resolveZipPath(opfPath, coverHref);
-    const coverFile = zip.file(coverPath);
-    if (coverFile) {
-      cover = { data: await coverFile.async('nodebuffer') };
-    }
-  }
 
   return {
     title: text(first(metadata.title)) ?? 'Sin título',
@@ -119,8 +151,11 @@ export async function parseEpub(buffer: Buffer): Promise<ParsedEpub> {
     seriesName: series.name,
     seriesIndex: series.index,
     pageCount: extractPageCount(metas),
-    cover,
   };
+}
+
+function metadataMeta(doc: XmlNode): unknown {
+  return asNode(asNode(doc.package).metadata).meta;
 }
 
 function extractSeries(metas: unknown[]): { name?: string; index?: number } {

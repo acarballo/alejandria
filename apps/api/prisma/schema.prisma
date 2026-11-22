@@ -43,6 +43,7 @@ enum ReadingStatus {
 enum ImportSource {
   WATCH
   UPLOAD
+  SCAN
 }
 
 enum ImportStatus {

@@ -143,3 +143,16 @@ export interface AppSettings {
   importDir: string;
   mediaDir: string;
 }
+
+export interface RescanState {
+  running: boolean;
+  path: string | null;
+  total: number;
+  processed: number;
+  imported: number;
+  skipped: number;
+  failed: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  lastError: string | null;
+}

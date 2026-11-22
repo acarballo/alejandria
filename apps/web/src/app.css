@@ -620,6 +620,17 @@ select:focus {
   align-self: flex-start;
 }
 
+.rescan-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 1rem;
+}
+
+.rescan-status p {
+  margin: 0;
+}
+
 @media (max-width: 720px) {
   .book-detail {
     grid-template-columns: 1fr;

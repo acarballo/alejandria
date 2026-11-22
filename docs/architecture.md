@@ -43,6 +43,9 @@ Navegador (SvelteKit SPA)
 - **Estructura en disco** compatible con Calibre:
   `LIBRARY_DIR/<Autor>/<Título>/<Título> - <Autor>.epub` + `cover.jpg` +
   `metadata.opf`. Autor principal en carpeta/fichero; todos los autores en BD/OPF.
+- **Reescan en sitio:** importa bibliotecas existentes sin mover ficheros, usando
+  `metadata.opf`/`cover.jpg` cuando están disponibles. La normalización posterior
+  moverá a la estructura canónica. Progreso vía `RescanState` en memoria.
 - **Acceso anónimo de consulta:** el catálogo (listado, búsqueda, ficha y
   portada) es público sin iniciar sesión; leer o descargar el EPUB, los
   estantes y el progreso requieren sesión.

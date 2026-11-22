@@ -1,12 +1,24 @@
-import { BadRequestException, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { AuthorRole, ImportJob, ImportSource } from '@prisma/client';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
+import { AuthorRole, ImportJob, ImportSource, type Book } from '@prisma/client';
 import { watch, type FSWatcher } from 'chokidar';
 import { readFile, readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
+import type { RescanState } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
-import { parseEpub, type ParsedCreator } from './epub/epub-parser';
+import {
+  parseEpub,
+  parseSidecarMetadata,
+  type ParsedCreator,
+  type ParsedEpub,
+} from './epub/epub-parser';
 import { buildMetadataOpf } from './epub/opf-writer';
 import { normalizeName, slugify, titleSort } from './normalize';
 
@@ -36,6 +48,7 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
   private readonly inFlight = new Set<string>();
   private readonly active = new Set<Promise<void>>();
   private readonly semaphore = new Semaphore(IMPORT_CONCURRENCY);
+  private rescanState: RescanState = createRescanState();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -144,39 +157,180 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
         ? await this.storage.writeCoverVariants(parsed.cover.data, input.sha256)
         : null;
 
-      const book = await this.prisma.book.create({
-        data: {
-          title: parsed.title,
-          sortTitle: titleSort(parsed.title),
-          seriesId,
-          seriesIndex: parsed.seriesIndex ?? null,
-          isbn13: parsed.isbn13,
-          language: parsed.language,
-          publisher: parsed.publisher,
-          publishedDate: parsed.publishedDate,
-          description: parsed.description,
-          pageCount: parsed.pageCount,
-          coverHash,
-          filePath,
-          fileSha256: input.sha256,
-          addedById: input.addedById,
-          authors: {
-            create: authors.map((author) => ({
-              authorId: author.id,
-              role: author.role,
-              position: author.position,
-            })),
-          },
-          tags: {
-            create: tags.map((tag) => ({ tagId: tag.id })),
-          },
-        },
+      const book = await this.persistBook({
+        parsed,
+        authors,
+        seriesId,
+        tags,
+        sha256: input.sha256,
+        filePath,
+        coverHash,
+        addedById: input.addedById,
       });
 
       return this.finishJob(job.id, 'SUCCESS', `Importado «${book.title}»`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return this.finishJob(job.id, 'FAILED', message);
+    }
+  }
+
+  private persistBook(input: {
+    parsed: ParsedEpub;
+    authors: ResolvedAuthor[];
+    seriesId: string | null;
+    tags: Array<{ id: string }>;
+    sha256: string;
+    filePath: string;
+    coverHash: string | null;
+    addedById?: string;
+  }): Promise<Book> {
+    const { parsed } = input;
+
+    return this.prisma.book.create({
+      data: {
+        title: parsed.title,
+        sortTitle: titleSort(parsed.title),
+        seriesId: input.seriesId,
+        seriesIndex: parsed.seriesIndex ?? null,
+        isbn13: parsed.isbn13,
+        language: parsed.language,
+        publisher: parsed.publisher,
+        publishedDate: parsed.publishedDate,
+        description: parsed.description,
+        pageCount: parsed.pageCount,
+        coverHash: input.coverHash,
+        filePath: input.filePath,
+        fileSha256: input.sha256,
+        addedById: input.addedById,
+        authors: {
+          create: input.authors.map((author) => ({
+            authorId: author.id,
+            role: author.role,
+            position: author.position,
+          })),
+        },
+        tags: {
+          create: input.tags.map((tag) => ({ tagId: tag.id })),
+        },
+      },
+    });
+  }
+
+  startRescan(pathInput?: string, addedById?: string): RescanState {
+    if (this.rescanState.running) {
+      throw new ConflictException('Ya hay un reescan en curso');
+    }
+
+    const target = pathInput?.trim() || this.storage.libraryDir;
+    this.rescanState = {
+      running: true,
+      path: target,
+      total: 0,
+      processed: 0,
+      imported: 0,
+      skipped: 0,
+      failed: 0,
+      startedAt: new Date().toISOString(),
+      finishedAt: null,
+      lastError: null,
+    };
+
+    void this.runRescan(target, addedById);
+
+    return this.getRescanState();
+  }
+
+  getRescanState(): RescanState {
+    return { ...this.rescanState };
+  }
+
+  private async runRescan(target: string, addedById?: string): Promise<void> {
+    try {
+      const files = await listEpubFiles(target);
+      this.rescanState.total = files.length;
+
+      const queue = [...files];
+      const workers = Array.from({ length: Math.min(3, Math.max(1, queue.length)) }, async () => {
+        while (queue.length > 0) {
+          const file = queue.shift();
+          if (!file) break;
+
+          try {
+            await this.rescanFile(file, target, addedById);
+          } finally {
+            this.rescanState.processed += 1;
+          }
+        }
+      });
+
+      await Promise.all(workers);
+    } catch (error) {
+      this.rescanState.lastError = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.rescanState.running = false;
+      this.rescanState.finishedAt = new Date().toISOString();
+    }
+  }
+
+  private async rescanFile(filePath: string, root: string, addedById?: string): Promise<void> {
+    const known = await this.prisma.book.findFirst({
+      where: { filePath },
+      select: { id: true },
+    });
+    if (known) {
+      return;
+    }
+
+    const job = await this.prisma.importJob.create({
+      data: { source: 'SCAN', path: filePath, status: 'RUNNING' },
+    });
+
+    try {
+      const sha256 = await this.storage.sha256File(filePath);
+      const duplicate = await this.prisma.book.findUnique({ where: { fileSha256: sha256 } });
+
+      if (duplicate) {
+        await this.finishJob(job.id, 'SKIPPED', `Duplicado de «${duplicate.title}»`);
+        this.rescanState.skipped += 1;
+        return;
+      }
+
+      const folder = path.dirname(filePath);
+      let parsed = await parseSidecarMetadata(folder);
+
+      if (!parsed) {
+        try {
+          parsed = await parseEpub(await readFile(filePath));
+        } catch {
+          parsed = fallbackMetadata(filePath, root);
+        }
+      }
+
+      const authors = await this.upsertAuthors(parsed.creators);
+      const seriesId = await this.upsertSeries(parsed.seriesName);
+      const tags = await this.upsertTags(parsed.subjects);
+      const coverHash = parsed.cover
+        ? await this.storage.writeCoverVariants(parsed.cover.data, sha256)
+        : null;
+
+      const book = await this.persistBook({
+        parsed,
+        authors,
+        seriesId,
+        tags,
+        sha256,
+        filePath,
+        coverHash,
+        addedById,
+      });
+
+      await this.finishJob(job.id, 'SUCCESS', `Importado «${book.title}»`);
+      this.rescanState.imported += 1;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await this.finishJob(job.id, 'FAILED', message);
+      this.rescanState.failed += 1;
     }
   }
 
@@ -330,6 +484,49 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
       data: { status, message, finishedAt: new Date() },
     });
   }
+}
+
+function createRescanState(): RescanState {
+  return {
+    running: false,
+    path: null,
+    total: 0,
+    processed: 0,
+    imported: 0,
+    skipped: 0,
+    failed: 0,
+    startedAt: null,
+    finishedAt: null,
+    lastError: null,
+  };
+}
+
+function fallbackMetadata(filePath: string, root: string): ParsedEpub {
+  const fileBase = path.basename(filePath, path.extname(filePath));
+  const parent = path.dirname(filePath);
+  let title = fileBase;
+  let author: string | undefined;
+
+  if (path.resolve(parent) !== path.resolve(root)) {
+    title = path.basename(parent);
+    const grandParent = path.dirname(parent);
+    if (path.resolve(grandParent) !== path.resolve(root)) {
+      author = path.basename(grandParent);
+    }
+  } else {
+    const parts = fileBase.split(' - ');
+    if (parts.length >= 2) {
+      title = parts[0].trim();
+      author = parts.slice(1).join(' - ').trim();
+    }
+  }
+
+  return {
+    title: title || 'Sin título',
+    creators: author ? [{ name: author }] : [],
+    subjects: [],
+    publishedDate: null,
+  };
 }
 
 function mapAuthorRole(role?: string): AuthorRole {

@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import type { AppSettings } from '@alejandria/shared';
+  import type { AppSettings, RescanState } from '@alejandria/shared';
+  import { importApi } from '$lib/api/import';
   import { settingsApi } from '$lib/api/settings';
   import { auth } from '$lib/stores/auth.svelte';
 
@@ -13,6 +14,11 @@
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
 
+  let rescanPath = $state('');
+  let rescan = $state<RescanState | null>(null);
+  let rescanError = $state<string | null>(null);
+  let pollTimer: ReturnType<typeof setTimeout> | undefined;
+
   onMount(() => {
     void (async () => {
       await auth.load();
@@ -21,7 +27,12 @@
         return;
       }
       await load();
+      await refreshRescan();
     })();
+  });
+
+  onDestroy(() => {
+    if (pollTimer) clearTimeout(pollTimer);
   });
 
   async function load(): Promise<void> {
@@ -33,6 +44,9 @@
       settings = value;
       libraryDir = value.libraryDir;
       importDir = value.importDir;
+      if (!rescanPath) {
+        rescanPath = value.libraryDir;
+      }
     } catch (cause) {
       error = cause instanceof Error ? cause.message : 'No se pudo cargar la configuración';
     } finally {
@@ -59,6 +73,36 @@
       error = cause instanceof Error ? cause.message : 'No se pudo guardar';
     } finally {
       saving = false;
+    }
+  }
+
+  async function refreshRescan(): Promise<void> {
+    try {
+      rescan = await importApi.rescanState();
+    } catch {
+      // El estado del reescan no es crítico.
+    } finally {
+      schedulePoll();
+    }
+  }
+
+  function schedulePoll(): void {
+    if (pollTimer) clearTimeout(pollTimer);
+    if (rescan?.running) {
+      pollTimer = setTimeout(() => {
+        void refreshRescan();
+      }, 2000);
+    }
+  }
+
+  async function startRescan(): Promise<void> {
+    rescanError = null;
+
+    try {
+      rescan = await importApi.rescan(rescanPath.trim() || undefined);
+      schedulePoll();
+    } catch (cause) {
+      rescanError = cause instanceof Error ? cause.message : 'No se pudo iniciar el reescan';
     }
   }
 </script>
@@ -116,4 +160,51 @@
       biblioteca. Cambiar la carpeta de la biblioteca no mueve los libros ya importados.
     </p>
   </form>
+
+  <section class="section">
+    <h2>Mantenimiento</h2>
+
+    <form
+      class="form inline"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void startRescan();
+      }}
+    >
+      <label>
+        Reescanear carpeta
+        <input bind:value={rescanPath} placeholder={settings?.libraryDir ?? ''} />
+      </label>
+      <button class="btn" type="submit" disabled={rescan?.running}>
+        {rescan?.running ? 'Reescaneando…' : 'Reescan biblioteca'}
+      </button>
+    </form>
+
+    <p class="muted">
+      Importa en sitio los EPUB que ya están en esa carpeta, sin moverlos. Usa
+      <code>metadata.opf</code> y <code>cover.jpg</code> si existen; si no, lee el EPUB.
+    </p>
+
+    {#if rescanError}
+      <p class="error">{rescanError}</p>
+    {/if}
+
+    {#if rescan}
+      <div class="rescan-status">
+        <p class="muted">Ruta: {rescan.path ?? '—'}</p>
+        <p>
+          Total: {rescan.total} · Procesados: {rescan.processed} · Importados: {rescan.imported} · Omitidos:
+          {rescan.skipped} · Fallidos: {rescan.failed}
+        </p>
+        {#if rescan.running}
+          <p class="badge muted">En curso…</p>
+        {:else if rescan.finishedAt}
+          <p class="badge ok">Finalizado</p>
+        {/if}
+        {#if rescan.lastError}
+          <p class="error">{rescan.lastError}</p>
+        {/if}
+      </div>
+    {/if}
+  </section>
 {/if}
