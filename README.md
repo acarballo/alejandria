@@ -88,8 +88,9 @@ En la web: `/login` para entrar y `/admin/users` para la gestión de usuarios.
 - **Subida:** `POST /api/import/upload` (admin, multipart, campo `file`, máx. 200 MB).
 - **Reescaneo:** `POST /api/import/scan` (admin) sobre la carpeta de importación.
 - **Reescan de biblioteca existente:** `POST /api/import/rescan` (admin; ruta
-  opcional) importa **en sitio** los EPUB ya presentes, sin moverlos. Progreso en
-  `GET /api/import/rescan`.
+  opcional) importa **en sitio** los EPUB ya presentes, sin moverlos. Progreso y
+  **fallos con ruta y mensaje** en `GET /api/import/rescan` (también en
+  **Ajustes → Mantenimiento**).
 - **Normalización:** `POST /api/import/normalize/preview` calcula el plan y
   `POST /api/import/normalize/apply` mueve EPUB+sidecars a `Autor/Título`, elimina
   el numeral de Calibre y unifica carpetas de autor. Progreso en
@@ -118,7 +119,8 @@ LIBRARY_DIR/
 > La normalización mueve ficheros: haz copia de seguridad antes de aplicarla. El
 > reescan usa `metadata.opf` y `cover.jpg` si existen para no reabrir cada EPUB;
 > la normalización genera los sidecars que falten (incluida `cover.jpg` desde la
-> portada WebP).
+> portada WebP). Los EPUB ilegibles o con metadatos inválidos se marcan como
+> fallidos y se listan con su error (no se importan a medias).
 
 ## Incidencias de autores (M9.5 fase 4)
 

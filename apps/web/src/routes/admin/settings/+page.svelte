@@ -255,6 +255,20 @@
         {#if rescan.lastError}
           <p class="error">{rescan.lastError}</p>
         {/if}
+        {#if rescan.failures.length > 0}
+          <details class="moves">
+            <summary>Ver fallos ({rescan.failures.length})</summary>
+            <ul class="move-list">
+              {#each rescan.failures as failure (failure.path)}
+                <li>
+                  <strong>{failure.path}</strong>
+                  <br />
+                  {failure.message}
+                </li>
+              {/each}
+            </ul>
+          </details>
+        {/if}
       </div>
     {/if}
 

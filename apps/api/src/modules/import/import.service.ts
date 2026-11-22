@@ -231,6 +231,7 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
       imported: 0,
       skipped: 0,
       failed: 0,
+      failures: [],
       startedAt: new Date().toISOString(),
       finishedAt: null,
       lastError: null,
@@ -257,7 +258,7 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
           if (!file) break;
 
           try {
-            await this.rescanFile(file, target, addedById);
+            await this.rescanFile(file, addedById);
           } finally {
             this.rescanState.processed += 1;
           }
@@ -273,7 +274,7 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async rescanFile(filePath: string, root: string, addedById?: string): Promise<void> {
+  private async rescanFile(filePath: string, addedById?: string): Promise<void> {
     const known = await this.prisma.book.findFirst({
       where: { filePath },
       select: { id: true },
@@ -300,11 +301,7 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
       let parsed = await parseSidecarMetadata(folder);
 
       if (!parsed) {
-        try {
-          parsed = await parseEpub(await readFile(filePath));
-        } catch {
-          parsed = fallbackMetadata(filePath, root);
-        }
+        parsed = await parseEpub(await readFile(filePath));
       }
 
       const authors = await this.upsertAuthors(parsed.creators);
@@ -331,6 +328,9 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
       const message = error instanceof Error ? error.message : String(error);
       await this.finishJob(job.id, 'FAILED', message);
       this.rescanState.failed += 1;
+      if (this.rescanState.failures.length < 200) {
+        this.rescanState.failures.push({ path: filePath, message });
+      }
     }
   }
 
@@ -503,37 +503,10 @@ function createRescanState(): RescanState {
     imported: 0,
     skipped: 0,
     failed: 0,
+    failures: [],
     startedAt: null,
     finishedAt: null,
     lastError: null,
-  };
-}
-
-function fallbackMetadata(filePath: string, root: string): ParsedEpub {
-  const fileBase = path.basename(filePath, path.extname(filePath));
-  const parent = path.dirname(filePath);
-  let title = fileBase;
-  let author: string | undefined;
-
-  if (path.resolve(parent) !== path.resolve(root)) {
-    title = path.basename(parent);
-    const grandParent = path.dirname(parent);
-    if (path.resolve(grandParent) !== path.resolve(root)) {
-      author = path.basename(grandParent);
-    }
-  } else {
-    const parts = fileBase.split(' - ');
-    if (parts.length >= 2) {
-      title = parts[0].trim();
-      author = parts.slice(1).join(' - ').trim();
-    }
-  }
-
-  return {
-    title: title || 'Sin título',
-    creators: author ? [{ name: author }] : [],
-    subjects: [],
-    publishedDate: null,
   };
 }
 

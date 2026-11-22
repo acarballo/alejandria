@@ -144,6 +144,11 @@ export interface AppSettings {
   mediaDir: string;
 }
 
+export interface RescanFailure {
+  path: string;
+  message: string;
+}
+
 export interface RescanState {
   running: boolean;
   path: string | null;
@@ -152,6 +157,7 @@ export interface RescanState {
   imported: number;
   skipped: number;
   failed: number;
+  failures: RescanFailure[];
   startedAt: string | null;
   finishedAt: string | null;
   lastError: string | null;
