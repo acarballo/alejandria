@@ -42,9 +42,15 @@
       {#if auth.isAdmin}
         <a
           href="/admin/users"
-          aria-current={page.url.pathname.startsWith('/admin') ? 'page' : undefined}
+          aria-current={page.url.pathname.startsWith('/admin/users') ? 'page' : undefined}
         >
           Usuarios
+        </a>
+        <a
+          href="/admin/settings"
+          aria-current={page.url.pathname.startsWith('/admin/settings') ? 'page' : undefined}
+        >
+          Ajustes
         </a>
       {/if}
     </nav>

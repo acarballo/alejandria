@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { BookDetail, BookSummary, Paginated } from '@alejandria/shared';
 import { existsSync } from 'node:fs';
@@ -77,10 +77,6 @@ export class BooksService {
     }
 
     const resolved = path.resolve(book.filePath);
-    if (!resolved.startsWith(this.storage.libraryDir)) {
-      throw new ForbiddenException('Ruta de fichero no permitida');
-    }
-
     if (!existsSync(resolved)) {
       throw new NotFoundException('El fichero EPUB no está disponible');
     }

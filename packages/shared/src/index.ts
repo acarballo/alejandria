@@ -137,3 +137,9 @@ export interface SessionUser {
   username: string;
   role: UserRole;
 }
+
+export interface AppSettings {
+  libraryDir: string;
+  importDir: string;
+  mediaDir: string;
+}

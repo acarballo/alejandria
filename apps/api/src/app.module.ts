@@ -5,6 +5,7 @@ import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { StorageModule } from './modules/storage/storage.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { ImportModule } from './modules/import/import.module';
 import { BooksModule } from './modules/books/books.module';
 import { AuthorsModule } from './modules/authors/authors.module';
@@ -22,6 +23,7 @@ import { StatsModule } from './modules/stats/stats.module';
       envFilePath: ['../../.env', '.env'],
     }),
     PrismaModule,
+    SettingsModule,
     StorageModule,
     AuthModule,
     UsersModule,

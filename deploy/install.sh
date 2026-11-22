@@ -41,7 +41,7 @@ echo "==> Creando usuario y directorios"
 if ! id -u "${SERVICE_USER}" >/dev/null 2>&1; then
   useradd --system --create-home --shell /usr/sbin/nologin "${SERVICE_USER}"
 fi
-mkdir -p "${DATA_DIR}/library" "${DATA_DIR}/media"
+mkdir -p "${DATA_DIR}/library" "${DATA_DIR}/import" "${DATA_DIR}/media" "${DATA_DIR}/config"
 chown -R "${SERVICE_USER}:${SERVICE_USER}" "${DATA_DIR}"
 
 echo "==> Preparando variables de entorno"
@@ -49,7 +49,9 @@ if [[ ! -f "${APP_DIR}/.env" ]]; then
   cp "${APP_DIR}/.env.example" "${APP_DIR}/.env"
   sed -i \
     -e "s#^LIBRARY_DIR=.*#LIBRARY_DIR=\"${DATA_DIR}/library\"#" \
+    -e "s#^IMPORT_DIR=.*#IMPORT_DIR=\"${DATA_DIR}/import\"#" \
     -e "s#^MEDIA_DIR=.*#MEDIA_DIR=\"${DATA_DIR}/media\"#" \
+    -e "s#^SETTINGS_FILE=.*#SETTINGS_FILE=\"${DATA_DIR}/config/settings.json\"#" \
     -e "s#^JWT_SECRET=.*#JWT_SECRET=\"$(openssl rand -hex 32)\"#" \
     -e "s#^ADMIN_PASSWORD=.*#ADMIN_PASSWORD=\"$(openssl rand -hex 8)\"#" \
     -e "s#^NODE_ENV=.*#NODE_ENV=production#" \
@@ -78,10 +80,15 @@ sudo -u "${SERVICE_USER}" pnpm --filter @alejandria/api prisma:generate
 sudo -u "${SERVICE_USER}" pnpm --filter @alejandria/api prisma:deploy
 sudo -u "${SERVICE_USER}" pnpm build
 
+echo "==> Instalando comando de actualización"
+install -m 0755 "${APP_DIR}/deploy/alejandria-update.sh" /usr/local/bin/alejandria-update
+ln -sf /usr/local/bin/alejandria-update /usr/local/bin/update
+
 echo "==> Instalando servicio systemd"
 install -m 0644 "${APP_DIR}/deploy/systemd/alejandria-api.service" /etc/systemd/system/alejandria-api.service
 systemctl daemon-reload
-systemctl enable --now alejandria-api
+systemctl enable alejandria-api
+systemctl restart alejandria-api
 
 echo "==> Configurando Nginx"
 install -m 0644 "${APP_DIR}/deploy/nginx/alejandria.conf" /etc/nginx/sites-available/alejandria.conf

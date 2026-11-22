@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { AuthorRole, ImportJob, ImportSource } from '@prisma/client';
 import { watch, type FSWatcher } from 'chokidar';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
 import { parseEpub, type ParsedCreator } from './epub/epub-parser';
 import { normalizeName, slugify, titleSort } from './normalize';
@@ -13,6 +14,7 @@ const IMPORT_CONCURRENCY = 2;
 @Injectable()
 export class ImportService implements OnModuleInit, OnModuleDestroy {
   private watcher?: FSWatcher;
+  private unsubscribeSettings?: () => void;
   private readonly inFlight = new Set<string>();
   private readonly active = new Set<Promise<void>>();
   private readonly semaphore = new Semaphore(IMPORT_CONCURRENCY);
@@ -20,28 +22,17 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly settings: SettingsService,
   ) {}
 
   async onModuleInit(): Promise<void> {
     await this.storage.ensureDirs();
-
-    this.watcher = watch(this.storage.libraryDir, {
-      ignoreInitial: false,
-      awaitWriteFinish: { stabilityThreshold: 1500, pollInterval: 200 },
-    });
-
-    this.watcher.on('add', (filePath) => {
-      if (filePath.toLowerCase().endsWith('.epub')) {
-        this.enqueue(filePath);
-      }
-    });
-
-    this.watcher.on('error', (error) => {
-      console.error('Watcher de biblioteca:', error);
-    });
+    this.unsubscribeSettings = this.settings.onChange(() => this.startWatcher());
+    await this.startWatcher();
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.unsubscribeSettings?.();
     await this.watcher?.close();
     await this.waitForIdle();
   }
@@ -157,18 +148,33 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
   }
 
   async scanLibrary(): Promise<{ total: number; queued: number }> {
-    const files = await listEpubFiles(this.storage.libraryDir);
-    const knownRows = await this.prisma.book.findMany({ select: { filePath: true } });
-    const known = new Set(knownRows.map((row) => row.filePath));
+    const files = await listEpubFiles(this.storage.importDir);
 
-    let queued = 0;
     for (const file of files) {
-      if (known.has(file)) continue;
       this.enqueue(file);
-      queued += 1;
     }
 
-    return { total: files.length, queued };
+    return { total: files.length, queued: files.length };
+  }
+
+  private async startWatcher(): Promise<void> {
+    await this.watcher?.close();
+    await this.storage.ensureDirs();
+
+    this.watcher = watch(this.storage.importDir, {
+      ignoreInitial: false,
+      awaitWriteFinish: { stabilityThreshold: 1500, pollInterval: 200 },
+    });
+
+    this.watcher.on('add', (filePath) => {
+      if (filePath.toLowerCase().endsWith('.epub')) {
+        this.enqueue(filePath);
+      }
+    });
+
+    this.watcher.on('error', (error) => {
+      console.error('Watcher de importación:', error);
+    });
   }
 
   private enqueue(filePath: string): void {
@@ -183,13 +189,40 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
   private async runWatcherImport(filePath: string): Promise<void> {
     await this.semaphore.acquire();
     try {
-      await this.importFromPath(filePath, 'WATCH');
+      await this.processImportFile(filePath);
     } catch (error) {
       console.error(`Error importando ${filePath}:`, error);
     } finally {
       this.semaphore.release();
       this.inFlight.delete(filePath);
     }
+  }
+
+  private async processImportFile(filePath: string): Promise<void> {
+    const sha256 = await this.storage.sha256File(filePath);
+    const duplicate = await this.prisma.book.findUnique({ where: { fileSha256: sha256 } });
+
+    if (duplicate) {
+      await unlink(filePath).catch(() => {});
+      await this.prisma.importJob.create({
+        data: {
+          source: 'WATCH',
+          path: filePath,
+          status: 'SKIPPED',
+          message: `Duplicado de «${duplicate.title}»`,
+          finishedAt: new Date(),
+        },
+      });
+      return;
+    }
+
+    const destination = await this.storage.moveIntoLibrary(
+      filePath,
+      sha256,
+      path.basename(filePath),
+    );
+
+    await this.importFromPath(destination, 'WATCH');
   }
 
   private async waitForIdle(): Promise<void> {

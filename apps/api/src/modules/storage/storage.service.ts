@@ -1,21 +1,29 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
+import { SettingsService } from '../settings/settings.service';
 
 @Injectable()
 export class StorageService implements OnModuleInit {
-  readonly libraryDir: string;
-  readonly mediaDir: string;
-  readonly coverDir: string;
+  constructor(private readonly settings: SettingsService) {}
 
-  constructor(config: ConfigService) {
-    this.libraryDir = path.resolve(config.get<string>('LIBRARY_DIR') ?? './storage/library');
-    this.mediaDir = path.resolve(config.get<string>('MEDIA_DIR') ?? './storage/media');
-    this.coverDir = path.join(this.mediaDir, 'covers');
+  get libraryDir(): string {
+    return this.settings.libraryDir;
+  }
+
+  get importDir(): string {
+    return this.settings.importDir;
+  }
+
+  get mediaDir(): string {
+    return this.settings.mediaDir;
+  }
+
+  get coverDir(): string {
+    return path.join(this.mediaDir, 'covers');
   }
 
   async onModuleInit(): Promise<void> {
@@ -24,6 +32,7 @@ export class StorageService implements OnModuleInit {
 
   async ensureDirs(): Promise<void> {
     await mkdir(this.libraryDir, { recursive: true });
+    await mkdir(this.importDir, { recursive: true });
     await mkdir(this.coverDir, { recursive: true });
   }
 
@@ -47,6 +56,21 @@ export class StorageService implements OnModuleInit {
     const fileName = `${sha256.slice(0, 16)}-${base}.epub`;
     const destination = path.join(this.libraryDir, fileName);
     await writeFile(destination, buffer);
+    return destination;
+  }
+
+  async moveIntoLibrary(sourcePath: string, sha256: string, originalName: string): Promise<string> {
+    await this.ensureDirs();
+    const base = safeBaseName(originalName);
+    const destination = path.join(this.libraryDir, `${sha256.slice(0, 16)}-${base}.epub`);
+
+    try {
+      await rename(sourcePath, destination);
+    } catch {
+      await copyFile(sourcePath, destination);
+      await unlink(sourcePath);
+    }
+
     return destination;
   }
 

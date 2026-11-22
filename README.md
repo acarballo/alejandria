@@ -179,17 +179,41 @@ series**, más los 5 últimos libros añadidos. Está pensado para el widget
 | `pnpm prisma:generate`        | Genera el cliente Prisma         |
 | `pnpm prisma:migrate`         | Aplica migraciones en desarrollo |
 
-## Despliegue en LXC
+## Despliegue en LXC (M9)
+
+**Crear el LXC desde Proxmox VE** (host Proxmox, como root):
 
 ```bash
-# En el LXC (Debian 12 / Ubuntu 24.04), como root:
+ALEJANDRIA_REPO_URL="https://github.com/<usuario>/alejandria.git" \
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/<usuario>/alejandria/main/deploy/proxmox/alejandria.sh)"
+```
+
+**Instalación manual** en un LXC Debian 12 / Ubuntu 24.04:
+
+```bash
 git clone <repo> /srv/alejandria/app
 sudo /srv/alejandria/app/deploy/install.sh
 ```
 
 El instalador configura MariaDB, Node, pnpm, compila, instala el servicio
-`alejandria-api` con systemd y publica Nginx. Revisa `/srv/alejandria/app/.env`
-antes de ejecutar en producción.
+systemd `alejandria-api`, publica Nginx y añade el comando de actualización.
+Revisa `/srv/alejandria/app/.env` en producción.
+
+**Actualizar** desde la consola del LXC:
+
+```bash
+sudo update        # o: sudo alejandria-update
+```
+
+Guía completa (rutas, servicios, backups): [`docs/deployment.md`](docs/deployment.md).
+
+### Configuración de rutas
+
+Desde `/admin/settings` (admin) se definen la **carpeta de la biblioteca** y la
+**carpeta de importación automática**. Los EPUB depositados en la carpeta de
+importación se procesan y se mueven a la biblioteca; el watcher se reinicia al
+guardar. `settings.json` persiste la configuración y `MEDIA_DIR` (portadas) sigue
+en `.env`.
 
 ## Estado
 
@@ -202,5 +226,6 @@ antes de ejecutar en producción.
 - **M6** · Visor epub.js y progreso de lectura por usuario (CFI + porcentaje).
 - **M7** · Mi biblioteca: listas por estado, estantes personalizados y acciones en la ficha.
 - **M8** · Estadísticas públicas (`/api/stats`) e integración con Homepage.
+- **M9** · Despliegue LXC: script de Proxmox, `install.sh`, `update`, sistema y rutas configurables.
 
 Consulta `docs/architecture.md` para el plan por fases.

@@ -1,0 +1,94 @@
+# Despliegue de Alejandría
+
+## Opción A · Crear el LXC desde Proxmox VE
+
+En el host Proxmox, como root:
+
+```bash
+ALEJANDRIA_REPO_URL="https://github.com/<usuario>/alejandria.git" \
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/<usuario>/alejandria/main/deploy/proxmox/alejandria.sh)"
+```
+
+Crea un LXC Debian 12 sin privilegios, instala dependencias, clona el repositorio
+y ejecuta `deploy/install.sh`. Variables opcionales: `CTID`, `CT_HOSTNAME`,
+`CT_CORES` (2), `CT_RAM` (2048 MB), `CT_DISK` (8 GB), `CT_STORAGE` (`local-lvm`),
+`CT_BRIDGE` (`vmbr0`).
+
+> El script es una plantilla autónoma inspirada en los scripts de
+> community-scripts/ProxmoxVE. Requiere que el repositorio sea accesible por git.
+
+## Opción B · Instalación manual en un LXC
+
+```bash
+# Dentro del LXC (Debian 12 / Ubuntu 24.04), como root
+apt-get update && apt-get install -y git
+git clone <repo> /srv/alejandria/app
+sudo /srv/alejandria/app/deploy/install.sh
+```
+
+El instalador configura MariaDB, Node, pnpm, compila la app, instala el servicio
+systemd `alejandria-api`, publica Nginx e instala los comandos de actualización.
+
+Revisa `/srv/alejandria/app/.env` antes de usarlo en producción (usuario y
+contraseña de MariaDB, `JWT_SECRET`, `ADMIN_PASSWORD`).
+
+## Rutas de datos
+
+| Ruta                                   | Contenido                        |
+| -------------------------------------- | -------------------------------- |
+| `/srv/alejandria/library`              | EPUB importados (biblioteca)     |
+| `/srv/alejandria/import`               | Importación automática (watcher) |
+| `/srv/alejandria/media`                | Portadas WebP                    |
+| `/srv/alejandria/config/settings.json` | Rutas editables desde la UI      |
+| `/srv/alejandria/app`                  | Código de la aplicación          |
+
+Los EPUB que se dejan en `import` se procesan, se mueven a `library` y se
+registran en la base de datos. Los duplicados se descartan.
+
+Desde **Ajustes** (`/admin/settings`, solo admin) se pueden cambiar la carpeta de
+la biblioteca y la de importación automática. El cambio se guarda en
+`settings.json` y reinicia el watcher sin reiniciar el servicio. Cambiar la
+carpeta de la biblioteca **no mueve** los libros ya importados: se siguen
+sirviendo desde su ruta original.
+
+## Actualización
+
+Dentro del LXC:
+
+```bash
+sudo update
+# equivalente a
+sudo alejandria-update
+```
+
+El comando hace `git pull --ff-only`, `pnpm install`, migraciones de Prisma,
+build de API y web, y reinicia `alejandria-api` y Nginx.
+
+## Servicios
+
+```bash
+systemctl status alejandria-api
+journalctl -u alejandria-api -f
+systemctl reload nginx
+```
+
+- API: `http://<ip>/api` · salud en `/api/health`
+- Web: `http://<ip>/`
+- Portadas: `/media/...` (servidas por Nginx con caché inmutable)
+
+## Copias de seguridad
+
+Guarda:
+
+- la base de datos (`mariadb-dump alejandria`),
+- `/srv/alejandria/library`,
+- `/srv/alejandria/media`,
+- `/srv/alejandria/config/settings.json`,
+- `/srv/alejandria/app/.env`.
+
+## Notas
+
+- MariaDB se escucha solo en local; Nginx publica la app en el puerto 80.
+- Si sirves la app por HTTPS, pon `COOKIE_SECURE="true"` en `.env`.
+- `MEDIA_DIR` (portadas) se configura en `.env`; el resto de rutas también se
+  puede ajustar desde la UI.
