@@ -122,28 +122,24 @@ LIBRARY_DIR/
 > portada WebP). Los EPUB ilegibles o con metadatos inválidos se marcan como
 > fallidos y se listan con su error (no se importan a medias).
 
-## Incidencias de autores (M9.5 fase 4)
+## Incidencias (panel de corrección)
 
-`/admin/incidencias` (solo admin) detecta:
+`/admin/incidencias` es un **panel de trabajo**, no un historial: muestra solo los
+problemas actuales y lo resuelto desaparece. Tiene tres pestañas:
+
+### Autores
 
 - **Variantes:** autores que colisionan al ignorar tildes, espacios y guiones
   (p. ej. `Perez-Reverte` y `Pérez Reverte`).
 - **Nombres combinados:** autores con `y`, `&` o `and` (p. ej. `Arturo y
 Carlota Perez-Reverte`).
-
-Acciones:
-
-- **Fusionar** variantes en un autor canónico. El autor origen queda como alias
-  (`merged_into_id`) y las importaciones futuras se resuelven al canónico.
-- **Renombrar** un autor; después se puede relanzar la normalización para
-  actualizar las carpetas.
+- Acciones: **fusionar** en un autor canónico (el origen queda como alias y las
+  importaciones futuras usan el canónico) y **renombrar**.
 
 API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
 `PATCH /api/admin/authors/:id`.
 
-## Incidencias de libros (M9.5 fase 5)
-
-`/admin/incidencias` → pestaña **Libros**:
+### Libros
 
 - Detecta: sin portada, sin ISBN, sin descripción, varios autores, autor combinado
   y ruta no canónica.
@@ -151,10 +147,16 @@ API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
   editorial, fecha, páginas, serie/número y descripción.
 - **Reasignación de autores**: añadir existentes o nuevos, cambiar rol y orden.
 - Al guardar se **regeneran** `metadata.opf` y, si hay portada, `cover.jpg`.
-- Pestaña **Importaciones fallidas** con ruta, error y fecha.
 
 API: `GET /api/admin/issues/books`, `PATCH /api/admin/books/:id`,
 `PUT /api/admin/books/:id/authors`.
+
+### Importaciones pendientes
+
+Solo se listan los fallos **aún sin resolver**: el fichero sigue existiendo y no
+hay un libro ya registrado con esa ruta. Si el libro se importa o el fichero se
+mueve/elimina, la incidencia desaparece automáticamente. El detalle de cada
+ejecución del reescan sigue estando en **Ajustes → Mantenimiento**.
 
 ## Catálogo (M3)
 

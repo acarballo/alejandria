@@ -72,7 +72,9 @@
 <section class="page-head">
   <div>
     <h1>Incidencias</h1>
-    <p class="muted">Revisa y corrige autores y libros.</p>
+    <p class="muted">
+      Problemas actuales para corregir. Lo que ya está resuelto desaparece de aquí.
+    </p>
   </div>
   <div class="head-links">
     <a class="btn btn-ghost" href="/admin/users">Usuarios</a>
@@ -89,7 +91,7 @@
     Libros ({bookCount})
   </button>
   <button class="chip" class:active={tab === 'imports'} onclick={() => (tab = 'imports')}>
-    Importaciones fallidas ({importCount})
+    Importaciones pendientes ({importCount})
   </button>
 </div>
 
@@ -147,8 +149,11 @@
     </section>
   {/each}
 {:else if tab === 'imports' && bookIssues}
+  <p class="muted">
+    Solo se listan fallos cuyo fichero sigue presente y no está ya en la biblioteca.
+  </p>
   {#if bookIssues.failedImports.length === 0}
-    <p class="muted">Sin importaciones fallidas.</p>
+    <p class="muted">No hay importaciones pendientes.</p>
   {:else}
     <ul class="move-list">
       {#each bookIssues.failedImports as job (job.id)}

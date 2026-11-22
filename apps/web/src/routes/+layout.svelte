@@ -48,6 +48,7 @@
         </a>
         <a
           href="/admin/incidencias"
+          title="Problemas actuales para corregir"
           aria-current={page.url.pathname.startsWith('/admin/incidencias') ? 'page' : undefined}
         >
           Incidencias

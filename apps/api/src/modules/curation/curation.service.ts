@@ -252,21 +252,37 @@ export class CurationService {
       };
     });
 
-    const failedImports = await this.prisma.importJob.findMany({
+    const bookPaths = new Set(books.map((book) => pathKey(book.filePath)));
+
+    const failedJobs = await this.prisma.importJob.findMany({
       where: { status: 'FAILED' },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: 500,
     });
 
-    return {
-      groups,
-      failedImports: failedImports.map((job) => ({
+    const latestByPath = new Map<string, (typeof failedJobs)[number]>();
+    for (const job of failedJobs) {
+      const key = pathKey(job.path);
+      if (!latestByPath.has(key)) {
+        latestByPath.set(key, job);
+      }
+    }
+
+    const failedImports: BookIssuesResponse['failedImports'] = [];
+    for (const job of latestByPath.values()) {
+      if (failedImports.length >= 100) break;
+      if (bookPaths.has(pathKey(job.path))) continue;
+      if (!(await this.storage.pathExists(job.path))) continue;
+
+      failedImports.push({
         id: job.id,
         path: job.path,
         message: job.message,
         createdAt: job.createdAt.toISOString(),
-      })),
-    };
+      });
+    }
+
+    return { groups, failedImports };
   }
 
   async updateBook(id: string, dto: UpdateBookDto): Promise<void> {
@@ -528,4 +544,9 @@ function clean(value: string | null | undefined): string | null {
   if (value === undefined || value === null) return null;
   const trimmed = value.trim();
   return trimmed || null;
+}
+
+function pathKey(value: string): string {
+  const resolved = path.resolve(value);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
