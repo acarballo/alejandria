@@ -7,9 +7,27 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
 import { parseEpub, type ParsedCreator } from './epub/epub-parser';
+import { buildMetadataOpf } from './epub/opf-writer';
 import { normalizeName, slugify, titleSort } from './normalize';
 
 const IMPORT_CONCURRENCY = 2;
+
+interface ResolvedAuthor {
+  id: string;
+  name: string;
+  sortName: string | null;
+  role: AuthorRole;
+  position: number;
+}
+
+interface ImportBookInput {
+  source: ImportSource;
+  label: string;
+  buffer: Buffer;
+  sha256: string;
+  path?: string;
+  addedById?: string;
+}
 
 @Injectable()
 export class ImportService implements OnModuleInit, OnModuleDestroy {
@@ -46,66 +64,85 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     const duplicate = await this.prisma.book.findUnique({ where: { fileSha256: sha256 } });
 
     if (duplicate) {
-      return this.prisma.importJob.create({
-        data: {
-          source: 'UPLOAD',
-          path: file.originalname,
-          status: 'SKIPPED',
-          message: `Duplicado de «${duplicate.title}»`,
-          finishedAt: new Date(),
-        },
-      });
+      return this.createJob(
+        'UPLOAD',
+        file.originalname,
+        'SKIPPED',
+        `Duplicado de «${duplicate.title}»`,
+      );
     }
 
-    const savedPath = await this.storage.saveToLibrary(file.buffer, file.originalname, sha256);
-
-    this.inFlight.add(savedPath);
-    try {
-      const job = await this.importFromPath(savedPath, 'UPLOAD', addedById);
-
-      if (!job) {
-        throw new BadRequestException('No se pudo registrar la importación');
-      }
-
-      return job;
-    } finally {
-      this.inFlight.delete(savedPath);
-    }
+    return this.importBook({
+      source: 'UPLOAD',
+      label: file.originalname,
+      buffer: file.buffer,
+      sha256,
+      addedById,
+    });
   }
 
-  async importFromPath(
-    filePath: string,
-    source: ImportSource,
-    addedById?: string,
-  ): Promise<ImportJob | null> {
-    if (source === 'WATCH') {
-      const known = await this.prisma.book.findFirst({ where: { filePath } });
-      if (known) {
-        return null;
-      }
+  listJobs(limit = 50): Promise<ImportJob[]> {
+    return this.prisma.importJob.findMany({ orderBy: { createdAt: 'desc' }, take: limit });
+  }
+
+  async scanLibrary(): Promise<{ total: number; queued: number }> {
+    const files = await listEpubFiles(this.storage.importDir);
+
+    for (const file of files) {
+      this.enqueue(file);
     }
 
+    return { total: files.length, queued: files.length };
+  }
+
+  private async importBook(input: ImportBookInput): Promise<ImportJob> {
     const job = await this.prisma.importJob.create({
-      data: { source, path: filePath, status: 'RUNNING' },
+      data: { source: input.source, path: input.label, status: 'RUNNING' },
     });
 
     try {
-      const sha256 = await this.storage.sha256File(filePath);
-      const duplicate = await this.prisma.book.findUnique({ where: { fileSha256: sha256 } });
-
-      if (duplicate) {
-        return this.finishJob(job.id, 'SKIPPED', `Duplicado de «${duplicate.title}»`);
-      }
-
-      const buffer = await readFile(filePath);
-      const parsed = await parseEpub(buffer);
-      const coverHash = parsed.cover
-        ? await this.storage.writeCoverVariants(parsed.cover.data, sha256)
-        : null;
-
-      const seriesId = await this.upsertSeries(parsed.seriesName);
+      const parsed = await parseEpub(input.buffer);
       const authors = await this.upsertAuthors(parsed.creators);
+      const seriesId = await this.upsertSeries(parsed.seriesName);
       const tags = await this.upsertTags(parsed.subjects);
+
+      const reserved = await this.storage.reserveBookDirectory({
+        title: parsed.title,
+        authors: authors.map((author) => ({
+          name: author.name,
+          role: author.role,
+          position: author.position,
+        })),
+        sha256: input.sha256,
+      });
+
+      const filePath = input.path
+        ? await this.storage.moveEpubIntoReserved(input.path, reserved)
+        : await this.storage.writeEpubFromBuffer(input.buffer, reserved);
+
+      const opf = buildMetadataOpf({
+        title: parsed.title,
+        creators: authors.map((author) => ({
+          name: author.name,
+          fileAs: author.sortName ?? undefined,
+          role: author.role,
+        })),
+        language: parsed.language,
+        publisher: parsed.publisher,
+        publishedDate: parsed.publishedDate,
+        description: parsed.description,
+        isbn13: parsed.isbn13,
+        subjects: parsed.subjects,
+        seriesName: parsed.seriesName,
+        seriesIndex: parsed.seriesIndex,
+        hasCover: Boolean(parsed.cover),
+        identifier: input.sha256,
+      });
+      await this.storage.writeSidecars(reserved.directory, opf, parsed.cover?.data);
+
+      const coverHash = parsed.cover
+        ? await this.storage.writeCoverVariants(parsed.cover.data, input.sha256)
+        : null;
 
       const book = await this.prisma.book.create({
         data: {
@@ -121,13 +158,13 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
           pageCount: parsed.pageCount,
           coverHash,
           filePath,
-          fileSha256: sha256,
-          addedById,
+          fileSha256: input.sha256,
+          addedById: input.addedById,
           authors: {
-            create: authors.map((author, index) => ({
+            create: authors.map((author) => ({
               authorId: author.id,
               role: author.role,
-              position: index,
+              position: author.position,
             })),
           },
           tags: {
@@ -141,20 +178,6 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
       const message = error instanceof Error ? error.message : String(error);
       return this.finishJob(job.id, 'FAILED', message);
     }
-  }
-
-  listJobs(limit = 50): Promise<ImportJob[]> {
-    return this.prisma.importJob.findMany({ orderBy: { createdAt: 'desc' }, take: limit });
-  }
-
-  async scanLibrary(): Promise<{ total: number; queued: number }> {
-    const files = await listEpubFiles(this.storage.importDir);
-
-    for (const file of files) {
-      this.enqueue(file);
-    }
-
-    return { total: files.length, queued: files.length };
   }
 
   private async startWatcher(): Promise<void> {
@@ -204,25 +227,18 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
 
     if (duplicate) {
       await unlink(filePath).catch(() => {});
-      await this.prisma.importJob.create({
-        data: {
-          source: 'WATCH',
-          path: filePath,
-          status: 'SKIPPED',
-          message: `Duplicado de «${duplicate.title}»`,
-          finishedAt: new Date(),
-        },
-      });
+      await this.createJob('WATCH', filePath, 'SKIPPED', `Duplicado de «${duplicate.title}»`);
       return;
     }
 
-    const destination = await this.storage.moveIntoLibrary(
-      filePath,
+    const buffer = await readFile(filePath);
+    await this.importBook({
+      source: 'WATCH',
+      label: filePath,
+      buffer,
       sha256,
-      path.basename(filePath),
-    );
-
-    await this.importFromPath(destination, 'WATCH');
+      path: filePath,
+    });
   }
 
   private async waitForIdle(): Promise<void> {
@@ -243,10 +259,9 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     return series.id;
   }
 
-  private async upsertAuthors(
-    creators: ParsedCreator[],
-  ): Promise<Array<{ id: string; role: AuthorRole }>> {
-    const byKey = new Map<string, { id: string; role: AuthorRole }>();
+  private async upsertAuthors(creators: ParsedCreator[]): Promise<ResolvedAuthor[]> {
+    const byKey = new Map<string, ResolvedAuthor>();
+    let position = 0;
 
     for (const creator of creators) {
       const normalizedKey = normalizeName(creator.name);
@@ -263,7 +278,13 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
       });
 
       if (!byKey.has(normalizedKey)) {
-        byKey.set(normalizedKey, { id: author.id, role: mapAuthorRole(creator.role) });
+        byKey.set(normalizedKey, {
+          id: author.id,
+          name: author.name,
+          sortName: author.sortName,
+          role: mapAuthorRole(creator.role),
+          position: position++,
+        });
       }
     }
 
@@ -286,6 +307,17 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     }
 
     return [...bySlug.values()];
+  }
+
+  private createJob(
+    source: ImportSource,
+    label: string,
+    status: 'SKIPPED',
+    message: string,
+  ): Promise<ImportJob> {
+    return this.prisma.importJob.create({
+      data: { source, path: label, status, message, finishedAt: new Date() },
+    });
   }
 
   private finishJob(

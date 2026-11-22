@@ -5,6 +5,12 @@ import { copyFile, mkdir, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { SettingsService } from '../settings/settings.service';
+import { buildBookSegments, collisionSuffix, type BookSegments, type NamingInput } from './naming';
+
+export interface ReservedBook {
+  segments: BookSegments;
+  directory: string;
+}
 
 @Injectable()
 export class StorageService implements OnModuleInit {
@@ -50,28 +56,57 @@ export class StorageService implements OnModuleInit {
     return createHash('sha256').update(buffer).digest('hex');
   }
 
-  async saveToLibrary(buffer: Buffer, originalName: string, sha256: string): Promise<string> {
-    await this.ensureDirs();
-    const base = safeBaseName(originalName);
-    const fileName = `${sha256.slice(0, 16)}-${base}.epub`;
-    const destination = path.join(this.libraryDir, fileName);
-    await writeFile(destination, buffer);
-    return destination;
+  async reserveBookDirectory(input: NamingInput): Promise<ReservedBook> {
+    await mkdir(this.libraryDir, { recursive: true });
+
+    for (let attempt = 0; attempt < 25; attempt += 1) {
+      const suffix = attempt === 0 ? undefined : collisionSuffix(input.sha256, attempt - 1);
+      const segments = buildBookSegments(input, suffix);
+      const authorDirectory = path.join(this.libraryDir, segments.authorDir);
+      await mkdir(authorDirectory, { recursive: true });
+
+      const directory = path.join(authorDirectory, segments.titleDir);
+      try {
+        await mkdir(directory);
+        return { segments, directory };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+          throw error;
+        }
+      }
+    }
+
+    throw new Error('No se pudo reservar un directorio único para el libro');
   }
 
-  async moveIntoLibrary(sourcePath: string, sha256: string, originalName: string): Promise<string> {
-    await this.ensureDirs();
-    const base = safeBaseName(originalName);
-    const destination = path.join(this.libraryDir, `${sha256.slice(0, 16)}-${base}.epub`);
+  async writeEpubFromBuffer(buffer: Buffer, reserved: ReservedBook): Promise<string> {
+    const filePath = path.join(reserved.directory, reserved.segments.fileName);
+    await writeFile(filePath, buffer);
+    return filePath;
+  }
+
+  async moveEpubIntoReserved(sourcePath: string, reserved: ReservedBook): Promise<string> {
+    const filePath = path.join(reserved.directory, reserved.segments.fileName);
 
     try {
-      await rename(sourcePath, destination);
+      await rename(sourcePath, filePath);
     } catch {
-      await copyFile(sourcePath, destination);
+      await copyFile(sourcePath, filePath);
       await unlink(sourcePath);
     }
 
-    return destination;
+    return filePath;
+  }
+
+  async writeSidecars(directory: string, opf: string, cover?: Buffer): Promise<void> {
+    if (cover) {
+      await sharp(cover).rotate().jpeg({ quality: 85 }).toFile(path.join(directory, 'cover.jpg'));
+    }
+
+    const destination = path.join(directory, 'metadata.opf');
+    const temporary = `${destination}.tmp`;
+    await writeFile(temporary, opf, 'utf8');
+    await rename(temporary, destination);
   }
 
   async writeCoverVariants(cover: Buffer, key: string): Promise<string> {
@@ -96,17 +131,4 @@ export class StorageService implements OnModuleInit {
   coverUrl(key: string, size: 'sm' | 'md'): string {
     return `/media/covers/${key}-${size}.webp`;
   }
-}
-
-function safeBaseName(originalName: string): string {
-  const withoutExt = originalName.replace(/\.epub$/i, '');
-  const safe = withoutExt
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-
-  return safe || 'libro';
 }

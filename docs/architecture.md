@@ -40,6 +40,9 @@ Navegador (SvelteKit SPA)
 - **Categorías** con vocabulario controlado Thema + tags libres.
 - **Miniaturas** generadas al importar en dos tamaños (200 px y 400 px) y
   servidas por Nginx con caché inmutable.
+- **Estructura en disco** compatible con Calibre:
+  `LIBRARY_DIR/<Autor>/<Título>/<Título> - <Autor>.epub` + `cover.jpg` +
+  `metadata.opf`. Autor principal en carpeta/fichero; todos los autores en BD/OPF.
 - **Acceso anónimo de consulta:** el catálogo (listado, búsqueda, ficha y
   portada) es público sin iniciar sesión; leer o descargar el EPUB, los
   estantes y el progreso requieren sesión.

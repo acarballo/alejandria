@@ -81,18 +81,36 @@ app por HTTPS pon `COOKIE_SECURE="true"`.
 
 En la web: `/login` para entrar y `/admin/users` para la gestión de usuarios.
 
-## Importación (M2)
+## Importación (M2/M9/M9.5)
 
-- **Watcher:** vigila `LIBRARY_DIR` (chokidar); cada `.epub` nuevo se importa
-  automáticamente con concurrencia limitada.
+- **Watcher:** vigila `IMPORT_DIR` (chokidar); cada `.epub` nuevo se procesa y se
+  mueve a la biblioteca con concurrencia limitada.
 - **Subida:** `POST /api/import/upload` (admin, multipart, campo `file`, máx. 200 MB).
-- **Reescaneo:** `POST /api/import/scan` (admin).
+- **Reescaneo:** `POST /api/import/scan` (admin) sobre la carpeta de importación.
 - **Historial:** `GET /api/import/jobs` (admin).
 
 El importador lee el OPF (título, autores con `file-as` y rol, serie Calibre o
 EPUB3, subjects, ISBN, idioma y fecha), deduplica por SHA-256 y genera portadas
-WebP de 200 y 400 px en `MEDIA_DIR/covers`. Los EPUB se guardan en `LIBRARY_DIR`
-(en desarrollo, `apps/api/storage/library`).
+WebP de 200 y 400 px en `MEDIA_DIR/covers`.
+
+Cada libro se guarda con estructura compatible con Calibre:
+
+```
+LIBRARY_DIR/
+  <Autor visible>/
+    <Título>/
+      <Título> - <Autor>.epub
+      cover.jpg
+      metadata.opf
+```
+
+- Autor principal en carpeta/fichero; todos los autores quedan en BD y en el OPF.
+- Nombres saneados y con sufijo determinista ante colisiones.
+- `cover.jpg` (JPEG) y `metadata.opf` (Calibre) se generan junto al EPUB.
+
+> La migración de bibliotecas existentes (reescan en sitio y normalización) llega
+> en las siguientes fases de M9.5. Hasta entonces, los EPUB antiguos conservan su
+> ruta original y siguen siendo accesibles.
 
 ## Catálogo (M3)
 
@@ -227,5 +245,6 @@ en `.env`.
 - **M7** · Mi biblioteca: listas por estado, estantes personalizados y acciones en la ficha.
 - **M8** · Estadísticas públicas (`/api/stats`) e integración con Homepage.
 - **M9** · Despliegue LXC: script de Proxmox, `install.sh`, `update`, sistema y rutas configurables.
+- **M9.5 (fase 1)** · Estructura canónica `Autor/Título` con `cover.jpg` y `metadata.opf` en nuevas importaciones.
 
 Consulta `docs/architecture.md` para el plan por fases.
