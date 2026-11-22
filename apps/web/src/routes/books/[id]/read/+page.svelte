@@ -66,6 +66,7 @@
         spread: 'none',
       });
       rendition.on('relocated', handleRelocated);
+      rendition.on('keydown', handleKeydown);
 
       if (progress) {
         percentage = progress.percentage;
