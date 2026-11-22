@@ -431,11 +431,19 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
         },
       });
 
+      let canonical = author;
+      if (author.mergedIntoId) {
+        const target = await this.prisma.author.findUnique({ where: { id: author.mergedIntoId } });
+        if (target) {
+          canonical = target;
+        }
+      }
+
       if (!byKey.has(normalizedKey)) {
         byKey.set(normalizedKey, {
-          id: author.id,
-          name: author.name,
-          sortName: author.sortName,
+          id: canonical.id,
+          name: canonical.name,
+          sortName: canonical.sortName,
           role: mapAuthorRole(creator.role),
           position: position++,
         });

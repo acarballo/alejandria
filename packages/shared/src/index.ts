@@ -182,3 +182,14 @@ export interface NormalizeState {
   finishedAt: string | null;
   lastError: string | null;
 }
+
+export interface AuthorIssueGroup {
+  key: string;
+  reason: 'variant' | 'combined';
+  authors: AuthorSummaryWithCount[];
+}
+
+export interface AuthorIssuesResponse {
+  variants: AuthorIssueGroup[];
+  combined: AuthorIssueGroup[];
+}

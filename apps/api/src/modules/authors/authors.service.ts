@@ -24,9 +24,10 @@ export class AuthorsService {
   async list(query: SearchPaginationQueryDto): Promise<Paginated<AuthorSummaryWithCount>> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 30;
-    const where: Prisma.AuthorWhereInput = query.search
-      ? { name: { contains: query.search.trim() } }
-      : {};
+    const where: Prisma.AuthorWhereInput = {
+      mergedIntoId: null,
+      ...(query.search ? { name: { contains: query.search.trim() } } : {}),
+    };
 
     const [total, authors] = await this.prisma.$transaction([
       this.prisma.author.count({ where }),
@@ -65,7 +66,18 @@ export class AuthorsService {
       throw new NotFoundException('Autor no encontrado');
     }
 
-    const where: Prisma.BookWhereInput = { authors: { some: { authorId: id } } };
+    const canonical = author.mergedIntoId
+      ? await this.prisma.author.findUnique({
+          where: { id: author.mergedIntoId },
+          include: { _count: { select: { books: true } } },
+        })
+      : author;
+
+    if (!canonical) {
+      throw new NotFoundException('Autor no encontrado');
+    }
+
+    const where: Prisma.BookWhereInput = { authors: { some: { authorId: canonical.id } } };
     const [total, books] = await this.prisma.$transaction([
       this.prisma.book.count({ where }),
       this.prisma.book.findMany({
@@ -78,11 +90,11 @@ export class AuthorsService {
     ]);
 
     return {
-      id: author.id,
-      name: author.name,
-      sortName: author.sortName,
-      bio: author.bio,
-      bookCount: author._count.books,
+      id: canonical.id,
+      name: canonical.name,
+      sortName: canonical.sortName,
+      bio: canonical.bio,
+      bookCount: canonical._count.books,
       books: {
         items: books.map((book) => toBookSummary(book, this.coverUrl)),
         total,

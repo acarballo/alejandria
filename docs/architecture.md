@@ -49,6 +49,9 @@ Navegador (SvelteKit SPA)
 - **Normalización:** dry-run y aplicación que mueven EPUB+sidecars a la estructura
   canónica, eliminan el numeral de Calibre y generan los sidecars que falten.
   Progreso vía `NormalizeState` en memoria.
+- **Curaduría de autores:** detección de variantes y nombres combinados; fusión con
+  alias (`Author.mergedIntoId`) para que las importaciones futuras resuelvan al
+  autor canónico, y renombrado editable.
 - **Acceso anónimo de consulta:** el catálogo (listado, búsqueda, ficha y
   portada) es público sin iniciar sesión; leer o descargar el EPUB, los
   estantes y el progreso requieren sesión.

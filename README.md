@@ -118,7 +118,26 @@ LIBRARY_DIR/
 > La normalización mueve ficheros: haz copia de seguridad antes de aplicarla. El
 > reescan usa `metadata.opf` y `cover.jpg` si existen para no reabrir cada EPUB;
 > la normalización genera los sidecars que falten (incluida `cover.jpg` desde la
-> portada WebP). La curaduría de incidencias llega en las siguientes fases de M9.5.
+> portada WebP).
+
+## Incidencias de autores (M9.5 fase 4)
+
+`/admin/incidencias` (solo admin) detecta:
+
+- **Variantes:** autores que colisionan al ignorar tildes, espacios y guiones
+  (p. ej. `Perez-Reverte` y `Pérez Reverte`).
+- **Nombres combinados:** autores con `y`, `&` o `and` (p. ej. `Arturo y
+Carlota Perez-Reverte`).
+
+Acciones:
+
+- **Fusionar** variantes en un autor canónico. El autor origen queda como alias
+  (`merged_into_id`) y las importaciones futuras se resuelven al canónico.
+- **Renombrar** un autor; después se puede relanzar la normalización para
+  actualizar las carpetas.
+
+API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
+`PATCH /api/admin/authors/:id`.
 
 ## Catálogo (M3)
 
@@ -256,5 +275,6 @@ en `.env`.
 - **M9.5 (fase 1)** · Estructura canónica `Autor/Título` con `cover.jpg` y `metadata.opf` en nuevas importaciones.
 - **M9.5 (fase 2)** · Reescan en sitio de bibliotecas existentes con sidecars y progreso.
 - **M9.5 (fase 3)** · Normalización con dry-run/aplicar: mover a `Autor/Título`, quitar numeral y generar sidecars.
+- **M9.5 (fase 4)** · Incidencias de autores: detectar variantes/combinados, fusionar y renombrar.
 
 Consulta `docs/architecture.md` para el plan por fases.

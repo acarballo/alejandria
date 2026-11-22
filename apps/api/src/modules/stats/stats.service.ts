@@ -22,7 +22,7 @@ export class StatsService {
   async get(): Promise<LibraryStats> {
     const [books, authors, categories, series, recent] = await this.prisma.$transaction([
       this.prisma.book.count(),
-      this.prisma.author.count(),
+      this.prisma.author.count({ where: { mergedIntoId: null } }),
       this.prisma.category.count(),
       this.prisma.series.count(),
       this.prisma.book.findMany({

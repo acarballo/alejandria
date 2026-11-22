@@ -47,6 +47,12 @@
           Usuarios
         </a>
         <a
+          href="/admin/incidencias"
+          aria-current={page.url.pathname.startsWith('/admin/incidencias') ? 'page' : undefined}
+        >
+          Incidencias
+        </a>
+        <a
           href="/admin/settings"
           aria-current={page.url.pathname.startsWith('/admin/settings') ? 'page' : undefined}
         >

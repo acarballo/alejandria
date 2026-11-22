@@ -76,13 +76,17 @@ model Author {
   sortName      String?  @map("sort_name")
   normalizedKey String   @unique @map("normalized_key")
   bio           String?  @db.Text
+  mergedIntoId  String?  @map("merged_into_id")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
+  mergedInto  Author?            @relation("AuthorMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedFrom  Author[]           @relation("AuthorMerge")
   externalIds AuthorExternalId[]
   books       BookAuthor[]
 
   @@index([name])
+  @@index([mergedIntoId])
   @@map("authors")
 }
 

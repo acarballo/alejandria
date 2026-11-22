@@ -15,6 +15,7 @@ import { TagsModule } from './modules/tags/tags.module';
 import { ReadingModule } from './modules/reading/reading.module';
 import { ShelvesModule } from './modules/shelves/shelves.module';
 import { StatsModule } from './modules/stats/stats.module';
+import { CurationModule } from './modules/curation/curation.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { StatsModule } from './modules/stats/stats.module';
     ReadingModule,
     ShelvesModule,
     StatsModule,
+    CurationModule,
     HealthModule,
   ],
 })
