@@ -51,6 +51,7 @@ if [[ ! -f "${APP_DIR}/.env" ]]; then
     -e "s#^LIBRARY_DIR=.*#LIBRARY_DIR=\"${DATA_DIR}/library\"#" \
     -e "s#^MEDIA_DIR=.*#MEDIA_DIR=\"${DATA_DIR}/media\"#" \
     -e "s#^JWT_SECRET=.*#JWT_SECRET=\"$(openssl rand -hex 32)\"#" \
+    -e "s#^ADMIN_PASSWORD=.*#ADMIN_PASSWORD=\"$(openssl rand -hex 8)\"#" \
     -e "s#^NODE_ENV=.*#NODE_ENV=production#" \
     -e "s#localhost:3307#localhost:3306#" \
     "${APP_DIR}/.env"

@@ -1,8 +1,20 @@
 <script lang="ts">
   import '../app.css';
+  import { onMount } from 'svelte';
   import { page } from '$app/state';
+  import { goto } from '$app/navigation';
+  import { auth } from '$lib/stores/auth.svelte';
 
   let { children } = $props();
+
+  onMount(() => {
+    void auth.load();
+  });
+
+  async function handleLogout() {
+    await auth.logout();
+    await goto('/login');
+  }
 </script>
 
 <div class="app">
@@ -10,7 +22,23 @@
     <a class="brand" href="/">Alejandría</a>
     <nav>
       <a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Biblioteca</a>
+      {#if auth.isAdmin}
+        <a
+          href="/admin/users"
+          aria-current={page.url.pathname.startsWith('/admin') ? 'page' : undefined}
+        >
+          Usuarios
+        </a>
+      {/if}
     </nav>
+    <div class="session">
+      {#if auth.user}
+        <span class="muted">{auth.user.username}</span>
+        <button class="btn btn-ghost" onclick={handleLogout}>Salir</button>
+      {:else if !auth.loading}
+        <a class="btn btn-ghost" href="/login">Entrar</a>
+      {/if}
+    </div>
   </header>
   <main>
     {@render children()}

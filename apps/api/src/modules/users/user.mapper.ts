@@ -1,0 +1,11 @@
+import type { User } from '@prisma/client';
+import type { SessionUser } from '@alejandria/shared';
+
+export function toSessionUser(user: User): SessionUser {
+  return {
+    id: user.id,
+    email: user.email,
+    username: user.username,
+    role: user.role as SessionUser['role'],
+  };
+}

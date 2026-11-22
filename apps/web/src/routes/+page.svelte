@@ -1,22 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { apiFetch } from '$lib/api/client';
+  import { auth } from '$lib/stores/auth.svelte';
 
-  interface Health {
-    status: string;
-    service: string;
-    timestamp: string;
-  }
-
-  let health: Health | null = null;
-  let error: string | null = null;
-
-  onMount(async () => {
-    try {
-      health = await apiFetch<Health>('/health');
-    } catch (e) {
-      error = e instanceof Error ? e.message : 'Error desconocido';
-    }
+  onMount(() => {
+    void auth.load();
   });
 </script>
 
@@ -24,11 +11,12 @@
   <h1>Alejandría</h1>
   <p class="lead">Biblioteca personal de ePubs.</p>
 
-  {#if health}
-    <p class="badge ok">API conectada · {health.service} ({health.status})</p>
-  {:else if error}
-    <p class="badge warn">API no disponible · {error}</p>
+  {#if auth.loading}
+    <p class="badge muted">Cargando…</p>
+  {:else if auth.user}
+    <p class="badge ok">Sesión iniciada como {auth.user.username} · {auth.user.role}</p>
   {:else}
-    <p class="badge muted">Comprobando conexión con la API…</p>
+    <p class="badge muted">No has iniciado sesión.</p>
+    <a class="btn" href="/login">Entrar</a>
   {/if}
 </section>

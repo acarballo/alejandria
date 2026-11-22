@@ -1,0 +1,38 @@
+import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import type { SessionUser } from '@alejandria/shared';
+import { Public } from '../../common/decorators/public.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { AuthService } from './auth.service';
+import { SESSION_COOKIE_NAME } from './auth.constants';
+import { LoginDto } from './dto/login.dto';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SessionUser> {
+    const { accessToken, user } = await this.authService.login(dto.identifier, dto.password);
+    res.cookie(SESSION_COOKIE_NAME, accessToken, this.authService.cookieOptions());
+    return user;
+  }
+
+  @Public()
+  @Post('logout')
+  @HttpCode(200)
+  logout(@Res({ passthrough: true }) res: Response): { success: boolean } {
+    res.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
+    return { success: true };
+  }
+
+  @Get('me')
+  me(@CurrentUser() user: SessionUser): SessionUser {
+    return user;
+  }
+}

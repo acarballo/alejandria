@@ -21,14 +21,14 @@ Navegador (SvelteKit SPA)
 
 ## Stack
 
-| Capa | Tecnología |
-| --- | --- |
-| Frontend | Svelte 5 + SvelteKit (adapter-static) + Vite + TypeScript |
-| Backend | Node.js + NestJS + Prisma |
-| Base de datos | MariaDB 11 |
-| Visor EPUB | epub.js |
-| Imágenes | sharp (generación de miniaturas WebP) |
-| Despliegue | LXC (Debian/Ubuntu) con systemd + Nginx |
+| Capa          | Tecnología                                                |
+| ------------- | --------------------------------------------------------- |
+| Frontend      | Svelte 5 + SvelteKit (adapter-static) + Vite + TypeScript |
+| Backend       | Node.js + NestJS + Prisma                                 |
+| Base de datos | MariaDB 11                                                |
+| Visor EPUB    | epub.js                                                   |
+| Imágenes      | sharp (generación de miniaturas WebP)                     |
+| Despliegue    | LXC (Debian/Ubuntu) con systemd + Nginx                   |
 
 ## Decisiones clave
 
@@ -45,8 +45,8 @@ Navegador (SvelteKit SPA)
 
 ## Fases
 
-1. M0 · Bootstrap del monorepo, esquema y migración inicial.
-2. M1 · Autenticación y usuarios (roles admin/reader).
+1. M0 · Bootstrap del monorepo, esquema y migración inicial. ✅
+2. M1 · Autenticación y usuarios (roles admin/reader). ✅
 3. M2 · Importación (watcher + upload + parser OPF + miniaturas).
 4. M3 · API de catálogo (filtros, paginación, portada, fichero).
 5. M4 · UI de biblioteca (mosaico, filtros, ficha, autores/series).

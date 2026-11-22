@@ -57,18 +57,42 @@ Comprobación rápida:
 curl http://localhost:3000/api/health
 ```
 
+### Usuario administrador
+
+En el primer arranque, si no existe ningún usuario, se crea un administrador con
+`ADMIN_EMAIL`, `ADMIN_USERNAME` y `ADMIN_PASSWORD` del `.env`. Por defecto:
+
+```
+usuario:  admin
+password: admin1234
+```
+
+Cámbialo en producción. La sesión se guarda en una cookie HttpOnly; si sirves la
+app por HTTPS pon `COOKIE_SECURE="true"`.
+
+## Autenticación (M1)
+
+| Endpoint                           | Descripción                                         |
+| ---------------------------------- | --------------------------------------------------- |
+| `POST /api/auth/login`             | Login con usuario o email; fija la cookie de sesión |
+| `POST /api/auth/logout`            | Borra la cookie de sesión                           |
+| `GET /api/auth/me`                 | Usuario de la sesión actual                         |
+| `GET/POST/PATCH/DELETE /api/users` | Gestión de usuarios (solo admin)                    |
+
+En la web: `/login` para entrar y `/admin/users` para la gestión de usuarios.
+
 ## Scripts
 
-| Comando | Descripción |
-| --- | --- |
-| `pnpm dev` | API y web en modo watch |
-| `pnpm build` | Build de todos los paquetes |
-| `pnpm lint` | ESLint |
-| `pnpm typecheck` | TypeScript + svelte-check |
-| `pnpm format` | Prettier |
-| `pnpm db:up` / `pnpm db:down` | MariaDB de desarrollo |
-| `pnpm prisma:generate` | Genera el cliente Prisma |
-| `pnpm prisma:migrate` | Aplica migraciones en desarrollo |
+| Comando                       | Descripción                      |
+| ----------------------------- | -------------------------------- |
+| `pnpm dev`                    | API y web en modo watch          |
+| `pnpm build`                  | Build de todos los paquetes      |
+| `pnpm lint`                   | ESLint                           |
+| `pnpm typecheck`              | TypeScript + svelte-check        |
+| `pnpm format`                 | Prettier                         |
+| `pnpm db:up` / `pnpm db:down` | MariaDB de desarrollo            |
+| `pnpm prisma:generate`        | Genera el cliente Prisma         |
+| `pnpm prisma:migrate`         | Aplica migraciones en desarrollo |
 
 ## Despliegue en LXC
 
@@ -84,5 +108,7 @@ antes de ejecutar en producción.
 
 ## Estado
 
-M0 completado: bootstrap del monorepo, esquema de datos y migración inicial.
+- **M0** · Bootstrap del monorepo, esquema de datos y migración inicial.
+- **M1** · Autenticación con cookie HttpOnly, roles admin/reader y gestión de usuarios.
+
 Consulta `docs/architecture.md` para el plan por fases.
