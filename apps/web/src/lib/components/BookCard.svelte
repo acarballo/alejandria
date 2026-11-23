@@ -16,15 +16,25 @@
       : book.authors,
   );
 
-  function handleOpen(event: MouseEvent): void {
-    if (!onselect) return;
-    if (event.defaultPrevented) return;
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
+  function openBook(node: HTMLAnchorElement) {
+    const handleClick = (event: MouseEvent): void => {
+      if (!onselect) return;
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
 
-    event.preventDefault();
-    onselect(book.id);
+      event.preventDefault();
+      event.stopPropagation();
+      onselect(book.id);
+    };
+
+    node.addEventListener('click', handleClick, true);
+
+    return {
+      destroy() {
+        node.removeEventListener('click', handleClick, true);
+      },
+    };
   }
 </script>
 
@@ -34,7 +44,7 @@
     href={`/books/${book.id}`}
     aria-label={book.title}
     aria-haspopup={onselect ? 'dialog' : undefined}
-    onclick={handleOpen}
+    use:openBook
   >
     <CoverImage src={book.coverUrl} alt={book.title} />
   </a>
@@ -44,7 +54,7 @@
       class="book-title"
       href={`/books/${book.id}`}
       aria-haspopup={onselect ? 'dialog' : undefined}
-      onclick={handleOpen}
+      use:openBook
     >
       {book.title}
     </a>
