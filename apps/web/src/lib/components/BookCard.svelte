@@ -2,22 +2,52 @@
   import type { BookSummary } from '@alejandria/shared';
   import CoverImage from './CoverImage.svelte';
 
-  let { book }: { book: BookSummary } = $props();
+  let {
+    book,
+    onselect,
+  }: {
+    book: BookSummary;
+    onselect?: (id: string) => void;
+  } = $props();
 
   const primaryAuthors = $derived(
     book.authors.some((entry) => entry.role === 'AUTHOR')
       ? book.authors.filter((entry) => entry.role === 'AUTHOR')
       : book.authors,
   );
+
+  function handleOpen(event: MouseEvent): void {
+    if (!onselect) return;
+    if (event.defaultPrevented) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+
+    event.preventDefault();
+    onselect(book.id);
+  }
 </script>
 
 <article class="book-card">
-  <a class="book-cover-link" href={`/books/${book.id}`} aria-label={book.title}>
+  <a
+    class="book-cover-link"
+    href={`/books/${book.id}`}
+    aria-label={book.title}
+    aria-haspopup={onselect ? 'dialog' : undefined}
+    onclick={handleOpen}
+  >
     <CoverImage src={book.coverUrl} alt={book.title} />
   </a>
 
   <div class="book-info">
-    <a class="book-title" href={`/books/${book.id}`}>{book.title}</a>
+    <a
+      class="book-title"
+      href={`/books/${book.id}`}
+      aria-haspopup={onselect ? 'dialog' : undefined}
+      onclick={handleOpen}
+    >
+      {book.title}
+    </a>
 
     {#if book.subtitle}
       <p class="book-subtitle">{book.subtitle}</p>

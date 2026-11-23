@@ -183,6 +183,7 @@ API (proxy de Vite) y en producción las sirve Nginx con caché inmutable.
 - `/authors` y `/authors/[id]` · autores y sus libros.
 - `/series` y `/series/[id]` · series y sus libros ordenados por número.
 - Portadas con `loading="lazy"`, `srcset` (200/400 px) y relación de aspecto fija para evitar saltos.
+- Las fichas se abren en un **drawer** sobre el listado (pantalla completa en móvil), sin perder página, filtros ni scroll. `Ctrl/Cmd/Shift/clic` abre la ficha completa en otra pestaña.
 
 La consulta es **anónima**; descargar el EPUB requiere iniciar sesión.
 

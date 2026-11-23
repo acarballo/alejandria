@@ -5,12 +5,14 @@
   import type { ShelfDetail } from '@alejandria/shared';
   import { libraryApi } from '$lib/api/library';
   import BookCard from '$lib/components/BookCard.svelte';
+  import BookDetailModal from '$lib/components/BookDetailModal.svelte';
   import Pagination from '$lib/components/Pagination.svelte';
   import { auth } from '$lib/stores/auth.svelte';
 
   const LIMIT = 36;
 
   let shelf = $state<ShelfDetail | null>(null);
+  let selectedBookId = $state<string | null>(null);
   let currentPage = $state(1);
   let loading = $state(true);
   let error = $state<string | null>(null);
@@ -129,7 +131,7 @@
     <div class="book-grid">
       {#each shelf.books.items as book (book.id)}
         <div class="shelf-item">
-          <BookCard {book} />
+          <BookCard {book} onselect={(id) => (selectedBookId = id)} />
           <button
             class="chip chip-clear"
             onclick={() => removeBook(book.id)}
@@ -148,3 +150,5 @@
     onchange={(value) => (currentPage = value)}
   />
 {/if}
+
+<BookDetailModal bookId={selectedBookId} onclose={() => (selectedBookId = null)} />
