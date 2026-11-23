@@ -5,6 +5,7 @@
   import { importApi } from '$lib/api/import';
   import { settingsApi } from '$lib/api/settings';
   import { auth } from '$lib/stores/auth.svelte';
+  import { askConfirm } from '$lib/stores/confirm.svelte';
 
   let settings = $state<AppSettings | null>(null);
   let libraryDir = $state('');
@@ -144,7 +145,17 @@
   }
 
   async function applyNormalize(): Promise<void> {
-    if (!confirm('Se moverán los libros a la estructura canónica. ¿Continuar?')) return;
+    if (
+      !(await askConfirm({
+        title: 'Normalizar biblioteca',
+        message: 'Se moverán los libros a la estructura canónica. ¿Continuar?',
+        confirmLabel: 'Aplicar',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
+
     normalizeError = null;
 
     try {

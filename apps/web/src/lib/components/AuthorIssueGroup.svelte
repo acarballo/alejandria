@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { AuthorIssueGroup } from '@alejandria/shared';
+  import { askConfirm } from '$lib/stores/confirm.svelte';
 
   let {
     group,
@@ -33,7 +34,16 @@
       .filter((author) => author.id !== targetId)
       .map((author) => author.id);
     if (sourceIds.length === 0) return;
-    if (!confirm(`¿Fusionar ${sourceIds.length} autor(es) en «${targetName}»?`)) return;
+    if (
+      !(await askConfirm({
+        title: 'Fusionar autores',
+        message: `¿Fusionar ${sourceIds.length} autor(es) en «${targetName}»?`,
+        confirmLabel: 'Fusionar',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
 
     busy = true;
     error = null;

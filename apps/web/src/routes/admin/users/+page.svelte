@@ -4,6 +4,7 @@
   import type { SessionUser, UserRole } from '@alejandria/shared';
   import { apiFetch } from '$lib/api/client';
   import { auth } from '$lib/stores/auth.svelte';
+  import { askConfirm } from '$lib/stores/confirm.svelte';
 
   let users = $state<SessionUser[]>([]);
   let loading = $state(true);
@@ -59,7 +60,16 @@
   }
 
   async function removeUser(user: SessionUser) {
-    if (!confirm(`¿Eliminar a ${user.username}?`)) return;
+    if (
+      !(await askConfirm({
+        title: 'Eliminar usuario',
+        message: `¿Eliminar a ${user.username}?`,
+        confirmLabel: 'Eliminar',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
 
     error = null;
     try {

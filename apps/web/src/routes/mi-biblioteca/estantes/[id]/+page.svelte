@@ -8,6 +8,7 @@
   import BookDetailModal from '$lib/components/BookDetailModal.svelte';
   import Pagination from '$lib/components/Pagination.svelte';
   import { auth } from '$lib/stores/auth.svelte';
+  import { askConfirm } from '$lib/stores/confirm.svelte';
 
   const LIMIT = 36;
 
@@ -85,7 +86,18 @@
 
   async function deleteShelf(): Promise<void> {
     const id = page.params.id;
-    if (!id || !confirm('¿Eliminar este estante? Los libros no se borran.')) return;
+    if (!id) return;
+
+    if (
+      !(await askConfirm({
+        title: 'Eliminar estante',
+        message: '¿Eliminar este estante? Los libros no se borran.',
+        confirmLabel: 'Eliminar',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
 
     try {
       await libraryApi.deleteShelf(id);
