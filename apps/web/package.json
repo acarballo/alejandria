@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@alejandria/shared": "workspace:*",
+    "dompurify": "^3.5.0",
     "epubjs": "^0.3.93"
   },
   "devDependencies": {

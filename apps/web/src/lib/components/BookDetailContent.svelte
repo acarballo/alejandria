@@ -5,11 +5,58 @@
     ReadingStatus,
     ShelfSummary,
   } from '@alejandria/shared';
+  import DOMPurify from 'dompurify';
   import { libraryApi } from '$lib/api/library';
   import { auth } from '$lib/stores/auth.svelte';
   import CoverImage from './CoverImage.svelte';
 
   let { book, variant = 'page' }: { book: BookDetail; variant?: 'page' | 'drawer' } = $props();
+
+  const DESCRIPTION_TAGS = [
+    'p',
+    'br',
+    'em',
+    'i',
+    'strong',
+    'b',
+    'u',
+    's',
+    'blockquote',
+    'ul',
+    'ol',
+    'li',
+    'a',
+    'span',
+    'hr',
+    'sub',
+    'sup',
+  ];
+  const DESCRIPTION_ATTRS = ['href', 'title'];
+
+  let purifierReady = false;
+
+  function sanitizeDescription(html: string): string {
+    if (typeof window === 'undefined') return '';
+
+    if (!purifierReady) {
+      DOMPurify.addHook('afterSanitizeAttributes', (node: Element) => {
+        if (node.tagName === 'A') {
+          node.setAttribute('target', '_blank');
+          node.setAttribute('rel', 'noopener noreferrer');
+        }
+      });
+      purifierReady = true;
+    }
+
+    return DOMPurify.sanitize(html, {
+      ALLOWED_TAGS: DESCRIPTION_TAGS,
+      ALLOWED_ATTR: DESCRIPTION_ATTRS,
+    });
+  }
+
+  const descriptionHtml = $derived(
+    book.description ? sanitizeDescription(book.description) : '',
+  );
 
   const STATUS_OPTIONS: Array<{ value: ReadingStatus; label: string }> = [
     { value: 'WANT_TO_READ', label: 'Por leer' },
@@ -261,10 +308,10 @@
       </div>
     {/if}
 
-    {#if book.description}
+    {#if descriptionHtml}
       <div class="description">
         <h2>Sinopsis</h2>
-        <p>{book.description}</p>
+        <div class="description-text">{@html descriptionHtml}</div>
       </div>
     {/if}
   </div>

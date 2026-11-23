@@ -640,10 +640,33 @@ textarea {
   font-size: 1rem;
 }
 
-.description p {
-  white-space: pre-line;
-  margin: 0;
+.description-text {
   color: var(--muted);
+  white-space: pre-line;
+}
+
+.description-text p {
+  margin: 0 0 0.75rem;
+}
+
+.description-text p:last-child {
+  margin-bottom: 0;
+}
+
+.description-text ul,
+.description-text ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.description-text blockquote {
+  margin: 0 0 0.75rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--surface-2);
+}
+
+.description-text a {
+  color: var(--primary);
 }
 
 .reader-shell {
