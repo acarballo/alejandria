@@ -5,8 +5,39 @@
   import ePub, { type Book, type Location, type NavItem, type Rendition } from 'epubjs';
   import type { ReadingProgress } from '@alejandria/shared';
   import { apiFetch } from '$lib/api/client';
+  import ReaderIcon from '$lib/components/ReaderIcon.svelte';
   import { auth } from '$lib/stores/auth.svelte';
 
+  type ReaderTheme = 'light' | 'sepia' | 'dark';
+  type ReaderFont = 'original' | 'serif' | 'sans';
+
+  interface ReaderPrefs {
+    theme: ReaderTheme;
+    fontSize: number;
+    font: ReaderFont;
+  }
+
+  interface TocEntry {
+    key: string;
+    href: string;
+    label: string;
+    depth: number;
+  }
+
+  const PREFS_KEY = 'alejandria:reader-prefs';
+  const MIN_SPREAD_WIDTH = 1000;
+  const DEFAULT_PREFS: ReaderPrefs = { theme: 'light', fontSize: 100, font: 'original' };
+  const PALETTES: Record<ReaderTheme, { bg: string; fg: string; link: string; divider: string }> = {
+    light: { bg: '#ffffff', fg: '#1f2937', link: '#1d4ed8', divider: 'rgba(15, 23, 42, 0.14)' },
+    sepia: { bg: '#f4ecd8', fg: '#433422', link: '#8a5a2b', divider: 'rgba(67, 52, 34, 0.2)' },
+    dark: { bg: '#111827', fg: '#e5e7eb', link: '#93c5fd', divider: 'rgba(255, 255, 255, 0.16)' },
+  };
+  const FONT_STACKS: Record<'serif' | 'sans', string> = {
+    serif: 'Georgia, "Times New Roman", serif',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  };
+
+  let shell: HTMLDivElement;
   let host: HTMLDivElement;
   let book: Book | null = null;
   let rendition: Rendition | null = null;
@@ -19,19 +50,20 @@
   let currentCfi: string | null = null;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-  interface TocEntry {
-    key: string;
-    href: string;
-    label: string;
-    depth: number;
-  }
-
   let toc = $state<TocEntry[]>([]);
   let tocOpen = $state(false);
   let currentHref = $state<string | null>(null);
 
+  let prefs = $state<ReaderPrefs>({ ...DEFAULT_PREFS });
+  let settingsOpen = $state(false);
+  let isFullscreen = $state(false);
+
+  const palette = $derived(PALETTES[prefs.theme]);
+
   onMount(() => {
+    prefs = loadPrefs();
     window.addEventListener('keydown', handleKeydown);
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
 
     void (async () => {
       await auth.load();
@@ -55,8 +87,9 @@
 
   onDestroy(() => {
     window.removeEventListener('keydown', handleKeydown);
+    document.removeEventListener('fullscreenchange', handleFullscreenChange);
     if (saveTimer) clearTimeout(saveTimer);
-    void saveProgress();
+    saveProgressOnClose();
     rendition?.destroy();
     book?.destroy();
   });
@@ -75,17 +108,12 @@
         height: '100%',
         flow: 'paginated',
         spread: 'auto',
-        minSpreadWidth: 1000,
-      });
-      rendition.themes.default({
-        'img, svg': {
-          'max-width': '100%',
-          'max-height': '100%',
-          'object-fit': 'contain',
-        },
+        minSpreadWidth: MIN_SPREAD_WIDTH,
       });
       rendition.on('relocated', handleRelocated);
       rendition.on('keydown', handleKeydown);
+
+      applyPreferences();
 
       if (progress) {
         percentage = progress.percentage;
@@ -93,6 +121,7 @@
       }
 
       await rendition.display(progress?.cfi ?? undefined);
+      applyPreferences();
       loading = false;
 
       void instance.loaded.metadata
@@ -163,6 +192,128 @@
     }
   }
 
+  function saveProgressOnClose(): void {
+    if (!bookId || !currentCfi) return;
+
+    void fetch(`/api/me/reading/${bookId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      keepalive: true,
+      body: JSON.stringify({ cfi: currentCfi, percentage }),
+    }).catch(() => {});
+  }
+
+  function applyPreferences(): void {
+    if (!rendition) return;
+
+    const paletteValue = PALETTES[prefs.theme];
+    const styles: Record<string, Record<string, string>> = {
+      'html, body': {
+        background: `${paletteValue.bg} !important`,
+        color: `${paletteValue.fg} !important`,
+      },
+      'p, div, span, li, blockquote, h1, h2, h3, h4, h5, h6': {
+        color: `${paletteValue.fg} !important`,
+      },
+      a: { color: `${paletteValue.link} !important` },
+    };
+
+    if (prefs.font !== 'original') {
+      styles['html, body']['font-family'] = `${FONT_STACKS[prefs.font]} !important`;
+    }
+
+    rendition.themes.default(styles);
+    const fontSize = Math.min(160, Math.max(80, Number(prefs.fontSize) || 100));
+    rendition.themes.fontSize(`${fontSize}%`);
+  }
+
+  function setTheme(theme: ReaderTheme): void {
+    prefs = { ...prefs, theme };
+    persistPrefs();
+    applyPreferences();
+  }
+
+  function onPrefsChange(): void {
+    persistPrefs();
+    applyPreferences();
+  }
+
+  function persistPrefs(): void {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch {
+      // Preferencias no persistentes.
+    }
+  }
+
+  function loadPrefs(): ReaderPrefs {
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (!raw) return { ...DEFAULT_PREFS };
+
+      const parsed = JSON.parse(raw) as Partial<ReaderPrefs>;
+      const theme: ReaderTheme =
+        parsed.theme === 'dark' || parsed.theme === 'sepia' || parsed.theme === 'light'
+          ? parsed.theme
+          : DEFAULT_PREFS.theme;
+      const font: ReaderFont =
+        parsed.font === 'serif' || parsed.font === 'sans' || parsed.font === 'original'
+          ? parsed.font
+          : DEFAULT_PREFS.font;
+      const rawSize = Number(parsed.fontSize);
+      const fontSize = Number.isFinite(rawSize)
+        ? Math.min(160, Math.max(80, Math.round(rawSize / 10) * 10))
+        : DEFAULT_PREFS.fontSize;
+
+      return { theme, font, fontSize };
+    } catch {
+      return { ...DEFAULT_PREFS };
+    }
+  }
+
+  async function toggleFullscreen(): Promise<void> {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await shell?.requestFullscreen();
+      }
+    } catch {
+      // El navegador puede rechazar la pantalla completa.
+    }
+  }
+
+  function handleFullscreenChange(): void {
+    isFullscreen = Boolean(document.fullscreenElement);
+  }
+
+  function closeReader(): void {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveProgressOnClose();
+
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    }
+
+    window.close();
+    window.setTimeout(() => {
+      if (!window.closed) {
+        window.location.href = '/';
+      }
+    }, 250);
+  }
+
+  function toggleToc(): void {
+    tocOpen = !tocOpen;
+    if (tocOpen) settingsOpen = false;
+  }
+
+  function toggleSettings(): void {
+    settingsOpen = !settingsOpen;
+    if (settingsOpen) tocOpen = false;
+  }
+
   function prev(): void {
     void rendition?.prev();
   }
@@ -172,10 +323,23 @@
   }
 
   function handleKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && tocOpen) {
-      tocOpen = false;
+    const target = event.target as HTMLElement | null;
+    if (target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) {
       return;
     }
+
+    if (event.key === 'Escape') {
+      if (settingsOpen) {
+        settingsOpen = false;
+        return;
+      }
+      if (tocOpen) {
+        tocOpen = false;
+        return;
+      }
+    }
+
+    if (settingsOpen) return;
 
     if (event.key === 'ArrowLeft') prev();
     else if (event.key === 'ArrowRight') next();
@@ -223,23 +387,139 @@
   <title>{title} · Lector · Alejandría</title>
 </svelte:head>
 
-<div class="reader">
-  <header class="reader-bar">
-    <a class="back" href={`/books/${page.params.id}`}>← Ficha</a>
-    <span class="reader-title">{title}</span>
-    <span class="muted">{percentage}%</span>
-    <button class="btn btn-ghost" onclick={() => (tocOpen = !tocOpen)} aria-expanded={tocOpen}>
-      Capítulos
-    </button>
-    <div class="reader-nav">
-      <button class="btn btn-ghost" onclick={prev} aria-label="Página anterior">Anterior</button>
-      <button class="btn btn-ghost" onclick={next} aria-label="Página siguiente">Siguiente</button>
-      <button class="btn btn-ghost" onclick={download}>Descargar</button>
+<div
+  class="reader-shell"
+  bind:this={shell}
+  style={`--reader-bg: ${palette.bg}; --reader-fg: ${palette.fg}; --reader-divider: ${palette.divider};`}
+>
+  <header class="reader-toolbar">
+    <div class="toolbar-group">
+      <button
+        class="icon-btn"
+        type="button"
+        onclick={closeReader}
+        aria-label="Cerrar lector"
+        title="Cerrar lector"
+      >
+        <ReaderIcon name="close" />
+      </button>
+      <span class="reader-title">{title}</span>
+      <span class="reader-percent">{percentage}%</span>
+    </div>
+
+    <div class="toolbar-group toolbar-right">
+      <button
+        class="icon-btn"
+        class:active={tocOpen}
+        type="button"
+        onclick={toggleToc}
+        aria-label="Capítulos"
+        title="Capítulos"
+      >
+        <ReaderIcon name="list" />
+      </button>
+      <button
+        class="icon-btn"
+        type="button"
+        onclick={prev}
+        aria-label="Página anterior"
+        title="Anterior (←)"
+      >
+        <ReaderIcon name="chevron-left" />
+      </button>
+      <button
+        class="icon-btn"
+        type="button"
+        onclick={next}
+        aria-label="Página siguiente"
+        title="Siguiente (→)"
+      >
+        <ReaderIcon name="chevron-right" />
+      </button>
+      <button
+        class="icon-btn"
+        class:active={settingsOpen}
+        type="button"
+        onclick={toggleSettings}
+        aria-label="Ajustes de lectura"
+        title="Ajustes de lectura"
+      >
+        <ReaderIcon name="sliders" />
+      </button>
+      <button
+        class="icon-btn"
+        type="button"
+        onclick={toggleFullscreen}
+        aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+        title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+      >
+        <ReaderIcon name={isFullscreen ? 'compress' : 'expand'} />
+      </button>
     </div>
   </header>
 
-  {#if error}
-    <p class="error">{error}</p>
+  {#if settingsOpen}
+    <div class="reader-settings" role="dialog" aria-label="Ajustes de lectura">
+      <div class="settings-group">
+        <span class="settings-label">Tema</span>
+        <div class="theme-options">
+          <button
+            class="theme-swatch light"
+            class:active={prefs.theme === 'light'}
+            type="button"
+            onclick={() => setTheme('light')}
+          >
+            Claro
+          </button>
+          <button
+            class="theme-swatch sepia"
+            class:active={prefs.theme === 'sepia'}
+            type="button"
+            onclick={() => setTheme('sepia')}
+          >
+            Sepia
+          </button>
+          <button
+            class="theme-swatch dark"
+            class:active={prefs.theme === 'dark'}
+            type="button"
+            onclick={() => setTheme('dark')}
+          >
+            Oscuro
+          </button>
+        </div>
+      </div>
+
+      <label class="settings-group">
+        <span class="settings-label">Tamaño · {prefs.fontSize}%</span>
+        <input
+          type="range"
+          min="80"
+          max="160"
+          step="10"
+          bind:value={prefs.fontSize}
+          oninput={onPrefsChange}
+        />
+      </label>
+
+      <label class="settings-group">
+        <span class="settings-label">Fuente</span>
+        <select bind:value={prefs.font} onchange={onPrefsChange}>
+          <option value="original">Original del libro</option>
+          <option value="serif">Serif</option>
+          <option value="sans">Sans</option>
+        </select>
+      </label>
+
+      <button class="btn btn-ghost" type="button" onclick={download}>
+        <ReaderIcon name="download" />
+        Descargar EPUB
+      </button>
+
+      <button class="chip" type="button" onclick={() => (settingsOpen = false)}>
+        Cerrar ajustes
+      </button>
+    </div>
   {/if}
 
   <div class="reader-stage">
@@ -247,7 +527,7 @@
       <nav class="toc-panel" aria-label="Índice de capítulos">
         <div class="toc-head">
           <strong>Capítulos</strong>
-          <button class="chip" onclick={() => (tocOpen = false)}>Cerrar</button>
+          <button class="chip" type="button" onclick={() => (tocOpen = false)}>Cerrar</button>
         </div>
 
         {#if toc.length === 0}
@@ -259,6 +539,7 @@
                 <button
                   class="toc-item"
                   class:active={isCurrentChapter(entry.href)}
+                  type="button"
                   onclick={() => goToChapter(entry.href)}
                 >
                   {entry.label}
@@ -271,8 +552,14 @@
     {/if}
 
     {#if loading && !error}
-      <p class="reader-loading muted">Abriendo libro…</p>
+      <p class="reader-loading">Abriendo libro…</p>
     {/if}
+
+    {#if error}
+      <p class="reader-error">{error}</p>
+    {/if}
+
     <div class="reader-viewport" bind:this={host}></div>
+    <div class="spread-divider" aria-hidden="true"></div>
   </div>
 </div>

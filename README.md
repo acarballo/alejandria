@@ -205,6 +205,13 @@ exponen estáticamente. La descarga anónima y la administración están bloquea
 
 - `/books/[id]/read` · visor con **epub.js**: paginado, botones anterior/siguiente
   y flechas del teclado.
+- “Leer online” abre el lector en **pestaña nueva**. El lector ocupa toda la
+  pantalla, sin los menús de la app, y tiene botón de **cerrar pestaña**.
+- **Doble página automática** cuando el ancho supera 1000 px, con **separador
+  central**; la portada y las imágenes conservan su proporción.
+- Barra con **capítulos**, navegación, **pantalla completa** y **ajustes de
+  lectura**: tema claro/sepia/oscuro, tamaño y fuente. Las preferencias se
+  guardan en el navegador.
 - El EPUB se sirve en línea con `GET /api/books/:id/content.epub` (requiere sesión).
 - Progreso por usuario: se guarda el **CFI** y el porcentaje con debounce en
   `PUT /api/me/reading/:bookId`, y se retoma al volver a abrir el libro.

@@ -101,6 +101,19 @@
   function download(): void {
     window.location.href = `/api/books/${book.id}/file`;
   }
+
+  function openReader(event: MouseEvent): void {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+
+    event.preventDefault();
+    const url = `/books/${book.id}/read`;
+    const opened = window.open(url, '_blank');
+    if (!opened) {
+      window.location.href = url;
+    }
+  }
 </script>
 
 <article class="book-detail">
@@ -139,9 +152,7 @@
 
     <div class="actions">
       {#if auth.user}
-        <a class="btn" href={`/books/${book.id}/read`} target="_blank" rel="noopener">
-          Leer online
-        </a>
+        <a class="btn" href={`/books/${book.id}/read`} onclick={openReader}>Leer online</a>
         <button class="btn btn-ghost" onclick={download}>Descargar EPUB</button>
       {:else}
         <a class="btn" href={`/login?redirectTo=/books/${book.id}/read`}>
