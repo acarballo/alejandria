@@ -139,7 +139,9 @@
 
     <div class="actions">
       {#if auth.user}
-        <a class="btn" href={`/books/${book.id}/read`}>Leer online</a>
+        <a class="btn" href={`/books/${book.id}/read`} target="_blank" rel="noopener">
+          Leer online
+        </a>
         <button class="btn btn-ghost" onclick={download}>Descargar EPUB</button>
       {:else}
         <a class="btn" href={`/login?redirectTo=/books/${book.id}/read`}>

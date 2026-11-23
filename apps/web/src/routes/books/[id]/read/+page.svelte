@@ -74,7 +74,15 @@
         width: '100%',
         height: '100%',
         flow: 'paginated',
-        spread: 'none',
+        spread: 'auto',
+        minSpreadWidth: 1000,
+      });
+      rendition.themes.default({
+        'img, svg': {
+          'max-width': '100%',
+          'max-height': '100%',
+          'object-fit': 'contain',
+        },
       });
       rendition.on('relocated', handleRelocated);
       rendition.on('keydown', handleKeydown);
