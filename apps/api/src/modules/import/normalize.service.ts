@@ -252,6 +252,19 @@ export class NormalizeService {
 
     if (sourceIsDedicated && path.resolve(sourceDir) !== path.resolve(targetDir)) {
       await this.storage.removeEmptyDirectory(sourceDir);
+
+      const parentDir = path.dirname(sourceDir);
+      const parentResolved = path.resolve(parentDir);
+      const protectedDirs = [
+        path.resolve(this.storage.libraryDir),
+        path.resolve(this.storage.importDir),
+        path.resolve(this.storage.mediaDir),
+        path.parse(parentResolved).root,
+      ];
+
+      if (!protectedDirs.includes(parentResolved)) {
+        await this.storage.removeEmptyDirectory(parentDir);
+      }
     }
   }
 

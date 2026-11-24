@@ -51,12 +51,7 @@
       <button class="btn btn-ghost" type="button" onclick={cancel}>
         {confirmDialog.state.cancelLabel ?? 'Cancelar'}
       </button>
-      <button
-        class="btn"
-        class:danger={confirmDialog.state.danger}
-        type="button"
-        onclick={accept}
-      >
+      <button class="btn" class:danger={confirmDialog.state.danger} type="button" onclick={accept}>
         {confirmDialog.state.confirmLabel ?? 'Aceptar'}
       </button>
     </div>

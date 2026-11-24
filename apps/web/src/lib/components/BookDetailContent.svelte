@@ -54,9 +54,7 @@
     });
   }
 
-  const descriptionHtml = $derived(
-    book.description ? sanitizeDescription(book.description) : '',
-  );
+  const descriptionHtml = $derived(book.description ? sanitizeDescription(book.description) : '');
 
   const STATUS_OPTIONS: Array<{ value: ReadingStatus; label: string }> = [
     { value: 'WANT_TO_READ', label: 'Por leer' },

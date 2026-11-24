@@ -93,7 +93,8 @@ En la web: `/login` para entrar y `/admin/users` para la gestión de usuarios.
   **Ajustes → Mantenimiento**).
 - **Normalización:** `POST /api/import/normalize/preview` calcula el plan y
   `POST /api/import/normalize/apply` mueve EPUB+sidecars a `Autor/Título`, elimina
-  el numeral de Calibre y unifica carpetas de autor. Progreso en
+  el numeral de Calibre y unifica carpetas de autor. Si al mover el último libro
+  de un autor su carpeta original queda vacía, se elimina. Progreso en
   `GET /api/import/normalize`. También está en **Ajustes → Mantenimiento**.
 - **Historial:** `GET /api/import/jobs` (admin).
 
