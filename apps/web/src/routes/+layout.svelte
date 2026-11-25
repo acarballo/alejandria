@@ -47,6 +47,12 @@
           >
             Mi biblioteca
           </a>
+          <a
+            href="/cuenta"
+            aria-current={page.url.pathname.startsWith('/cuenta') ? 'page' : undefined}
+          >
+            Mi cuenta
+          </a>
         {/if}
         {#if auth.isAdmin}
           <a

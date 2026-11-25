@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { verify } from 'argon2';
@@ -48,5 +48,23 @@ export class AuthService {
       path: '/',
       maxAge: 7 * 24 * 60 * 60 * 1000,
     };
+  }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const user = await this.usersService.findWithPasswordById(userId);
+    if (!user) {
+      throw new UnauthorizedException('Sesión no válida');
+    }
+
+    const valid = await verify(user.passwordHash, currentPassword).catch(() => false);
+    if (!valid) {
+      throw new BadRequestException('La contraseña actual no es correcta');
+    }
+
+    await this.usersService.update(user.id, { password: newPassword });
   }
 }

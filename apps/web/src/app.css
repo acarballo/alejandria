@@ -276,6 +276,35 @@ textarea {
   justify-content: flex-end;
 }
 
+.account-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.account-grid h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.account-data {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1rem;
+  margin: 0.75rem 0 0;
+}
+
+.account-data dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.account-data dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .muted {
   color: var(--muted);
 }
@@ -1181,6 +1210,10 @@ textarea {
 }
 
 @media (max-width: 720px) {
+  .account-grid {
+    grid-template-columns: 1fr;
+  }
+
   .book-detail {
     grid-template-columns: 1fr;
   }

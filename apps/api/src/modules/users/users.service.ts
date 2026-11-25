@@ -42,6 +42,10 @@ export class UsersService implements OnApplicationBootstrap {
     return user ? toSessionUser(user) : null;
   }
 
+  async findWithPasswordById(id: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { id } });
+  }
+
   async findByIdentifier(identifier: string): Promise<User | null> {
     return this.prisma.user.findFirst({
       where: {

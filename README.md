@@ -77,16 +77,20 @@ app por HTTPS pon `COOKIE_SECURE="true"`.
 | `POST /api/auth/login`             | Login con usuario o email; fija la cookie de sesión |
 | `POST /api/auth/logout`            | Borra la cookie de sesión                           |
 | `GET /api/auth/me`                 | Usuario de la sesión actual                         |
+| `PATCH /api/auth/password`         | Cambio de contraseña propia (requiere la actual)    |
 | `GET/POST/PATCH/DELETE /api/users` | Gestión de usuarios (solo admin)                    |
 
 En la web: `/login` para entrar. La administración vive bajo `/admin` (resumen,
 usuarios, configuración y calidad de datos) con una subnavegación común.
 
+Cualquier usuario autenticado puede cambiar su contraseña desde **Mi cuenta**
+(`/cuenta`), enlazado en la cabecera. Se exige la contraseña actual.
+
 ## Administración
 
 - `/admin`: resumen con usuarios, biblioteca, incidencias pendientes y acciones
   rápidas; usa `GET /api/admin/overview`.
-- `/admin/users`: altas, roles, cambio de contraseña y eliminación de usuarios.
+- `/admin/users`: altas, roles, restablecimiento de contraseña y eliminación de usuarios.
 - `/admin/config`: rutas de biblioteca/importación y pestaña **Mantenimiento**
   (reescan y normalización).
 - `/admin/calidad`: panel de calidad de datos (autores, libros e importaciones).
