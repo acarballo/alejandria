@@ -1,11 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { AuthorSummaryWithCount, BookDetail } from '@alejandria/shared';
   import { catalogApi } from '$lib/api/catalog';
   import { curationApi, type BookAuthorPayload } from '$lib/api/curation';
-  import { auth } from '$lib/stores/auth.svelte';
 
   type AuthorRole = NonNullable<BookAuthorPayload['role']>;
 
@@ -49,14 +47,7 @@
   let nextKey = 0;
 
   onMount(() => {
-    void (async () => {
-      await auth.load();
-      if (!auth.isAdmin) {
-        await goto(`/login?redirectTo=/admin/incidencias/libros/${page.params.id}`);
-        return;
-      }
-      await load();
-    })();
+    void load();
   });
 
   async function load(): Promise<void> {
@@ -226,7 +217,7 @@
     <p class="muted">Corrige metadatos y autores. Los sidecars se actualizan al guardar.</p>
   </div>
   <div class="head-links">
-    <a class="btn btn-ghost" href="/admin/incidencias">Incidencias</a>
+    <a class="btn btn-ghost" href="/admin/calidad">Calidad de datos</a>
     <a class="btn btn-ghost" href={`/books/${page.params.id}`}>Ver ficha</a>
   </div>
 </section>

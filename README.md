@@ -79,7 +79,20 @@ app por HTTPS pon `COOKIE_SECURE="true"`.
 | `GET /api/auth/me`                 | Usuario de la sesión actual                         |
 | `GET/POST/PATCH/DELETE /api/users` | Gestión de usuarios (solo admin)                    |
 
-En la web: `/login` para entrar y `/admin/users` para la gestión de usuarios.
+En la web: `/login` para entrar. La administración vive bajo `/admin` (resumen,
+usuarios, configuración y calidad de datos) con una subnavegación común.
+
+## Administración
+
+- `/admin`: resumen con usuarios, biblioteca, incidencias pendientes y acciones
+  rápidas; usa `GET /api/admin/overview`.
+- `/admin/users`: altas, roles y eliminación de usuarios.
+- `/admin/config`: rutas de biblioteca/importación y pestaña **Mantenimiento**
+  (reescan y normalización).
+- `/admin/calidad`: panel de calidad de datos (autores, libros e importaciones).
+
+Las rutas antiguas `/admin/settings`, `/admin/incidencias` y
+`/admin/incidencias/libros/:id` redirigen a las nuevas.
 
 ## Importación (M2/M9/M9.5)
 
@@ -90,12 +103,12 @@ En la web: `/login` para entrar y `/admin/users` para la gestión de usuarios.
 - **Reescan de biblioteca existente:** `POST /api/import/rescan` (admin; ruta
   opcional) importa **en sitio** los EPUB ya presentes, sin moverlos. Progreso y
   **fallos con ruta y mensaje** en `GET /api/import/rescan` (también en
-  **Ajustes → Mantenimiento**).
+  **Configuración → Mantenimiento**).
 - **Normalización:** `POST /api/import/normalize/preview` calcula el plan y
   `POST /api/import/normalize/apply` mueve EPUB+sidecars a `Autor/Título`, elimina
   el numeral de Calibre y unifica carpetas de autor. Si al mover el último libro
   de un autor su carpeta original queda vacía, se elimina. Progreso en
-  `GET /api/import/normalize`. También está en **Ajustes → Mantenimiento**.
+  `GET /api/import/normalize`. También está en **Configuración → Mantenimiento**.
 - **Historial:** `GET /api/import/jobs` (admin).
 
 El importador lee el OPF (título, autores con `file-as` y rol, serie Calibre o
@@ -123,10 +136,11 @@ LIBRARY_DIR/
 > portada WebP). Los EPUB ilegibles o con metadatos inválidos se marcan como
 > fallidos y se listan con su error (no se importan a medias).
 
-## Incidencias (panel de corrección)
+## Calidad de datos (panel de corrección)
 
-`/admin/incidencias` es un **panel de trabajo**, no un historial: muestra solo los
-problemas actuales y lo resuelto desaparece. Tiene tres pestañas:
+`/admin/calidad` es un **panel de trabajo**, no un historial: muestra solo los
+problemas actuales y lo resuelto desaparece. Se abre desde **Administración →
+Calidad de datos** y tiene tres pestañas:
 
 ### Autores
 
@@ -157,7 +171,7 @@ API: `GET /api/admin/issues/books`, `PATCH /api/admin/books/:id`,
 Solo se listan los fallos **aún sin resolver**: el fichero sigue existiendo y no
 hay un libro ya registrado con esa ruta. Si el libro se importa o el fichero se
 mueve/elimina, la incidencia desaparece automáticamente. El detalle de cada
-ejecución del reescan sigue estando en **Ajustes → Mantenimiento**.
+ejecución del reescan sigue estando en **Configuración → Mantenimiento**.
 
 ## Catálogo (M3)
 
@@ -283,7 +297,7 @@ Guía completa (rutas, servicios, backups): [`docs/deployment.md`](docs/deployme
 
 ### Configuración de rutas
 
-Desde `/admin/settings` (admin) se definen la **carpeta de la biblioteca** y la
+Desde `/admin/config` (admin) se definen la **carpeta de la biblioteca** y la
 **carpeta de importación automática**. Los EPUB depositados en la carpeta de
 importación se procesan y se mueven a la biblioteca; el watcher se reinicia al
 guardar. `settings.json` persiste la configuración y `MEDIA_DIR` (portadas) sigue
@@ -306,5 +320,6 @@ en `.env`.
 - **M9.5 (fase 3)** · Normalización con dry-run/aplicar: mover a `Autor/Título`, quitar numeral y generar sidecars.
 - **M9.5 (fase 4)** · Incidencias de autores: detectar variantes/combinados, fusionar y renombrar.
 - **M9.5 (fase 5)** · Incidencias de libros, edición completa de metadatos y reasignación de autores.
+- **M9.5 (fase 6)** · Administración unificada: resumen, usuarios, configuración y calidad de datos con subnavegación común.
 
 Consulta `docs/architecture.md` para el plan por fases.

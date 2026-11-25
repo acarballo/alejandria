@@ -45,7 +45,7 @@ contraseña de MariaDB, `JWT_SECRET`, `ADMIN_PASSWORD`).
 Los EPUB que se dejan en `import` se procesan, se mueven a `library` y se
 registran en la base de datos. Los duplicados se descartan.
 
-Desde **Ajustes** (`/admin/settings`, solo admin) se pueden cambiar la carpeta de
+Desde **Configuración** (`/admin/config`, solo admin) se pueden cambiar la carpeta de
 la biblioteca y la de importación automática. El cambio se guarda en
 `settings.json` y reinicia el watcher sin reiniciar el servicio. Cambiar la
 carpeta de la biblioteca **no mueve** los libros ya importados: se siguen

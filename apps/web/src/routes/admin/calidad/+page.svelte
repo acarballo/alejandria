@@ -1,10 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { goto } from '$app/navigation';
   import type { AuthorIssuesResponse, BookIssuesResponse } from '@alejandria/shared';
   import { curationApi } from '$lib/api/curation';
   import AuthorIssueGroup from '$lib/components/AuthorIssueGroup.svelte';
-  import { auth } from '$lib/stores/auth.svelte';
 
   type Tab = 'authors' | 'books' | 'imports';
 
@@ -24,14 +22,7 @@
   const importCount = $derived(bookIssues?.failedImports.length ?? 0);
 
   onMount(() => {
-    void (async () => {
-      await auth.load();
-      if (!auth.isAdmin) {
-        await goto('/login?redirectTo=/admin/incidencias');
-        return;
-      }
-      await load();
-    })();
+    void load();
   });
 
   async function load(): Promise<void> {
@@ -66,19 +57,18 @@
 </script>
 
 <svelte:head>
-  <title>Incidencias · Alejandría</title>
+  <title>Calidad de datos · Alejandría</title>
 </svelte:head>
 
 <section class="page-head">
   <div>
-    <h1>Incidencias</h1>
+    <h1>Calidad de datos</h1>
     <p class="muted">
-      Problemas actuales para corregir. Lo que ya está resuelto desaparece de aquí.
+      Autores, libros e importaciones que requieren revisión. Lo que ya está resuelto desaparece de
+      aquí.
     </p>
   </div>
   <div class="head-links">
-    <a class="btn btn-ghost" href="/admin/users">Usuarios</a>
-    <a class="btn btn-ghost" href="/admin/settings">Ajustes</a>
     <button class="btn btn-ghost" onclick={() => void load()}>Recargar</button>
   </div>
 </section>
@@ -135,7 +125,7 @@
       <ul class="entity-list">
         {#each group.items as item (item.id)}
           <li>
-            <a href={`/admin/incidencias/libros/${item.id}`}>{item.title}</a>
+            <a href={`/admin/calidad/libros/${item.id}`}>{item.title}</a>
             <span class="muted">
               {item.authors.map((author) => author.name).join(', ')}{#if item.detail}
                 · {item.detail}{/if}

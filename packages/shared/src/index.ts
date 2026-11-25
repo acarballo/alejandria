@@ -240,3 +240,20 @@ export interface BookIssuesResponse {
   groups: BookIssueGroup[];
   failedImports: FailedImportItem[];
 }
+
+export interface AdminOverview {
+  users: number;
+  books: number;
+  authors: number;
+  series: number;
+  categories: number;
+  authorIssues: {
+    variants: number;
+    combined: number;
+  };
+  bookIssues: {
+    total: number;
+    byKind: Record<BookIssueKind, number>;
+  };
+  pendingImports: number;
+}

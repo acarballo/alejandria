@@ -1,11 +1,18 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import type { AppSettings, NormalizePlan, NormalizeState, RescanState } from '@alejandria/shared';
   import { importApi } from '$lib/api/import';
   import { settingsApi } from '$lib/api/settings';
-  import { auth } from '$lib/stores/auth.svelte';
   import { askConfirm } from '$lib/stores/confirm.svelte';
+
+  type ConfigTab = 'rutas' | 'mantenimiento';
+
+  const requestedTab = $derived(page.url.searchParams.get('tab'));
+  const activeTab = $derived<ConfigTab>(
+    requestedTab === 'mantenimiento' ? 'mantenimiento' : 'rutas',
+  );
 
   let settings = $state<AppSettings | null>(null);
   let libraryDir = $state('');
@@ -28,11 +35,6 @@
 
   onMount(() => {
     void (async () => {
-      await auth.load();
-      if (!auth.isAdmin) {
-        await goto('/login?redirectTo=/admin/settings');
-        return;
-      }
       await load();
       await refreshRescan();
       await refreshNormalize();
@@ -43,6 +45,11 @@
     if (pollTimer) clearTimeout(pollTimer);
     if (normalizePollTimer) clearTimeout(normalizePollTimer);
   });
+
+  function setTab(tab: ConfigTab): void {
+    const url = tab === 'mantenimiento' ? '/admin/config?tab=mantenimiento' : '/admin/config';
+    void goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+  }
 
   async function load(): Promise<void> {
     loading = true;
@@ -170,22 +177,38 @@
 </script>
 
 <svelte:head>
-  <title>Ajustes · Alejandría</title>
+  <title>Configuración · Alejandría</title>
 </svelte:head>
 
 <section class="page-head">
   <div>
-    <h1>Ajustes</h1>
-    <p class="muted">Rutas de almacenamiento e importación automática.</p>
-  </div>
-  <div class="head-links">
-    <a class="btn btn-ghost" href="/admin/users">Usuarios</a>
+    <h1>Configuración</h1>
+    <p class="muted">Rutas de almacenamiento, importación y mantenimiento.</p>
   </div>
 </section>
 
+<div class="filters">
+  <button
+    class="chip"
+    class:active={activeTab === 'rutas'}
+    type="button"
+    onclick={() => setTab('rutas')}
+  >
+    Rutas
+  </button>
+  <button
+    class="chip"
+    class:active={activeTab === 'mantenimiento'}
+    type="button"
+    onclick={() => setTab('mantenimiento')}
+  >
+    Mantenimiento
+  </button>
+</div>
+
 {#if loading}
   <p class="muted">Cargando…</p>
-{:else}
+{:else if activeTab === 'rutas'}
   <form class="form panel" onsubmit={save}>
     <label>
       Carpeta de la biblioteca (EPUB importados)
@@ -222,9 +245,9 @@
       biblioteca. Cambiar la carpeta de la biblioteca no mueve los libros ya importados.
     </p>
   </form>
-
+{:else}
   <section class="section">
-    <h2>Mantenimiento</h2>
+    <h2>Reescanear biblioteca</h2>
 
     <form
       class="form inline"
@@ -282,8 +305,10 @@
         {/if}
       </div>
     {/if}
+  </section>
 
-    <h3>Normalizar estructura</h3>
+  <section class="section">
+    <h2>Normalizar estructura</h2>
 
     <form
       class="form inline"

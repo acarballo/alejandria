@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import type {
+  AdminOverview,
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
   BookIssuesResponse,
@@ -15,6 +16,11 @@ import { UpdateBookDto } from './dto/update-book.dto';
 @Roles('ADMIN')
 export class CurationController {
   constructor(private readonly curationService: CurationService) {}
+
+  @Get('overview')
+  overview(): Promise<AdminOverview> {
+    return this.curationService.overview();
+  }
 
   @Get('issues/authors')
   authorIssues(): Promise<AuthorIssuesResponse> {

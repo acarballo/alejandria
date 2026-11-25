@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuthorRole, Prisma, type Author } from '@prisma/client';
 import type {
+  AdminOverview,
   AuthorIssueGroup,
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
@@ -54,6 +55,44 @@ export class CurationService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
   ) {}
+
+  async overview(): Promise<AdminOverview> {
+    const [users, books, authors, series, categories, authorIssues, bookIssues] = await Promise.all(
+      [
+        this.prisma.user.count(),
+        this.prisma.book.count(),
+        this.prisma.author.count({ where: { mergedIntoId: null } }),
+        this.prisma.series.count(),
+        this.prisma.category.count(),
+        this.authorIssues(),
+        this.bookIssues(),
+      ],
+    );
+
+    const byKind = Object.fromEntries(
+      BOOK_ISSUE_ORDER.map((kind) => [
+        kind,
+        bookIssues.groups.find((group) => group.kind === kind)?.count ?? 0,
+      ]),
+    ) as Record<BookIssueKind, number>;
+
+    return {
+      users,
+      books,
+      authors,
+      series,
+      categories,
+      authorIssues: {
+        variants: authorIssues.variants.length,
+        combined: authorIssues.combined.length,
+      },
+      bookIssues: {
+        total: Object.values(byKind).reduce((total, count) => total + count, 0),
+        byKind,
+      },
+      pendingImports: bookIssues.failedImports.length,
+    };
+  }
 
   async authorIssues(): Promise<AuthorIssuesResponse> {
     const authors = await this.prisma.author.findMany({
