@@ -10,6 +10,7 @@
   let users = $state<SessionUser[]>([]);
   let loading = $state(true);
   let error = $state<string | null>(null);
+  let success = $state<string | null>(null);
 
   let newUserOpen = $state(false);
   let email = $state('');
@@ -17,6 +18,11 @@
   let password = $state('');
   let role = $state<UserRole>('READER');
   let creating = $state(false);
+
+  let passwordUser = $state<SessionUser | null>(null);
+  let newPassword = $state('');
+  let confirmPassword = $state('');
+  let savingPassword = $state(false);
 
   onMount(() => {
     if (page.url.searchParams.get('new') === '1') {
@@ -40,6 +46,9 @@
     if (newUserOpen) {
       closeNewUser();
     } else {
+      closePassword();
+      error = null;
+      success = null;
       newUserOpen = true;
     }
   }
@@ -51,13 +60,63 @@
     }
   }
 
+  function openPassword(user: SessionUser) {
+    if (newUserOpen) {
+      closeNewUser();
+    }
+    passwordUser = user;
+    newPassword = '';
+    confirmPassword = '';
+    error = null;
+    success = null;
+  }
+
+  function closePassword() {
+    passwordUser = null;
+    newPassword = '';
+    confirmPassword = '';
+    error = null;
+  }
+
+  async function changePassword(event: SubmitEvent) {
+    event.preventDefault();
+    if (!passwordUser) {
+      return;
+    }
+
+    error = null;
+    success = null;
+
+    if (newPassword !== confirmPassword) {
+      error = 'Las contraseñas no coinciden';
+      return;
+    }
+
+    savingPassword = true;
+
+    try {
+      await apiFetch<SessionUser>(`/users/${passwordUser.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: newPassword }),
+      });
+      success = `Contraseña actualizada para ${passwordUser.username}.`;
+      closePassword();
+    } catch (e) {
+      error = e instanceof Error ? e.message : 'Error al cambiar la contraseña';
+    } finally {
+      savingPassword = false;
+    }
+  }
+
   async function createUser(event: SubmitEvent) {
     event.preventDefault();
     creating = true;
     error = null;
+    success = null;
 
     try {
-      await apiFetch<SessionUser>('/users', {
+      const created = await apiFetch<SessionUser>('/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, username, password, role }),
@@ -68,6 +127,7 @@
       role = 'READER';
       closeNewUser();
       await refresh();
+      success = `Usuario ${created.username} creado.`;
     } catch (e) {
       error = e instanceof Error ? e.message : 'Error al crear usuario';
     } finally {
@@ -88,6 +148,7 @@
     }
 
     error = null;
+    success = null;
     try {
       await apiFetch<void>(`/users/${user.id}`, { method: 'DELETE' });
       await refresh();
@@ -117,6 +178,10 @@
   <p class="error">{error}</p>
 {/if}
 
+{#if success}
+  <p class="badge ok">{success}</p>
+{/if}
+
 {#if newUserOpen}
   <form class="form panel" onsubmit={createUser}>
     <h2>Nuevo usuario</h2>
@@ -139,6 +204,39 @@
   </form>
 {/if}
 
+{#if passwordUser}
+  <form class="form panel" onsubmit={changePassword}>
+    <h2>Cambiar contraseña</h2>
+    <p class="muted">Usuario: <strong>{passwordUser.username}</strong></p>
+    <label>
+      Nueva contraseña
+      <input
+        type="password"
+        bind:value={newPassword}
+        required
+        minlength="8"
+        autocomplete="new-password"
+      />
+    </label>
+    <label>
+      Repetir contraseña
+      <input
+        type="password"
+        bind:value={confirmPassword}
+        required
+        minlength="8"
+        autocomplete="new-password"
+      />
+    </label>
+    <div class="actions">
+      <button class="btn" type="submit" disabled={savingPassword}>
+        {savingPassword ? 'Guardando…' : 'Cambiar contraseña'}
+      </button>
+      <button class="btn btn-ghost" type="button" onclick={closePassword}>Cancelar</button>
+    </div>
+  </form>
+{/if}
+
 {#if loading}
   <p class="muted">Cargando…</p>
 {:else}
@@ -153,9 +251,12 @@
           <td>{user.email}</td>
           <td>{user.role === 'ADMIN' ? 'Administrador' : 'Lector'}</td>
           <td>
-            {#if user.id !== auth.user?.id}
-              <button class="btn btn-danger" onclick={() => removeUser(user)}>Eliminar</button>
-            {/if}
+            <div class="row-actions">
+              <button class="btn btn-ghost" onclick={() => openPassword(user)}>Contraseña</button>
+              {#if user.id !== auth.user?.id}
+                <button class="btn btn-danger" onclick={() => removeUser(user)}>Eliminar</button>
+              {/if}
+            </div>
           </td>
         </tr>
       {/each}

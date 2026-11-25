@@ -269,6 +269,13 @@ textarea {
   letter-spacing: 0.03em;
 }
 
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
 .muted {
   color: var(--muted);
 }

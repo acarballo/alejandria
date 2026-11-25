@@ -86,7 +86,7 @@ usuarios, configuración y calidad de datos) con una subnavegación común.
 
 - `/admin`: resumen con usuarios, biblioteca, incidencias pendientes y acciones
   rápidas; usa `GET /api/admin/overview`.
-- `/admin/users`: altas, roles y eliminación de usuarios.
+- `/admin/users`: altas, roles, cambio de contraseña y eliminación de usuarios.
 - `/admin/config`: rutas de biblioteca/importación y pestaña **Mantenimiento**
   (reescan y normalización).
 - `/admin/calidad`: panel de calidad de datos (autores, libros e importaciones).
