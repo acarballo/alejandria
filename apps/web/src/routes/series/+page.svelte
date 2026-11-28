@@ -57,7 +57,7 @@
     <h1>Series</h1>
     <p class="muted">{series ? `${series.total} series` : 'Cargando…'}</p>
   </div>
-  <a class="btn btn-ghost" href="/">Biblioteca</a>
+  <a class="btn btn-ghost" href="/explorar">Explorar</a>
 </section>
 
 <div class="toolbar">

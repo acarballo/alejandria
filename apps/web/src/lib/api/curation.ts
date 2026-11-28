@@ -2,6 +2,7 @@ import type {
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
   BookIssuesResponse,
+  IsbnCandidatesResponse,
 } from '@alejandria/shared';
 import { apiFetch } from './client';
 
@@ -28,6 +29,8 @@ export interface BookAuthorPayload {
 export const curationApi = {
   authorIssues: () => apiFetch<AuthorIssuesResponse>('/admin/issues/authors'),
   bookIssues: () => apiFetch<BookIssuesResponse>('/admin/issues/books'),
+  isbnCandidates: (bookId: string) =>
+    apiFetch<IsbnCandidatesResponse>(`/admin/books/${bookId}/isbn-candidates`),
   mergeAuthors: (targetId: string, sourceAuthorIds: string[]) =>
     apiFetch<AuthorSummaryWithCount>(`/admin/authors/${targetId}/merge`, {
       method: 'POST',

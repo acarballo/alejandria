@@ -35,7 +35,6 @@ enum CategoryStandard {
 
 enum ReadingStatus {
   UNREAD
-  WANT_TO_READ
   READING
   READ
 }
@@ -60,6 +59,7 @@ model User {
   username     String   @unique
   passwordHash String   @map("password_hash")
   role         UserRole @default(READER)
+  theme        String   @default("light") @db.VarChar(16)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
@@ -170,13 +170,25 @@ model Category {
   name     String
   slug     String           @unique
 
-  parent   Category?      @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children Category[]     @relation("CategoryTree")
-  books    BookCategory[]
+  parent      Category?      @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[]     @relation("CategoryTree")
+  books       BookCategory[]
+  tagMappings CategoryTag[]
 
   @@index([parentId])
   @@index([standard])
   @@map("categories")
+}
+
+model CategoryTag {
+  tagId      String @id @map("tag_id")
+  categoryId String @map("category_id")
+
+  tag      Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([categoryId])
+  @@map("category_tags")
 }
 
 model BookCategory {
@@ -197,7 +209,8 @@ model Tag {
   slug      String   @unique
   createdAt DateTime @default(now()) @map("created_at")
 
-  books BookTag[]
+  books            BookTag[]
+  categoryMapping CategoryTag?
 
   @@map("tags")
 }
@@ -249,6 +262,7 @@ model ReadingState {
   userId     String        @map("user_id")
   bookId     String        @map("book_id")
   status     ReadingStatus @default(UNREAD)
+  favorite   Boolean       @default(false) @map("favorite")
   cfi        String?       @db.Text
   percentage Float         @default(0)
   updatedAt  DateTime      @updatedAt @map("updated_at")

@@ -35,7 +35,7 @@ Es **público** (solo lectura) y no requiere sesión. Respuesta:
 
 ```yaml
 - Alejandría:
-    icon: mdi-book-open-page-variant
+    icon: http://<ip-del-lxc>/icon-512.png
     widget:
       type: customapi
       url: http://<ip-del-lxc>/api/stats
@@ -58,3 +58,19 @@ Es **público** (solo lectura) y no requiere sesión. Respuesta:
 
 Homepage consulta el endpoint desde su backend, por lo que no hace falta CORS.
 Si cambias el puerto o publicas la app detrás de otro host, ajusta `url`.
+
+## Icono
+
+El icono del servicio puede servirse directamente desde Alejandría:
+
+```yaml
+icon: http://<ip-del-lxc>/icon-512.png
+```
+
+También puedes copiar `apps/web/static/icon-512.png` al directorio
+`/app/public/icons/` de Homepage y referenciarlo con `/icons/alejandria.png`.
+La opción local evita problemas de contenido mixto si Homepage usa HTTPS y
+Alejandría HTTP; en ese caso, reinicia Homepage después de copiar el archivo.
+
+La pestaña del navegador de Alejandría usa `favicon.svg` (con alternativas PNG).
+Esto es independiente del icono del servicio en Homepage.

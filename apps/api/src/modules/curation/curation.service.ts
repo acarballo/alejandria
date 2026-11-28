@@ -254,6 +254,8 @@ export class CurationService {
         title: book.title,
         authors,
         filePath: book.filePath,
+        language: book.language,
+        publishedDate: book.publishedDate?.toISOString() ?? null,
         coverUrl: book.coverHash ? this.storage.coverUrl(book.coverHash, 'sm') : null,
       };
 

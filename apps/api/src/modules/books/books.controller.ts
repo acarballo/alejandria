@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { createReadStream } from 'node:fs';
-import type { BookDetail, BookSummary, Paginated } from '@alejandria/shared';
+import type { BookDetail, BookSummary, DecadeOption, Paginated } from '@alejandria/shared';
 import { Public } from '../../common/decorators/public.decorator';
 import { BooksService } from './books.service';
 import { ListBooksQueryDto } from './dto/list-books-query.dto';
@@ -14,6 +14,12 @@ export class BooksController {
   @Get()
   list(@Query() query: ListBooksQueryDto): Promise<Paginated<BookSummary>> {
     return this.booksService.list(query);
+  }
+
+  @Public()
+  @Get('decades')
+  decades(): Promise<DecadeOption[]> {
+    return this.booksService.decades();
   }
 
   @Public()

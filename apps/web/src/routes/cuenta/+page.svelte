@@ -2,8 +2,12 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import type { SessionUser, ThemeId } from '@alejandria/shared';
   import { apiFetch } from '$lib/api/client';
+  import { APP_THEMES } from '$lib/app-themes';
+  import Icon from '$lib/components/Icon.svelte';
   import { auth } from '$lib/stores/auth.svelte';
+  import { theme } from '$lib/stores/theme.svelte';
 
   let currentPassword = $state('');
   let newPassword = $state('');
@@ -11,6 +15,8 @@
   let saving = $state(false);
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
+  let savingTheme = $state(false);
+  let themeError = $state<string | null>(null);
 
   onMount(() => {
     void (async () => {
@@ -20,6 +26,31 @@
       }
     })();
   });
+
+  async function selectTheme(id: ThemeId): Promise<void> {
+    if (theme.current === id || savingTheme) {
+      return;
+    }
+
+    const previous = theme.current;
+    savingTheme = true;
+    themeError = null;
+    theme.apply(id);
+
+    try {
+      const updated = await apiFetch<SessionUser>('/auth/preferences', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme: id }),
+      });
+      auth.setUser(updated);
+    } catch (e) {
+      theme.apply(previous);
+      themeError = e instanceof Error ? e.message : 'No se pudo guardar la apariencia';
+    } finally {
+      savingTheme = false;
+    }
+  }
 
   async function changePassword(event: SubmitEvent) {
     event.preventDefault();
@@ -125,6 +156,37 @@
           </button>
         </div>
       </form>
+    </section>
+
+    <section class="panel account-theme-panel">
+      <h2>Apariencia</h2>
+      <p class="muted">Elige cómo quieres ver Alejandría. La apariencia se guarda en tu cuenta.</p>
+
+      {#if themeError}
+        <p class="error">{themeError}</p>
+      {/if}
+
+      <div class="appearance-options">
+        {#each APP_THEMES as option (option.id)}
+          <button
+            class="appearance-option"
+            class:active={theme.current === option.id}
+            type="button"
+            aria-pressed={theme.current === option.id}
+            disabled={savingTheme}
+            onclick={() => selectTheme(option.id)}
+          >
+            <span class="appearance-preview" data-theme={option.id} aria-hidden="true"></span>
+            <span class="appearance-option-copy">
+              <strong>{option.name}</strong>
+              <span class="muted">{option.description}</span>
+            </span>
+            {#if theme.current === option.id}
+              <span class="appearance-check"><Icon name="check" size={16} /></span>
+            {/if}
+          </button>
+        {/each}
+      </div>
     </section>
   </div>
 {:else if !auth.loading}

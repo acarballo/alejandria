@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { auth } from '$lib/stores/auth.svelte';
+  import { safeInternalPath } from '$lib/navigation';
 
   let identifier = $state('');
   let password = $state('');
@@ -17,8 +18,7 @@
   });
 
   function redirectTarget(): string {
-    const target = page.url.searchParams.get('redirectTo');
-    return target && target.startsWith('/') ? target : '/';
+    return safeInternalPath(page.url.searchParams.get('redirectTo')) ?? '/';
   }
 
   async function submit(event: SubmitEvent) {

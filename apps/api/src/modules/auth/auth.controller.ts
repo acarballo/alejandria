@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 import { SESSION_COOKIE_NAME } from './auth.constants';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -44,5 +45,13 @@ export class AuthController {
     @CurrentUser() user: SessionUser,
   ): Promise<void> {
     await this.authService.changePassword(user.id, dto.currentPassword, dto.newPassword);
+  }
+
+  @Patch('preferences')
+  updatePreferences(
+    @Body() dto: UpdatePreferencesDto,
+    @CurrentUser() user: SessionUser,
+  ): Promise<SessionUser> {
+    return this.authService.updateTheme(user.id, dto.theme);
   }
 }

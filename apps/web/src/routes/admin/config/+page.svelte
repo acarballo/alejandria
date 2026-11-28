@@ -152,11 +152,22 @@
   }
 
   async function applyNormalize(): Promise<void> {
+    if (!normalizePlan) return;
+
+    const moves = normalizePlan.moves.length;
+
     if (
       !(await askConfirm({
         title: 'Normalizar biblioteca',
-        message: 'Se moverán los libros a la estructura canónica. ¿Continuar?',
-        confirmLabel: 'Aplicar',
+        message: `${moves === 1 ? 'Se moverá' : 'Se moverán'} ${moves} ${moves === 1 ? 'libro' : 'libros'} a la estructura Autor/Título.`,
+        details: [
+          'Se moverán los EPUB y sus sidecars (metadata.opf y cover.jpg).',
+          'Se crearán carpetas nuevas y se eliminarán las carpetas que queden vacías.',
+          'Se actualizarán las rutas de los libros en la base de datos.',
+          'Haz una copia de seguridad antes de continuar.',
+        ],
+        acknowledgement: 'Entiendo que se moverán archivos y carpetas existentes.',
+        confirmLabel: moves === 1 ? 'Mover 1 libro' : `Mover ${moves} libros`,
         danger: true,
       }))
     ) {

@@ -1,23 +1,64 @@
 <script lang="ts">
   import '../app.css';
   import { onMount } from 'svelte';
+  import { browser } from '$app/environment';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { goto } from '$app/navigation';
-  import { auth } from '$lib/stores/auth.svelte';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+  import Icon from '$lib/components/Icon.svelte';
+  import UserMenu from '$lib/components/UserMenu.svelte';
+  import { auth } from '$lib/stores/auth.svelte';
+  import { theme } from '$lib/stores/theme.svelte';
 
   let { children } = $props();
 
   const isReader = $derived(/^\/books\/[^/]+\/read\/?$/.test(page.url.pathname));
+  const appTheme = $derived(theme.definition);
+  const catalogActive = $derived(
+    ['/explorar', '/books', '/authors', '/series'].some(
+      (prefix) => page.url.pathname === prefix || page.url.pathname.startsWith(`${prefix}/`),
+    ),
+  );
+  let navOpen = $state(false);
+  let navEl = $state<HTMLElement>();
+  let navToggle = $state<HTMLButtonElement>();
+
+  if (browser) {
+    theme.init();
+  }
 
   onMount(() => {
     void auth.load();
+
+    const closeOnPointer = (event: PointerEvent): void => {
+      if (!navOpen) return;
+      const target = event.target as Node | null;
+      if (target && (navEl?.contains(target) || navToggle?.contains(target))) return;
+      navOpen = false;
+    };
+    const closeOnKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') navOpen = false;
+    };
+
+    document.addEventListener('pointerdown', closeOnPointer);
+    document.addEventListener('keydown', closeOnKey);
+
+    return () => {
+      document.removeEventListener('pointerdown', closeOnPointer);
+      document.removeEventListener('keydown', closeOnKey);
+    };
   });
 
-  async function handleLogout() {
-    await auth.logout();
-    await goto('/login');
-  }
+  $effect(() => {
+    const userTheme = auth.user?.theme;
+    if (userTheme) {
+      theme.apply(userTheme);
+    }
+  });
+
+  afterNavigate(() => {
+    navOpen = false;
+  });
 </script>
 
 {#if isReader}
@@ -25,59 +66,61 @@
 {:else}
   <div class="app">
     <header class="topbar">
-      <a class="brand" href="/">Alejandría</a>
-      <nav>
-        <a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Biblioteca</a>
+      <a class="brand" href="/">
+        <img class="brand-mark" src={appTheme.logo} alt="" />
+        <span>Alejandría</span>
+      </a>
+
+      <button
+        class="nav-toggle"
+        bind:this={navToggle}
+        type="button"
+        aria-label={navOpen ? 'Cerrar menú' : 'Abrir menú'}
+        aria-expanded={navOpen}
+        aria-controls="main-nav"
+        onclick={() => (navOpen = !navOpen)}
+      >
+        <Icon name={navOpen ? 'close' : 'menu'} size={22} />
+      </button>
+
+      <nav id="main-nav" class:open={navOpen} bind:this={navEl}>
+        <a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Inicio</a>
+        <a href="/explorar" aria-current={catalogActive ? 'page' : undefined}>Explorar</a>
         <a
-          href="/authors"
-          aria-current={page.url.pathname.startsWith('/authors') ? 'page' : undefined}
+          href="/categorias"
+          aria-current={page.url.pathname.startsWith('/categorias') ? 'page' : undefined}
         >
-          Autores
+          Categorías
         </a>
         <a
-          href="/series"
-          aria-current={page.url.pathname.startsWith('/series') ? 'page' : undefined}
+          href="/mi-biblioteca"
+          aria-current={page.url.pathname.startsWith('/mi-biblioteca') ? 'page' : undefined}
         >
-          Series
+          Mi Biblioteca
         </a>
-        {#if auth.user}
-          <a
-            href="/mi-biblioteca"
-            aria-current={page.url.pathname.startsWith('/mi-biblioteca') ? 'page' : undefined}
-          >
-            Mi biblioteca
-          </a>
-          <a
-            href="/cuenta"
-            aria-current={page.url.pathname.startsWith('/cuenta') ? 'page' : undefined}
-          >
-            Mi cuenta
-          </a>
-        {/if}
-        {#if auth.isAdmin}
-          <a
-            href="/admin"
-            aria-current={page.url.pathname.startsWith('/admin') ? 'page' : undefined}
-          >
-            Administración
-          </a>
-        {/if}
+        <a
+          href="/acerca-de"
+          aria-current={page.url.pathname.startsWith('/acerca-de') ? 'page' : undefined}
+        >
+          Acerca de
+        </a>
       </nav>
+
       <div class="session">
-        {#if auth.loading}
-          <span class="muted">…</span>
-        {:else if auth.user}
-          <span class="muted">{auth.user.username}</span>
-          <button class="btn btn-ghost" onclick={handleLogout}>Salir</button>
-        {:else}
-          <span class="badge muted" title="Puedes explorar el catálogo sin cuenta">
-            Modo consulta
-          </span>
-          <a class="btn btn-ghost" href="/login">Entrar</a>
-        {/if}
+        <UserMenu />
       </div>
     </header>
-    <main>
+
+    {#if navOpen}
+      <button
+        class="nav-backdrop"
+        type="button"
+        aria-label="Cerrar menú"
+        onclick={() => (navOpen = false)}
+      ></button>
+    {/if}
+
+    <main class:home-main={page.url.pathname === '/'}>
       {@render children()}
     </main>
   </div>

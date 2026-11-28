@@ -37,7 +37,12 @@ Navegador (SvelteKit SPA)
 - **Importación** por carpeta vigilada (`chokidar`) y subida web (`multipart`).
 - **Autores** normalizados por `normalized_key` (sin acentos, minúsculas) con
   `sort_name` tipo `Apellido, Nombre`; fusión manual de duplicados en admin.
-- **Categorías** con vocabulario controlado Thema + tags libres.
+- **Categorías Thema** derivadas de etiquetas/subjects (`category_tags`), con
+  clasificación desde administración y categoría de respaldo **Otras categorías**;
+  las etiquetas libres siguen disponibles para búsqueda y compatibilidad.
+- **Limpieza de etiquetas:** las etiquetas sin clasificar se pueden borrar desde
+  admin, regenerando sidecars y, opcionalmente, eliminando el subject del OPF
+  interno del EPUB con copia de seguridad y actualización del hash del fichero.
 - **Miniaturas** generadas al importar en dos tamaños (200 px y 400 px) y
   servidas por Nginx con caché inmutable.
 - **Estructura en disco** compatible con Calibre:
@@ -58,8 +63,12 @@ Navegador (SvelteKit SPA)
 - **Acceso anónimo de consulta:** el catálogo (listado, búsqueda, ficha y
   portada) es público sin iniciar sesión; leer o descargar el EPUB, los
   estantes y el progreso requieren sesión.
-- **Estados de lectura** por usuario: no leído, por leer, leyendo, leído, con CFI
-  para retomar la lectura.
+- **Estados de lectura** por usuario: sin empezar, leyendo y leído, con CFI para
+  retomar la lectura; **favorito** es un indicador independiente. Los estantes
+  personales se gestionan aparte desde la ficha.
+- **Apariencia** por usuario (Claro por defecto y Oscuro), persistida en
+  `users.theme`, con variables CSS y logo/fondo opcionales por tema visual en
+  `apps/web/static/themes/<id>/`.
 
 ## Fases
 
@@ -71,7 +80,9 @@ Navegador (SvelteKit SPA)
 6. M5 · Modo consulta anónimo (listado, búsqueda y fichas sin login; sin leer ni
    descargar el EPUB). ✅
 7. M6 · Visor epub.js y progreso de lectura. ✅
-8. M7 · Estantes, "por leer" y "leídos". ✅
+8. M7 · Favoritos, estados de lectura y estantes personalizados. ✅
 9. M8 · `/api/stats` y widget para Homepage. ✅
 10. M9 · `install.sh`, systemd, Nginx y comando de actualización. ✅
-11. M10 · Flujo GitHub (issues, ramas, PR) y CI.
+11. M9.5 · Administración unificada, categorías Thema y rediseño de Inicio, Explorar y Categorías. ✅
+12. M9.5 · Apariencia Claro/Oscuro por usuario y estructura de assets. ✅
+13. M10 · Flujo GitHub (issues, ramas, PR) y CI.

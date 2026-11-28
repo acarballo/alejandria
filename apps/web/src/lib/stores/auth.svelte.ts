@@ -37,6 +37,11 @@ class AuthStore {
     this.initialized = true;
   }
 
+  setUser(user: SessionUser): void {
+    this.user = user;
+    this.initialized = true;
+  }
+
   async logout(): Promise<void> {
     try {
       await apiFetch('/auth/logout', { method: 'POST' });

@@ -16,6 +16,7 @@ import { ReadingModule } from './modules/reading/reading.module';
 import { ShelvesModule } from './modules/shelves/shelves.module';
 import { StatsModule } from './modules/stats/stats.module';
 import { CurationModule } from './modules/curation/curation.module';
+import { ThemesModule } from './modules/themes/themes.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { CurationModule } from './modules/curation/curation.module';
     StorageModule,
     AuthModule,
     UsersModule,
+    ThemesModule,
     ImportModule,
     BooksModule,
     AuthorsModule,

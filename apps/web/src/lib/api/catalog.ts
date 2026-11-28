@@ -4,7 +4,9 @@ import type {
   BookDetail,
   BookSummary,
   CategorySummaryWithCount,
+  DecadeOption,
   LanguageOption,
+  LibraryStats,
   Paginated,
   SeriesDetail,
   SeriesSummaryWithCount,
@@ -33,7 +35,8 @@ export interface BookListParams {
   category?: string;
   tag?: string;
   language?: string;
-  sort?: 'recent' | 'title' | 'series';
+  decade?: number;
+  sort?: 'recent' | 'title' | 'author';
   page?: number;
   limit?: number;
 }
@@ -59,4 +62,6 @@ export const catalogApi = {
   categories: () => apiFetch<CategorySummaryWithCount[]>('/categories'),
   tags: () => apiFetch<TagSummaryWithCount[]>('/tags'),
   languages: () => apiFetch<LanguageOption[]>('/languages'),
+  decades: () => apiFetch<DecadeOption[]>('/books/decades'),
+  stats: () => apiFetch<LibraryStats>('/stats'),
 };

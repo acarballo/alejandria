@@ -22,6 +22,7 @@ import type { RescanState } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
+import { ThemesService } from '../themes/themes.service';
 import {
   parseEpub,
   parseSidecarMetadata,
@@ -63,6 +64,7 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly settings: SettingsService,
+    private readonly themes: ThemesService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -176,6 +178,7 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
         coverHash,
         addedById: input.addedById,
       });
+      await this.syncBookThemes(book.id);
 
       return this.finishJob(job.id, 'SUCCESS', `Importado «${book.title}»`);
     } catch (error) {
@@ -330,6 +333,7 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
         coverHash,
         addedById,
       });
+      await this.syncBookThemes(book.id);
 
       await this.finishJob(job.id, 'SUCCESS', `Importado «${book.title}»`);
       this.rescanState.imported += 1;
@@ -526,6 +530,14 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     return this.prisma.importJob.create({
       data: { source, path: label, status, message, finishedAt: new Date() },
     });
+  }
+
+  private async syncBookThemes(bookId: string): Promise<void> {
+    try {
+      await this.themes.syncBook(bookId);
+    } catch (error) {
+      console.error(`No se pudieron asignar categorías al libro ${bookId}:`, error);
+    }
   }
 
   private finishJob(

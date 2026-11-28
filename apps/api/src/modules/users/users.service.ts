@@ -8,7 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Prisma, User, UserRole } from '@prisma/client';
 import { hash } from 'argon2';
-import type { SessionUser } from '@alejandria/shared';
+import type { SessionUser, ThemeId } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toSessionUser } from './user.mapper';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -44,6 +44,15 @@ export class UsersService implements OnApplicationBootstrap {
 
   async findWithPasswordById(id: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { id } });
+  }
+
+  async updateTheme(id: string, theme: ThemeId): Promise<SessionUser> {
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: { theme },
+    });
+
+    return toSessionUser(user);
   }
 
   async findByIdentifier(identifier: string): Promise<User | null> {

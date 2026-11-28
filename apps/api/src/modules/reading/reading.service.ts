@@ -24,7 +24,33 @@ export class ReadingService {
   async list(userId: string, query: ListReadingQueryDto): Promise<Paginated<ReadingBook>> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 36;
-    const status = query.status ?? ReadingStatus.WANT_TO_READ;
+    const status = query.status ?? ReadingStatus.UNREAD;
+
+    if (query.favorite) {
+      const where: Prisma.ReadingStateWhereInput = { userId, favorite: true };
+      const [total, rows] = await this.prisma.$transaction([
+        this.prisma.readingState.count({ where }),
+        this.prisma.readingState.findMany({
+          where,
+          orderBy: { updatedAt: 'desc' },
+          skip: (page - 1) * limit,
+          take: limit,
+          include: { book: { include: SUMMARY_INCLUDE } },
+        }),
+      ]);
+
+      return {
+        items: rows.map((row) => ({
+          ...toBookSummary(row.book, this.coverUrl),
+          readingStatus: row.status,
+          readingPercentage: row.percentage,
+          favorite: row.favorite,
+        })),
+        total,
+        page,
+        limit,
+      };
+    }
 
     if (status === ReadingStatus.UNREAD) {
       const where: Prisma.BookWhereInput = {
@@ -50,6 +76,7 @@ export class ReadingService {
           ...toBookSummary(book, this.coverUrl),
           readingStatus: ReadingStatus.UNREAD,
           readingPercentage: 0,
+          favorite: false,
         })),
         total,
         page,
@@ -74,6 +101,7 @@ export class ReadingService {
         ...toBookSummary(row.book, this.coverUrl),
         readingStatus: row.status,
         readingPercentage: row.percentage,
+        favorite: row.favorite,
       })),
       total,
       page,
@@ -108,20 +136,26 @@ export class ReadingService {
     if (!dto.status && hasProgress && status === ReadingStatus.UNREAD) {
       status = ReadingStatus.READING;
     }
+    const favorite = dto.favorite ?? existing?.favorite ?? false;
+    const resetProgress = status === ReadingStatus.UNREAD;
+    const cfi = resetProgress ? null : (dto.cfi ?? existing?.cfi ?? null);
+    const percentage = resetProgress ? 0 : (dto.percentage ?? existing?.percentage ?? 0);
 
     const state = await this.prisma.readingState.upsert({
       where: { userId_bookId: { userId, bookId } },
       update: {
-        cfi: dto.cfi ?? existing?.cfi ?? null,
-        percentage: dto.percentage ?? existing?.percentage ?? 0,
+        cfi,
+        percentage,
         status,
+        favorite,
       },
       create: {
         userId,
         bookId,
-        cfi: dto.cfi ?? null,
-        percentage: dto.percentage ?? 0,
+        cfi,
+        percentage,
         status,
+        favorite,
       },
     });
 
@@ -139,6 +173,7 @@ function toProgress(state: ReadingState): ReadingProgress {
     cfi: state.cfi,
     percentage: state.percentage,
     status: state.status as ReadingProgress['status'],
+    favorite: state.favorite,
     updatedAt: state.updatedAt.toISOString(),
   };
 }

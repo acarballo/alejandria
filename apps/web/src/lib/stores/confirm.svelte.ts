@@ -1,6 +1,8 @@
 export interface ConfirmOptions {
   title?: string;
   message: string;
+  details?: string[];
+  acknowledgement?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
@@ -8,11 +10,12 @@ export interface ConfirmOptions {
 
 interface ConfirmState extends ConfirmOptions {
   open: boolean;
+  acknowledged: boolean;
   resolve?: (value: boolean) => void;
 }
 
 class ConfirmStore {
-  state = $state<ConfirmState>({ open: false, message: '' });
+  state = $state<ConfirmState>({ open: false, message: '', acknowledged: false });
 
   ask(options: ConfirmOptions): Promise<boolean> {
     this.state.resolve?.(false);
@@ -22,15 +25,25 @@ class ConfirmStore {
         open: true,
         title: options.title ?? 'Confirmar',
         message: options.message,
+        details: options.details ?? [],
+        acknowledgement: options.acknowledgement,
         confirmLabel: options.confirmLabel ?? 'Aceptar',
         cancelLabel: options.cancelLabel ?? 'Cancelar',
         danger: options.danger ?? false,
+        acknowledged: false,
         resolve,
       };
     });
   }
 
+  setAcknowledged(value: boolean): void {
+    this.state.acknowledged = value;
+  }
+
   accept(): void {
+    if (this.state.acknowledgement && !this.state.acknowledged) {
+      return;
+    }
     this.close(true);
   }
 
@@ -40,7 +53,7 @@ class ConfirmStore {
 
   private close(value: boolean): void {
     const resolve = this.state.resolve;
-    this.state = { open: false, message: '' };
+    this.state = { open: false, message: '', acknowledged: false };
     resolve?.(value);
   }
 }

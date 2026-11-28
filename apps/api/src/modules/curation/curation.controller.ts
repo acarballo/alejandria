@@ -4,6 +4,7 @@ import type {
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
   BookIssuesResponse,
+  IsbnCandidatesResponse,
 } from '@alejandria/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurationService } from './curation.service';
@@ -11,11 +12,15 @@ import { MergeAuthorsDto } from './dto/merge-authors.dto';
 import { UpdateAuthorDto } from './dto/update-author.dto';
 import { UpdateBookAuthorsDto } from './dto/update-book-authors.dto';
 import { UpdateBookDto } from './dto/update-book.dto';
+import { OpenLibraryService } from './open-library.service';
 
 @Controller('admin')
 @Roles('ADMIN')
 export class CurationController {
-  constructor(private readonly curationService: CurationService) {}
+  constructor(
+    private readonly curationService: CurationService,
+    private readonly openLibraryService: OpenLibraryService,
+  ) {}
 
   @Get('overview')
   overview(): Promise<AdminOverview> {
@@ -30,6 +35,11 @@ export class CurationController {
   @Get('issues/books')
   bookIssues(): Promise<BookIssuesResponse> {
     return this.curationService.bookIssues();
+  }
+
+  @Get('books/:id/isbn-candidates')
+  isbnCandidates(@Param('id') id: string): Promise<IsbnCandidatesResponse> {
+    return this.openLibraryService.isbnCandidates(id);
   }
 
   @Post('authors/:id/merge')

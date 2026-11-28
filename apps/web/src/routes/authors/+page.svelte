@@ -57,7 +57,7 @@
     <h1>Autores</h1>
     <p class="muted">{authors ? `${authors.total} autores` : 'Cargando…'}</p>
   </div>
-  <a class="btn btn-ghost" href="/">Biblioteca</a>
+  <a class="btn btn-ghost" href="/explorar">Explorar</a>
 </section>
 
 <div class="toolbar">

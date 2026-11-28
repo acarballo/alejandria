@@ -78,13 +78,15 @@ app por HTTPS pon `COOKIE_SECURE="true"`.
 | `POST /api/auth/logout`            | Borra la cookie de sesión                           |
 | `GET /api/auth/me`                 | Usuario de la sesión actual                         |
 | `PATCH /api/auth/password`         | Cambio de contraseña propia (requiere la actual)    |
+| `PATCH /api/auth/preferences`      | Preferencias del usuario (tema visual)              |
 | `GET/POST/PATCH/DELETE /api/users` | Gestión de usuarios (solo admin)                    |
 
 En la web: `/login` para entrar. La administración vive bajo `/admin` (resumen,
 usuarios, configuración y calidad de datos) con una subnavegación común.
 
 Cualquier usuario autenticado puede cambiar su contraseña desde **Mi cuenta**
-(`/cuenta`), enlazado en la cabecera. Se exige la contraseña actual.
+(`/cuenta`), enlazado en la cabecera. Se exige la contraseña actual. En la misma
+página se elige la **apariencia** (Claro u Oscuro), que se guarda en la cuenta.
 
 ## Administración
 
@@ -93,10 +95,18 @@ Cualquier usuario autenticado puede cambiar su contraseña desde **Mi cuenta**
 - `/admin/users`: altas, roles, restablecimiento de contraseña y eliminación de usuarios.
 - `/admin/config`: rutas de biblioteca/importación y pestaña **Mantenimiento**
   (reescan y normalización).
-- `/admin/calidad`: panel de calidad de datos (autores, libros e importaciones).
+- `/admin/calidad`: panel de calidad de datos con pestañas de autores, libros e
+  importaciones, y subfiltros por tipo de incidencia.
+- `/admin/categorias`: pestañas de categorías, etiquetas clasificadas y etiquetas
+  pendientes; creación de categorías mediante modal y reclasificación de la
+  biblioteca.
 
-Las rutas antiguas `/admin/settings`, `/admin/incidencias` y
-`/admin/incidencias/libros/:id` redirigen a las nuevas.
+Las rutas antiguas `/admin/settings`, `/admin/incidencias`,
+`/admin/incidencias/libros/:id` y `/admin/temas` redirigen a las nuevas.
+
+Las acciones que mueven o reescriben EPUBs, sidecars o carpetas muestran una
+confirmación con el detalle de los cambios. Normalizar y reescribir EPUBs exigen
+marcar además una casilla de confirmación.
 
 ## Importación (M2/M9/M9.5)
 
@@ -164,11 +174,19 @@ API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
   y ruta no canónica.
 - Cada libro enlaza a un **editor completo**: título, subtítulo, ISBN, idioma,
   editorial, fecha, páginas, serie/número y descripción.
+- **Búsqueda de ISBN:** en los libros sin ISBN, **Buscar ISBN** consulta Open
+  Library por título y autor; el modal muestra las ediciones candidatas con
+  editorial, fecha, idioma e ISBN-13 para elegir y guardar.
 - **Reasignación de autores**: añadir existentes o nuevos, cambiar rol y orden.
 - Al guardar se **regeneran** `metadata.opf` y, si hay portada, `cover.jpg`.
 
-API: `GET /api/admin/issues/books`, `PATCH /api/admin/books/:id`,
-`PUT /api/admin/books/:id/authors`.
+API: `GET /api/admin/issues/books`, `GET /api/admin/books/:id/isbn-candidates`,
+`PATCH /api/admin/books/:id`, `PUT /api/admin/books/:id/authors`.
+
+La búsqueda de ISBN usa la API de Open Library desde el backend, con caché de
+5 minutos. La consulta combina título limpio y autor; el año se usa para ordenar
+candidatos, no para descartarlos. Se descartan los candidatos cuyo idioma conocido
+no coincide con el del libro; los que no indican idioma se mantienen.
 
 ### Importaciones pendientes
 
@@ -181,36 +199,87 @@ ejecución del reescan sigue estando en **Configuración → Mantenimiento**.
 
 Endpoints **públicos** (sin sesión, modo consulta):
 
-| Endpoint                                    | Descripción                                                                                                                            |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/books`                            | Listado paginado con `search`, `author`, `series`, `category`, `tag`, `language`, `sort` (`recent`/`title`/`series`), `page` y `limit` |
-| `GET /api/books/:id`                        | Ficha del libro                                                                                                                        |
-| `GET /api/authors` · `GET /api/authors/:id` | Autores y libros del autor                                                                                                             |
-| `GET /api/series` · `GET /api/series/:id`   | Series y libros de la serie                                                                                                            |
-| `GET /api/categories` · `GET /api/tags`     | Categorías y etiquetas con recuento                                                                                                    |
-| `GET /api/languages`                        | Idiomas disponibles con recuento (normaliza `spa`/`es` → `es`)                                                                         |
+| Endpoint                                    | Descripción                                                                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/books`                            | Listado paginado con `search`, `author`, `series`, `category`, `tag`, `language`, `decade`, `sort` (`recent`/`title`/`author`), `page` y `limit` |
+| `GET /api/books/decades`                    | Décadas disponibles con recuento de libros                                                                                                       |
+| `GET /api/books/:id`                        | Ficha del libro                                                                                                                                  |
+| `GET /api/authors` · `GET /api/authors/:id` | Autores y libros del autor                                                                                                                       |
+| `GET /api/series` · `GET /api/series/:id`   | Series y libros de la serie                                                                                                                      |
+| `GET /api/categories` · `GET /api/tags`     | Categorías y etiquetas con recuento                                                                                                              |
+| `GET /api/languages`                        | Idiomas disponibles con recuento (normaliza `spa`/`es` → `es`)                                                                                   |
 
 Protegido (requiere sesión): `GET /api/books/:id/file` (descarga del EPUB).
 
 Las portadas se sirven desde `/media/covers/...`: en desarrollo las publica la
 API (proxy de Vite) y en producción las sirve Nginx con caché inmutable.
 
-## Interfaz web (M4)
+## Interfaz web
 
-- `/` · mosaico de biblioteca con búsqueda, orden y filtros por etiqueta/categoría, con paginación.
+- `/` · **Inicio**: hero, **Novedades** (4 libros recientes; 5 en pantallas grandes)
+  y **Categorías populares** (4 categorías; 5 en pantallas grandes).
+- `/explorar` · catálogo con buscador por título/autor/categoría, filtros de
+  categoría, autor, década e idioma, orden, paginación de 12 libros y accesos a
+  Autores y Series.
+- `/categorias` · índice de categorías; cada categoría abre
+  `/explorar?category=...` filtrado. `/colecciones` redirige a esta ruta.
+- `/acerca-de` · información del proyecto, cifras y stack.
+- `/mi-biblioteca` · listas de lectura y estantes personales.
+- `/cuenta` · datos de sesión, cambio de contraseña y apariencia.
 - `/books/[id]` · ficha con metadatos, autores, serie, etiquetas y sinopsis.
 - `/authors` y `/authors/[id]` · autores y sus libros.
 - `/series` y `/series/[id]` · series y sus libros ordenados por número.
 - Portadas con `loading="lazy"`, `srcset` (200/400 px) y relación de aspecto fija para evitar saltos.
 - Las fichas se abren en un **drawer** sobre el listado (pantalla completa en móvil), sin perder página, filtros ni scroll. `Ctrl/Cmd/Shift/clic` abre la ficha completa en otra pestaña.
 
+## Categorías y etiquetas
+
+Las categorías usan el vocabulario **Thema**. Se derivan de las etiquetas
+(subjects) importadas mediante un mapeo persistido (`category_tags`) y se asignan
+a los libros en cada importación. Las etiquetas nuevas que aún no tienen
+categoría caen en **Otras categorías** hasta que un admin las clasifique.
+
+Desde `/admin/categorias` se pueden:
+
+- ver las etiquetas sin clasificar y asignarlas a una categoría existente;
+- crear una categoría nueva (con código Thema opcional) y asignarle una etiqueta;
+- **ver los libros** asociados a una etiqueta;
+- **ver los libros y etiquetas** de una categoría desde sus contadores;
+- **eliminar etiquetas sin clasificar** (por ejemplo `spanish` o `Lang:es`);
+- **Reclasificar biblioteca** para reconstruir las relaciones derivadas.
+
+Al eliminar una etiqueta se borra de la base de datos y se regeneran los sidecars
+de los libros afectados. Opcionalmente se puede quitar también del OPF interno de
+los EPUB; en ese caso se guarda una copia de seguridad en
+`storage/backups/tags/<fecha>-<tag>/` y se muestra un informe con los fallos y
+los ficheros actualizados. El libro cambia de hash al modificar el EPUB, y la
+base de datos se actualiza en consecuencia.
+
+Solo se pueden eliminar etiquetas que no estén asignadas a una categoría.
+
+API: `GET /api/admin/themes`, `POST /api/admin/themes/sync`,
+`POST /api/admin/themes/mappings`, `POST /api/admin/themes/categories`,
+`GET /api/admin/tags/:id/books`, `GET /api/admin/themes/categories/:id` y
+`DELETE /api/admin/tags/:id?cleanEpubs=true`.
+
+## Apariencia y temas visuales
+
+- **Claro** (por defecto) y **Oscuro**, seleccionables desde `/cuenta` →
+  **Apariencia**.
+- La preferencia se guarda en `users.theme` y se refleja al instante en la
+  interfaz; también se cachea en `localStorage` para evitar parpadeos al cargar.
+- Cada tema incluye su propio logo, imagen de fondo y hero en
+  `apps/web/static/themes/<id>/` (con hero propio por tema).
+- Convenciones de nombres, formatos, tamaños y cómo añadir temas:
+  [`docs/themes.md`](docs/themes.md).
+
 La consulta es **anónima**; descargar el EPUB requiere iniciar sesión.
 
 ## Modo consulta anónimo (M5)
 
 Sin sesión se puede navegar la biblioteca, buscar, filtrar y consultar fichas,
-autores, series y portadas. La cabecera muestra **"Modo consulta"** con acceso a
-**Entrar**.
+autores, series y portadas. La cabecera muestra el botón **Entrar**; **Mi
+Biblioteca** redirige al login.
 
 Requiere sesión:
 
@@ -229,7 +298,7 @@ exponen estáticamente. La descarga anónima y la administración están bloquea
 - **Doble página automática** cuando el ancho supera 1000 px, con **separador
   central**; la portada y las imágenes conservan su proporción.
 - Barra con **capítulos**, navegación, **pantalla completa** y **ajustes de
-  lectura**: tema claro/sepia/oscuro, tamaño y fuente. Las preferencias se
+  lectura**: fondo claro/sepia/oscuro, tamaño y fuente. Las preferencias se
   guardan en el navegador.
 - El EPUB se sirve en línea con `GET /api/books/:id/content.epub` (requiere sesión).
 - Progreso por usuario: se guarda el **CFI** y el porcentaje con debounce en
@@ -240,16 +309,15 @@ exponen estáticamente. La descarga anónima y la administración están bloquea
 
 Requiere sesión. En `/mi-biblioteca`:
 
-- Listas por estado, paginadas: **Por leer**, **Leyendo**, **Leídos** y **Sin empezar**.
+- Listas paginadas: **Favoritos**, **Leyendo**, **Leídos** y **Sin empezar**.
+- **Favoritos** es independiente del estado de lectura: se activa desde la ficha.
 - **Estantes personalizados**: crear, abrir y eliminar; añadir o quitar libros.
-- En la ficha de cada libro: marcar el estado de lectura y añadir a un estante.
+- En la ficha de cada libro: estado de lectura, botón de favoritos y selector de
+  estantes con los estantes en los que ya está.
 
-> "Por leer" es el nombre elegido para la lista de próximas lecturas; está
-> centralizado en la UI, así que se puede renombrar fácilmente (p. ej. "Quiero
-> leer" o "Próximas lecturas").
-
-API: `GET/PUT/DELETE /api/me/reading` y `/api/me/reading/:bookId`; `GET/POST/PATCH/DELETE /api/me/shelves`
-y `POST/DELETE /api/me/shelves/:id/books`.
+API: `GET/PUT/DELETE /api/me/reading` y `/api/me/reading/:bookId` (incluye
+`favorite` y filtro `favorite=true`); `GET/POST/PATCH/DELETE /api/me/shelves`,
+`GET /api/me/shelves/book/:bookId` y `POST/DELETE /api/me/shelves/:id/books`.
 
 ## Estadísticas y Homepage (M8)
 
@@ -325,5 +393,7 @@ en `.env`.
 - **M9.5 (fase 4)** · Incidencias de autores: detectar variantes/combinados, fusionar y renombrar.
 - **M9.5 (fase 5)** · Incidencias de libros, edición completa de metadatos y reasignación de autores.
 - **M9.5 (fase 6)** · Administración unificada: resumen, usuarios, configuración y calidad de datos con subnavegación común.
+- **M9.5 (fase 7)** · Rediseño de descubrimiento: Inicio, Explorar, Categorías Thema y menú de usuario.
+- **M9.5 (fase 8)** · Apariencia Claro/Oscuro por usuario, con logo y fondo configurables.
 
 Consulta `docs/architecture.md` para el plan por fases.

@@ -40,6 +40,16 @@ export class ShelvesService {
     return shelves.map(toShelfSummary);
   }
 
+  async listForBook(userId: string, bookId: string): Promise<ShelfSummary[]> {
+    const shelves = await this.prisma.shelf.findMany({
+      where: { userId, books: { some: { bookId } } },
+      orderBy: { name: 'asc' },
+      include: { _count: { select: { books: true } } },
+    });
+
+    return shelves.map(toShelfSummary);
+  }
+
   async create(userId: string, dto: CreateShelfDto): Promise<ShelfSummary> {
     try {
       const shelf = await this.prisma.shelf.create({

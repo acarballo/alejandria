@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { verify } from 'argon2';
 import type { CookieOptions } from 'express';
-import type { SessionUser } from '@alejandria/shared';
+import type { SessionUser, ThemeId } from '@alejandria/shared';
 import { UsersService } from '../users/users.service';
 import { toSessionUser } from '../users/user.mapper';
 
@@ -66,5 +66,9 @@ export class AuthService {
     }
 
     await this.usersService.update(user.id, { password: newPassword });
+  }
+
+  async updateTheme(userId: string, theme: ThemeId): Promise<SessionUser> {
+    return this.usersService.updateTheme(userId, theme);
   }
 }

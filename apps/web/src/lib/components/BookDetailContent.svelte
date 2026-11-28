@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import type {
     BookDetail,
     ReadingProgress,
@@ -7,10 +8,16 @@
   } from '@alejandria/shared';
   import DOMPurify from 'dompurify';
   import { libraryApi } from '$lib/api/library';
+  import { safeInternalPath } from '$lib/navigation';
   import { auth } from '$lib/stores/auth.svelte';
   import CoverImage from './CoverImage.svelte';
+  import StarIcon from './StarIcon.svelte';
 
   let { book, variant = 'page' }: { book: BookDetail; variant?: 'page' | 'drawer' } = $props();
+
+  const from = $derived(safeInternalPath(page.url.searchParams.get('from')));
+  const returnTo = $derived(from ?? '/explorar');
+  const backLabel = $derived(from ? '← Volver' : '← Explorar');
 
   const DESCRIPTION_TAGS = [
     'p',
@@ -57,7 +64,6 @@
   const descriptionHtml = $derived(book.description ? sanitizeDescription(book.description) : '');
 
   const STATUS_OPTIONS: Array<{ value: ReadingStatus; label: string }> = [
-    { value: 'WANT_TO_READ', label: 'Por leer' },
     { value: 'READING', label: 'Leyendo' },
     { value: 'READ', label: 'Leído' },
     { value: 'UNREAD', label: 'Sin empezar' },
@@ -65,10 +71,14 @@
 
   let progress = $state<ReadingProgress | null>(null);
   let shelves = $state<ShelfSummary[]>([]);
-  let selectedShelf = $state('');
+  let bookShelves = $state<ShelfSummary[]>([]);
+  let shelfPickerOpen = $state(false);
+  let updatingShelf = $state<string | null>(null);
   let shelfMessage = $state<string | null>(null);
   let statusError = $state<string | null>(null);
   let loadedBookId = '';
+
+  const bookShelfIds = $derived(new Set(bookShelves.map((shelf) => shelf.id)));
 
   $effect(() => {
     const id = book.id;
@@ -76,14 +86,16 @@
 
     loadedBookId = id;
     progress = null;
+    bookShelves = [];
     statusError = null;
     shelfMessage = null;
-    selectedShelf = '';
+    shelfPickerOpen = false;
+    updatingShelf = null;
 
     void (async () => {
       await auth.load();
       if (auth.user) {
-        await Promise.all([loadProgress(id), loadShelves()]);
+        await Promise.all([loadProgress(id), loadShelves(), loadBookShelves(id)]);
       }
     })();
   });
@@ -93,11 +105,11 @@
   }
 
   async function loadShelves(): Promise<void> {
-    const value = await libraryApi.shelves().catch(() => []);
-    shelves = value;
-    if (!selectedShelf && value.length > 0) {
-      selectedShelf = value[0].id;
-    }
+    shelves = await libraryApi.shelves().catch(() => []);
+  }
+
+  async function loadBookShelves(id: string): Promise<void> {
+    bookShelves = await libraryApi.shelvesForBook(id).catch(() => []);
   }
 
   async function setStatus(status: ReadingStatus): Promise<void> {
@@ -110,28 +122,36 @@
     }
   }
 
-  async function clearStatus(): Promise<void> {
+  async function toggleFavorite(): Promise<void> {
     statusError = null;
 
     try {
-      await libraryApi.clearReading(book.id);
-      progress = null;
+      progress = await libraryApi.setReading(book.id, { favorite: !progress?.favorite });
     } catch (cause) {
-      statusError = cause instanceof Error ? cause.message : 'No se pudo quitar el estado';
+      statusError = cause instanceof Error ? cause.message : 'No se pudo actualizar favoritos';
     }
   }
 
-  async function addToShelf(): Promise<void> {
-    if (!selectedShelf) return;
+  async function toggleShelf(shelf: ShelfSummary): Promise<void> {
+    if (updatingShelf) return;
+
+    const contains = bookShelfIds.has(shelf.id);
+    updatingShelf = shelf.id;
     shelfMessage = null;
 
     try {
-      await libraryApi.addToShelf(selectedShelf, book.id);
-      const shelf = shelves.find((item) => item.id === selectedShelf);
-      shelfMessage = shelf ? `Añadido a «${shelf.name}»` : 'Añadido al estante';
-      await loadShelves();
+      if (contains) {
+        await libraryApi.removeFromShelf(shelf.id, book.id);
+      } else {
+        await libraryApi.addToShelf(shelf.id, book.id);
+      }
+      await loadBookShelves(book.id);
+      shelfMessage = contains ? `Quitado de «${shelf.name}»` : `Añadido a «${shelf.name}»`;
     } catch (cause) {
-      shelfMessage = cause instanceof Error ? cause.message : 'No se pudo añadir al estante';
+      shelfMessage = cause instanceof Error ? cause.message : 'No se pudo actualizar el estante';
+      await loadBookShelves(book.id);
+    } finally {
+      updatingShelf = null;
     }
   }
 
@@ -164,11 +184,39 @@
 <article class="book-detail">
   <div class="detail-cover">
     <CoverImage src={book.coverUrl} alt={book.title} />
+
+    <div class="detail-actions">
+      {#if auth.user}
+        <a class="btn" href={`/books/${book.id}/read`} onclick={openReader}>Leer online</a>
+        <button class="btn btn-ghost" onclick={download}>Descargar EPUB</button>
+        <button
+          class="btn btn-ghost favorite-button"
+          class:active={progress?.favorite}
+          type="button"
+          aria-pressed={Boolean(progress?.favorite)}
+          onclick={toggleFavorite}
+        >
+          <StarIcon filled={Boolean(progress?.favorite)} size={17} />
+          Favoritos
+        </button>
+      {:else}
+        <a class="btn" href={`/login?redirectTo=/books/${book.id}/read`}>
+          Inicia sesión para leer o descargar
+        </a>
+        <span class="muted">Modo consulta: puedes explorar el catálogo sin cuenta.</span>
+      {/if}
+
+      {#if variant === 'drawer'}
+        <a class="btn btn-ghost" href={`/books/${book.id}`} target="_blank" rel="noopener">
+          Abrir ficha completa
+        </a>
+      {/if}
+    </div>
   </div>
 
   <div class="detail-body">
     {#if variant === 'page'}
-      <a class="back" href="/">← Biblioteca</a>
+      <a class="back" href={returnTo}>{backLabel}</a>
     {/if}
 
     <h1>{book.title}</h1>
@@ -195,66 +243,81 @@
       </p>
     {/if}
 
-    <div class="actions">
-      {#if auth.user}
-        <a class="btn" href={`/books/${book.id}/read`} onclick={openReader}>Leer online</a>
-        <button class="btn btn-ghost" onclick={download}>Descargar EPUB</button>
-      {:else}
-        <a class="btn" href={`/login?redirectTo=/books/${book.id}/read`}>
-          Inicia sesión para leer o descargar
-        </a>
-        <span class="muted">Modo consulta: puedes explorar el catálogo sin cuenta.</span>
-      {/if}
-
-      {#if variant === 'drawer'}
-        <a class="btn btn-ghost" href={`/books/${book.id}`} target="_blank" rel="noopener">
-          Abrir ficha completa
-        </a>
-      {/if}
-    </div>
-
     {#if auth.user}
-      <div class="reading-panel">
+      <section class="reading-panel">
+        <div class="reading-panel-head">
+          <h3>Lectura</h3>
+        </div>
+
         <div class="filters">
-          <span class="muted">Mi lectura:</span>
           {#each STATUS_OPTIONS as option (option.value)}
             <button
               class="chip"
-              class:active={progress?.status === option.value}
+              class:active={(progress?.status ?? 'UNREAD') === option.value}
               onclick={() => setStatus(option.value)}
             >
               {option.label}
             </button>
           {/each}
-          {#if progress}
-            <button class="chip chip-clear" onclick={clearStatus}>Quitar</button>
-          {/if}
         </div>
 
         {#if statusError}
           <p class="error">{statusError}</p>
         {/if}
+      </section>
 
-        <div class="filters">
-          {#if shelves.length > 0}
-            <select class="select" bind:value={selectedShelf} aria-label="Estante">
-              {#each shelves as shelf (shelf.id)}
-                <option value={shelf.id}>{shelf.name}</option>
-              {/each}
-            </select>
-            <button class="btn btn-ghost" onclick={addToShelf} disabled={!selectedShelf}>
-              Añadir a estante
-            </button>
-          {:else}
-            <span class="muted">
-              Aún no tienes estantes. <a href="/mi-biblioteca">Crea uno</a>.
-            </span>
-          {/if}
-          {#if shelfMessage}
-            <span class="muted">{shelfMessage}</span>
-          {/if}
+      <section class="reading-panel">
+        <div class="reading-panel-head">
+          <h3>Estantes</h3>
         </div>
-      </div>
+
+        {#if bookShelves.length > 0}
+          <div class="filters">
+            {#each bookShelves as shelf (shelf.id)}
+              <a class="chip" href={`/mi-biblioteca/estantes/${shelf.id}`}>{shelf.name}</a>
+            {/each}
+          </div>
+        {:else}
+          <p class="muted">Este libro no está en ningún estante.</p>
+        {/if}
+
+        {#if shelves.length > 0}
+          <div class="shelf-picker-wrap">
+            <button
+              class="btn btn-ghost"
+              type="button"
+              aria-expanded={shelfPickerOpen}
+              onclick={() => (shelfPickerOpen = !shelfPickerOpen)}
+            >
+              {shelfPickerOpen ? 'Cerrar selector' : 'Añadir a estante'}
+            </button>
+
+            {#if shelfPickerOpen}
+              <div class="shelf-picker">
+                {#each shelves as shelf (shelf.id)}
+                  <label class="shelf-option">
+                    <input
+                      type="checkbox"
+                      checked={bookShelfIds.has(shelf.id)}
+                      disabled={updatingShelf === shelf.id}
+                      onchange={() => toggleShelf(shelf)}
+                    />
+                    <span>{shelf.name}</span>
+                  </label>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {:else}
+          <p class="muted">
+            Aún no tienes estantes. <a href="/mi-biblioteca">Crea uno</a>.
+          </p>
+        {/if}
+
+        {#if shelfMessage}
+          <p class="muted">{shelfMessage}</p>
+        {/if}
+      </section>
     {/if}
 
     <dl class="meta">
@@ -288,23 +351,33 @@
           <dd>{book.isbn13}</dd>
         </div>
       {/if}
+      {#if book.categories.length > 0}
+        <div class="meta-taxonomy">
+          <dt>Categorías</dt>
+          <dd>
+            <div class="filters">
+              {#each book.categories as entry (entry.id)}
+                <a class="chip" href={`/explorar?category=${entry.slug}`}>{entry.name}</a>
+              {/each}
+            </div>
+          </dd>
+        </div>
+      {/if}
+      {#if book.tags.length > 0}
+        <div class="meta-taxonomy">
+          <dt>Etiquetas</dt>
+          <dd>
+            <div class="filters">
+              {#each book.tags as entry (entry.id)}
+                <a class="chip" href={`/explorar?search=${encodeURIComponent(entry.name)}`}
+                  >{entry.name}</a
+                >
+              {/each}
+            </div>
+          </dd>
+        </div>
+      {/if}
     </dl>
-
-    {#if book.tags.length > 0}
-      <div class="filters">
-        {#each book.tags as entry (entry.id)}
-          <a class="chip" href={`/?tag=${entry.slug}`}>{entry.name}</a>
-        {/each}
-      </div>
-    {/if}
-
-    {#if book.categories.length > 0}
-      <div class="filters">
-        {#each book.categories as entry (entry.id)}
-          <a class="chip" href={`/?category=${entry.slug}`}>{entry.name}</a>
-        {/each}
-      </div>
-    {/if}
 
     {#if descriptionHtml}
       <div class="description">
@@ -314,3 +387,14 @@
     {/if}
   </div>
 </article>
+
+<style>
+  .reading-panel {
+    gap: 0.3rem;
+    padding: 0.35rem 0.55rem 0.55rem;
+  }
+
+  .reading-panel-head h3 {
+    margin: 0;
+  }
+</style>

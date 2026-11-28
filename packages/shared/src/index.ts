@@ -1,8 +1,12 @@
 export type UserRole = 'ADMIN' | 'READER';
 
+export const THEME_IDS = ['light', 'dark'] as const;
+
+export type ThemeId = (typeof THEME_IDS)[number];
+
 export type AuthorRole = 'AUTHOR' | 'TRANSLATOR' | 'ILLUSTRATOR' | 'EDITOR';
 
-export type ReadingStatus = 'UNREAD' | 'WANT_TO_READ' | 'READING' | 'READ';
+export type ReadingStatus = 'UNREAD' | 'READING' | 'READ';
 
 export type CategoryStandard = 'THEMA' | 'BISAC';
 
@@ -68,6 +72,11 @@ export interface LanguageOption {
   bookCount: number;
 }
 
+export interface DecadeOption {
+  decade: number;
+  bookCount: number;
+}
+
 export interface AuthorDetail extends AuthorSummaryWithCount {
   bio?: string | null;
   books: Paginated<BookSummary>;
@@ -95,12 +104,14 @@ export interface ReadingProgress {
   cfi: string | null;
   percentage: number;
   status: ReadingStatus;
+  favorite: boolean;
   updatedAt?: string;
 }
 
 export interface ReadingBook extends BookSummary {
   readingStatus: ReadingStatus;
   readingPercentage: number;
+  favorite: boolean;
 }
 
 export interface ShelfSummary {
@@ -141,6 +152,7 @@ export interface SessionUser {
   email: string;
   username: string;
   role: UserRole;
+  theme: ThemeId;
 }
 
 export interface AppSettings {
@@ -218,6 +230,8 @@ export interface BookIssueItem {
   title: string;
   authors: Array<{ id: string; name: string }>;
   filePath: string;
+  language?: string | null;
+  publishedDate?: string | null;
   coverUrl?: string | null;
   detail?: string | null;
 }
@@ -227,6 +241,34 @@ export interface BookIssueGroup {
   label: string;
   count: number;
   items: BookIssueItem[];
+}
+
+export interface IsbnCandidate {
+  isbn13: string;
+  isbn10: string | null;
+  convertedFromIsbn10: boolean;
+  title: string;
+  editionTitle: string | null;
+  authors: string[];
+  firstPublishYear: number | null;
+  publishDate: string | null;
+  publishers: string[];
+  language: string | null;
+  coverUrl: string | null;
+  editionKey: string | null;
+  workKey: string;
+  openLibraryUrl: string;
+}
+
+export interface IsbnCandidatesResponse {
+  bookId: string;
+  query: {
+    title: string;
+    author: string | null;
+    year: number | null;
+  };
+  totalWorks: number;
+  candidates: IsbnCandidate[];
 }
 
 export interface FailedImportItem {
@@ -256,4 +298,63 @@ export interface AdminOverview {
     byKind: Record<BookIssueKind, number>;
   };
   pendingImports: number;
+}
+
+export interface ThemeCategoryAdmin {
+  id: string;
+  name: string;
+  slug: string;
+  code: string | null;
+  bookCount: number;
+  tagCount: number;
+}
+
+export interface AdminClassifiedTag extends TagSummaryWithCount {
+  categoryId: string;
+  categoryName: string;
+}
+
+export interface ThemesAdminResponse {
+  categories: ThemeCategoryAdmin[];
+  classifiedTags: AdminClassifiedTag[];
+  unmappedTags: TagSummaryWithCount[];
+  totalTags: number;
+  mappedTags: number;
+}
+
+export interface ThemeSyncResult {
+  categories: number;
+  mappedTags: number;
+  linkedBooks: number;
+}
+
+export interface AdminTagDetail {
+  tag: TagSummaryWithCount;
+  books: BookSummary[];
+}
+
+export interface AdminCategoryDetail {
+  category: ThemeCategoryAdmin;
+  books: BookSummary[];
+  tags: TagSummaryWithCount[];
+}
+
+export type TagDeletionStage = 'backup' | 'epub' | 'sidecar' | 'themes';
+
+export interface TagDeletionFailure {
+  bookId: string | null;
+  title: string | null;
+  stage: TagDeletionStage;
+  message: string;
+}
+
+export interface TagDeletionResult {
+  tagId: string;
+  tagName: string;
+  bookCount: number;
+  epubsUpdated: number;
+  epubsSkipped: number;
+  sidecarsUpdated: number;
+  backupDir: string | null;
+  failures: TagDeletionFailure[];
 }

@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
-const SORTS = ['recent', 'title', 'series'] as const;
+const SORTS = ['recent', 'title', 'author'] as const;
 
 export type BookSort = (typeof SORTS)[number];
 
@@ -29,6 +29,13 @@ export class ListBooksQueryDto {
   @IsOptional()
   @IsString()
   language?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1000)
+  @Max(2999)
+  decade?: number;
 
   @IsOptional()
   @IsIn([...SORTS])

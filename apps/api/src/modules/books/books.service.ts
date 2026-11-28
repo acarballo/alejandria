@@ -1,6 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { BookDetail, BookSummary, LanguageOption, Paginated } from '@alejandria/shared';
+import type {
+  BookDetail,
+  BookSummary,
+  DecadeOption,
+  LanguageOption,
+  Paginated,
+} from '@alejandria/shared';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -35,6 +41,29 @@ export class BooksService {
     const limit = query.limit ?? 30;
     const where = this.buildWhere(query);
 
+    if (query.sort === 'author') {
+      const allBooks = await this.prisma.book.findMany({ where, include: SUMMARY_INCLUDE });
+      allBooks.sort((a, b) => {
+        const authorA = this.primaryAuthorKey(a);
+        const authorB = this.primaryAuthorKey(b);
+        return (
+          authorA.localeCompare(authorB, 'es', { sensitivity: 'base' }) ||
+          (a.sortTitle ?? a.title).localeCompare(b.sortTitle ?? b.title, 'es', {
+            sensitivity: 'base',
+          })
+        );
+      });
+
+      return {
+        items: allBooks
+          .slice((page - 1) * limit, page * limit)
+          .map((book) => toBookSummary(book, this.coverUrl)),
+        total: allBooks.length,
+        page,
+        limit,
+      };
+    }
+
     const [total, books] = await this.prisma.$transaction([
       this.prisma.book.count({ where }),
       this.prisma.book.findMany({
@@ -65,6 +94,21 @@ export class BooksService {
     }
 
     return toBookDetail(book, this.coverUrl);
+  }
+
+  async decades(): Promise<DecadeOption[]> {
+    const rows = await this.prisma.$queryRaw<Array<{ decade: number | bigint; count: bigint }>>`
+      SELECT FLOOR(YEAR(published_date) / 10) * 10 AS decade, COUNT(*) AS count
+      FROM books
+      WHERE published_date IS NOT NULL
+      GROUP BY decade
+      ORDER BY decade DESC
+    `;
+
+    return rows.map((row) => ({
+      decade: Number(row.decade),
+      bookCount: Number(row.count),
+    }));
   }
 
   async languages(): Promise<LanguageOption[]> {
@@ -116,6 +160,7 @@ export class BooksService {
           { authors: { some: { author: { name: { contains: search } } } } },
           { series: { name: { contains: search } } },
           { tags: { some: { tag: { name: { contains: search } } } } },
+          { categories: { some: { category: { name: { contains: search } } } } },
         ],
       });
     }
@@ -146,15 +191,29 @@ export class BooksService {
       }
     }
 
+    if (query.decade != null) {
+      filters.push({
+        publishedDate: {
+          gte: new Date(Date.UTC(query.decade, 0, 1)),
+          lt: new Date(Date.UTC(query.decade + 10, 0, 1)),
+        },
+      });
+    }
+
     return filters.length > 0 ? { AND: filters } : {};
+  }
+
+  private primaryAuthorKey(book: {
+    authors: Array<{ author: { name: string; sortName: string | null }; role: string }>;
+  }): string {
+    const primary = book.authors.find((entry) => entry.role === 'AUTHOR') ?? book.authors[0];
+    return primary?.author.name ?? '';
   }
 
   private buildOrder(sort?: string): Prisma.BookOrderByWithRelationInput[] {
     switch (sort) {
       case 'title':
         return [{ sortTitle: 'asc' }, { title: 'asc' }];
-      case 'series':
-        return [{ series: { name: 'asc' } }, { seriesIndex: 'asc' }, { sortTitle: 'asc' }];
       default:
         return [{ createdAt: 'desc' }];
     }

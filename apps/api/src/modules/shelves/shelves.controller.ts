@@ -21,6 +21,14 @@ export class ShelvesController {
     return this.shelvesService.create(user.id, dto);
   }
 
+  @Get('book/:bookId')
+  forBook(
+    @CurrentUser() user: SessionUser,
+    @Param('bookId') bookId: string,
+  ): Promise<ShelfSummary[]> {
+    return this.shelvesService.listForBook(user.id, bookId);
+  }
+
   @Get(':id')
   detail(
     @CurrentUser() user: SessionUser,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import type { BookSummary } from '@alejandria/shared';
   import CoverImage from './CoverImage.svelte';
 
@@ -14,6 +15,12 @@
     book.authors.some((entry) => entry.role === 'AUTHOR')
       ? book.authors.filter((entry) => entry.role === 'AUTHOR')
       : book.authors,
+  );
+
+  const bookHref = $derived(
+    page.url.pathname.startsWith('/books/')
+      ? `/books/${book.id}`
+      : `/books/${book.id}?from=${encodeURIComponent(page.url.pathname + page.url.search)}`,
   );
 
   function openBook(node: HTMLAnchorElement) {
@@ -41,7 +48,7 @@
 <article class="book-card">
   <a
     class="book-cover-link"
-    href={`/books/${book.id}`}
+    href={bookHref}
     aria-label={book.title}
     aria-haspopup={onselect ? 'dialog' : undefined}
     use:openBook
@@ -52,7 +59,7 @@
   <div class="book-info">
     <a
       class="book-title"
-      href={`/books/${book.id}`}
+      href={bookHref}
       aria-haspopup={onselect ? 'dialog' : undefined}
       use:openBook
     >

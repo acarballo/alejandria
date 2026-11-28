@@ -8,7 +8,10 @@ import type {
 } from '@alejandria/shared';
 import { apiFetch } from './client';
 
-function withQuery(path: string, params: Record<string, string | number | undefined>): string {
+function withQuery(
+  path: string,
+  params: Record<string, string | number | boolean | undefined>,
+): string {
   const search = new URLSearchParams();
 
   for (const [key, value] of Object.entries(params)) {
@@ -22,6 +25,7 @@ function withQuery(path: string, params: Record<string, string | number | undefi
 
 export interface ReadingListParams {
   status?: ReadingStatus;
+  favorite?: boolean;
   page?: number;
   limit?: number;
 }
@@ -30,6 +34,7 @@ export interface ReadingUpdate {
   cfi?: string;
   percentage?: number;
   status?: ReadingStatus;
+  favorite?: boolean;
 }
 
 export interface ShelfDraft {
@@ -43,6 +48,7 @@ export const libraryApi = {
     apiFetch<Paginated<ReadingBook>>(
       withQuery('/me/reading', {
         status: params.status,
+        favorite: params.favorite,
         page: params.page,
         limit: params.limit,
       }),
@@ -56,6 +62,7 @@ export const libraryApi = {
     }),
   clearReading: (bookId: string) => apiFetch<void>(`/me/reading/${bookId}`, { method: 'DELETE' }),
   shelves: () => apiFetch<ShelfSummary[]>('/me/shelves'),
+  shelvesForBook: (bookId: string) => apiFetch<ShelfSummary[]>(`/me/shelves/book/${bookId}`),
   createShelf: (body: ShelfDraft) =>
     apiFetch<ShelfSummary>('/me/shelves', {
       method: 'POST',

@@ -4,6 +4,7 @@
   import type { AuthorSummaryWithCount, BookDetail } from '@alejandria/shared';
   import { catalogApi } from '$lib/api/catalog';
   import { curationApi, type BookAuthorPayload } from '$lib/api/curation';
+  import { askConfirm } from '$lib/stores/confirm.svelte';
 
   type AuthorRole = NonNullable<BookAuthorPayload['role']>;
 
@@ -88,20 +89,38 @@
     const id = page.params.id;
     if (!id) return;
 
-    savingMeta = true;
     error = null;
     success = null;
 
-    try {
-      const pages = pageCount === '' ? null : Number(pageCount);
-      const index = seriesIndex === '' ? null : Number(seriesIndex);
-      if (
-        (pages !== null && !Number.isFinite(pages)) ||
-        (index !== null && !Number.isFinite(index))
-      ) {
-        throw new Error('Páginas y número de serie deben ser numéricos');
-      }
+    const pages = pageCount === '' ? null : Number(pageCount);
+    const index = seriesIndex === '' ? null : Number(seriesIndex);
+    if (
+      (pages !== null && !Number.isFinite(pages)) ||
+      (index !== null && !Number.isFinite(index))
+    ) {
+      error = 'Páginas y número de serie deben ser numéricos';
+      return;
+    }
 
+    if (
+      !(await askConfirm({
+        title: 'Guardar metadatos',
+        message: 'Se actualizará la ficha del libro y se regenerarán sus sidecars.',
+        details: [
+          'Se sobrescribirá metadata.opf en la carpeta del libro.',
+          'Si falta cover.jpg, puede generarse desde la portada guardada.',
+          'El EPUB y la carpeta no se modifican.',
+          'Cambiar el título no renombra la carpeta.',
+        ],
+        confirmLabel: 'Guardar metadatos',
+      }))
+    ) {
+      return;
+    }
+
+    savingMeta = true;
+
+    try {
       await curationApi.updateBook(id, {
         title: title.trim(),
         subtitle: subtitle.trim() || null,
@@ -133,9 +152,25 @@
       return;
     }
 
-    savingAuthors = true;
     error = null;
     success = null;
+
+    if (
+      !(await askConfirm({
+        title: 'Guardar autores',
+        message: 'Se actualizarán los autores y se regenerarán los sidecars del libro.',
+        details: [
+          'Se sobrescribirá metadata.opf en la carpeta del libro.',
+          'Si falta cover.jpg, puede generarse desde la portada guardada.',
+          'El EPUB y la carpeta no se modifican.',
+        ],
+        confirmLabel: 'Guardar autores',
+      }))
+    ) {
+      return;
+    }
+
+    savingAuthors = true;
 
     try {
       await curationApi.updateBookAuthors(

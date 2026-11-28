@@ -37,6 +37,7 @@
   bind:this={dialog}
   class="confirm-dialog"
   aria-labelledby="confirm-title"
+  aria-describedby="confirm-message"
   oncancel={handleCancel}
   onclick={handleBackdrop}
 >
@@ -45,13 +46,38 @@
       <h2 id="confirm-title" class="confirm-title">
         {confirmDialog.state.title ?? 'Confirmar'}
       </h2>
-      <p class="confirm-message">{confirmDialog.state.message}</p>
+      <p id="confirm-message" class="confirm-message">{confirmDialog.state.message}</p>
+
+      {#if confirmDialog.state.details?.length}
+        <ul class="confirm-details">
+          {#each confirmDialog.state.details as detail, index (index)}
+            <li>{detail}</li>
+          {/each}
+        </ul>
+      {/if}
+
+      {#if confirmDialog.state.acknowledgement}
+        <label class="checkbox-row confirm-acknowledgement">
+          <input
+            type="checkbox"
+            checked={confirmDialog.state.acknowledged}
+            onchange={(event) => confirmDialog.setAcknowledged(event.currentTarget.checked)}
+          />
+          <span>{confirmDialog.state.acknowledgement}</span>
+        </label>
+      {/if}
     </div>
     <div class="confirm-actions">
       <button class="btn btn-ghost" type="button" onclick={cancel}>
         {confirmDialog.state.cancelLabel ?? 'Cancelar'}
       </button>
-      <button class="btn" class:danger={confirmDialog.state.danger} type="button" onclick={accept}>
+      <button
+        class="btn"
+        class:danger={confirmDialog.state.danger}
+        type="button"
+        onclick={accept}
+        disabled={Boolean(confirmDialog.state.acknowledgement) && !confirmDialog.state.acknowledged}
+      >
         {confirmDialog.state.confirmLabel ?? 'Aceptar'}
       </button>
     </div>

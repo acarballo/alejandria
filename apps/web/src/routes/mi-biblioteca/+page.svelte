@@ -8,14 +8,16 @@
   import { auth } from '$lib/stores/auth.svelte';
 
   const LIMIT = 36;
-  const STATUS_TABS: Array<{ value: ReadingStatus; label: string }> = [
-    { value: 'WANT_TO_READ', label: 'Por leer' },
+  type LibraryTab = 'FAVORITES' | ReadingStatus;
+
+  const STATUS_TABS: Array<{ value: LibraryTab; label: string }> = [
+    { value: 'FAVORITES', label: 'Favoritos' },
     { value: 'READING', label: 'Leyendo' },
     { value: 'READ', label: 'Leídos' },
     { value: 'UNREAD', label: 'Sin empezar' },
   ];
 
-  let status = $state<ReadingStatus>('WANT_TO_READ');
+  let status = $state<LibraryTab>('FAVORITES');
   let list = $state<Paginated<ReadingBook> | null>(null);
   let currentPage = $state(1);
   let loading = $state(true);
@@ -47,7 +49,11 @@
     error = null;
 
     try {
-      const value = await libraryApi.readingList({ status, page: currentPage, limit: LIMIT });
+      const value = await libraryApi.readingList(
+        status === 'FAVORITES'
+          ? { favorite: true, page: currentPage, limit: LIMIT }
+          : { status, page: currentPage, limit: LIMIT },
+      );
       if (token === requestToken) list = value;
     } catch (cause) {
       if (token === requestToken) {
@@ -62,7 +68,7 @@
     shelves = await libraryApi.shelves().catch(() => []);
   }
 
-  function selectStatus(value: ReadingStatus): void {
+  function selectStatus(value: LibraryTab): void {
     if (status === value) return;
     status = value;
     currentPage = 1;
@@ -101,9 +107,9 @@
 <section class="page-head">
   <div>
     <h1>Mi biblioteca</h1>
-    <p class="muted">Tus listas de lectura y estantes personalizados.</p>
+    <p class="muted">Tus favoritos, lecturas y estantes personalizados.</p>
   </div>
-  <a class="btn btn-ghost" href="/">Catálogo</a>
+  <a class="btn btn-ghost" href="/explorar">Catálogo</a>
 </section>
 
 <section class="section">

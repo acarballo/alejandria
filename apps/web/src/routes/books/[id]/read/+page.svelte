@@ -299,7 +299,7 @@
     window.close();
     window.setTimeout(() => {
       if (!window.closed) {
-        window.location.href = '/';
+        window.location.href = bookId ? `/books/${bookId}` : '/';
       }
     }, 250);
   }
@@ -461,7 +461,7 @@
   {#if settingsOpen}
     <div class="reader-settings" role="dialog" aria-label="Ajustes de lectura">
       <div class="settings-group">
-        <span class="settings-label">Tema</span>
+        <span class="settings-label">Fondo</span>
         <div class="theme-options">
           <button
             class="theme-swatch light"
