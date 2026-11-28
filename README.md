@@ -397,3 +397,9 @@ en `.env`.
 - **M9.5 (fase 8)** · Apariencia Claro/Oscuro por usuario, con logo y fondo configurables.
 
 Consulta `docs/architecture.md` para el plan por fases.
+
+## Licencia
+
+El código y los assets visuales se distribuyen bajo la licencia **MIT**. Consulta
+[`LICENSE`](LICENSE) y [`ASSETS.md`](ASSETS.md) para el detalle y la procedencia
+de las imágenes generadas.

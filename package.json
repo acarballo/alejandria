@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Gestor de biblioteca de ePubs (cliente-servidor)",
+  "license": "MIT",
   "packageManager": "pnpm@9.15.4",
   "engines": {
     "node": ">=20"
