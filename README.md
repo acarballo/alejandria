@@ -348,7 +348,24 @@ ALEJANDRIA_REPO_URL="https://github.com/<usuario>/alejandria.git" \
   bash -c "$(curl -fsSL https://raw.githubusercontent.com/<usuario>/alejandria/main/deploy/proxmox/alejandria.sh)"
 ```
 
-**Instalación manual** en un LXC Debian 12 / Ubuntu 24.04:
+Crea un LXC **Debian 13** por defecto. Para usar Debian 12, define
+`DEBIAN_MAJOR=12`.
+
+El instalador muestra un menú con instalación recomendada, configuración
+avanzada y resumen antes de crear el contenedor. Usa `whiptail` si está
+disponible; si no puede instalarlo, cae a un menú de texto.
+
+Para automatizar sin preguntas:
+
+```bash
+ALEJANDRIA_MODE=noninteractive \
+ALEJANDRIA_REPO_URL="https://github.com/<usuario>/alejandria.git" \
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/<usuario>/alejandria/main/deploy/proxmox/alejandria.sh)"
+```
+
+También se puede usar `ALEJANDRIA_MODE=default` o `advanced`.
+
+**Instalación manual** en un LXC Debian 13/12 / Ubuntu 24.04:
 
 ```bash
 git clone <repo> /srv/alejandria/app

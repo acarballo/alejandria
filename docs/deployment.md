@@ -9,10 +9,21 @@ ALEJANDRIA_REPO_URL="https://github.com/<usuario>/alejandria.git" \
   bash -c "$(curl -fsSL https://raw.githubusercontent.com/<usuario>/alejandria/main/deploy/proxmox/alejandria.sh)"
 ```
 
-Crea un LXC Debian 12 sin privilegios, instala dependencias, clona el repositorio
+Crea un LXC Debian 13 sin privilegios, instala dependencias, clona el repositorio
 y ejecuta `deploy/install.sh`. Variables opcionales: `CTID`, `CT_HOSTNAME`,
 `CT_CORES` (2), `CT_RAM` (2048 MB), `CT_DISK` (8 GB), `CT_STORAGE` (`local-lvm`),
-`CT_BRIDGE` (`vmbr0`).
+`CT_BRIDGE` (`vmbr0`), `DEBIAN_MAJOR` (13) y `ALEJANDRIA_MODE`. Usa
+`DEBIAN_MAJOR=12` para crear el contenedor sobre Debian 12.
+
+El script abre un menú con instalación recomendada, configuración avanzada y
+resumen. Usa `whiptail` si está disponible y cae a texto si no. Para ejecución
+desatendida:
+
+```bash
+ALEJANDRIA_MODE=noninteractive \
+ALEJANDRIA_REPO_URL="https://github.com/<usuario>/alejandria.git" \
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/<usuario>/alejandria/main/deploy/proxmox/alejandria.sh)"
+```
 
 > El script es una plantilla autónoma inspirada en los scripts de
 > community-scripts/ProxmoxVE. Requiere que el repositorio sea accesible por git.
@@ -20,7 +31,7 @@ y ejecuta `deploy/install.sh`. Variables opcionales: `CTID`, `CT_HOSTNAME`,
 ## Opción B · Instalación manual en un LXC
 
 ```bash
-# Dentro del LXC (Debian 12 / Ubuntu 24.04), como root
+# Dentro del LXC (Debian 13/12 / Ubuntu 24.04), como root
 apt-get update && apt-get install -y git
 git clone <repo> /srv/alejandria/app
 sudo /srv/alejandria/app/deploy/install.sh

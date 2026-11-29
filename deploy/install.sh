@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Instalador de Alejandría para LXC (Debian 12 / Ubuntu 24.04)
+# Instalador de Alejandría para LXC (Debian 13/12 / Ubuntu 24.04)
 # Uso: sudo ./deploy/install.sh
 # Requiere que el repositorio esté clonado en APP_DIR (por defecto /srv/alejandria/app).
 
@@ -10,41 +10,94 @@ DATA_DIR="${DATA_DIR:-/srv/alejandria}"
 SERVICE_USER="${SERVICE_USER:-alejandria}"
 NODE_MAJOR="${NODE_MAJOR:-22}"
 PNPM_VERSION="${PNPM_VERSION:-9.15.4}"
+STEP=0
+TOTAL_STEPS=10
+CURRENT_STEP=""
+
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+  C_RESET=$'\033[0m'
+  C_BLUE=$'\033[1;34m'
+  C_GREEN=$'\033[1;32m'
+  C_YELLOW=$'\033[1;33m'
+  C_RED=$'\033[1;31m'
+  C_BOLD=$'\033[1m'
+else
+  C_RESET=""
+  C_BLUE=""
+  C_GREEN=""
+  C_YELLOW=""
+  C_RED=""
+  C_BOLD=""
+fi
+
+msg_info() { printf '%s[INFO]%s %s\n' "$C_BLUE" "$C_RESET" "$*"; }
+msg_ok() { printf '%s[OK]%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
+msg_warn() { printf '%s[WARN]%s %s\n' "$C_YELLOW" "$C_RESET" "$*"; }
+msg_error() { printf '%s[ERROR]%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; }
+
+header() {
+  printf '\n%s╭────────────────────────────────────────────╮%s\n' "$C_BLUE" "$C_RESET"
+  printf '%s│%s  %sAlejandría · Instalador LXC%s               %s│%s\n' \
+    "$C_BLUE" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_BLUE" "$C_RESET"
+  printf '%s╰────────────────────────────────────────────╯%s\n\n' "$C_BLUE" "$C_RESET"
+}
+
+step() {
+  STEP=$((STEP + 1))
+  CURRENT_STEP="$*"
+  printf '\n%s[%d/%d]%s %s\n' "$C_BLUE" "$STEP" "$TOTAL_STEPS" "$C_RESET" "$*"
+}
+
+on_error() {
+  local code=$?
+  if [[ -n "$CURRENT_STEP" ]]; then
+    msg_error "Falló el paso: ${CURRENT_STEP} (código ${code})."
+  fi
+  exit "$code"
+}
+
+trap on_error ERR
 
 if [[ "${EUID}" -ne 0 ]]; then
-  echo "Este script debe ejecutarse como root (sudo)." >&2
+  msg_error "Este script debe ejecutarse como root (sudo)."
   exit 1
 fi
 
 if [[ ! -d "${APP_DIR}" ]]; then
-  echo "No existe APP_DIR=${APP_DIR}. Clona el repositorio ahí antes de ejecutar." >&2
+  msg_error "No existe APP_DIR=${APP_DIR}. Clona el repositorio ahí antes de ejecutar."
   exit 1
 fi
 
-echo "==> Instalando paquetes del sistema"
+header
+
+step "Instalando paquetes del sistema"
 apt-get update
 apt-get install -y --no-install-recommends \
   ca-certificates curl gnupg git build-essential python3 openssl \
   mariadb-server nginx sudo
+msg_ok "Paquetes del sistema instalados."
 
-echo "==> Instalando Node.js ${NODE_MAJOR}"
+step "Instalando Node.js ${NODE_MAJOR}"
 if ! command -v node >/dev/null 2>&1; then
   curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | bash -
   apt-get install -y nodejs
 fi
+msg_ok "Node.js listo."
 
-echo "==> Habilitando pnpm con corepack"
+step "Habilitando pnpm con corepack"
 corepack enable
 corepack prepare "pnpm@${PNPM_VERSION}" --activate
+msg_ok "pnpm ${PNPM_VERSION} activo."
 
-echo "==> Creando usuario y directorios"
+step "Creando usuario y directorios"
 if ! id -u "${SERVICE_USER}" >/dev/null 2>&1; then
   useradd --system --create-home --shell /usr/sbin/nologin "${SERVICE_USER}"
 fi
 mkdir -p "${DATA_DIR}/library" "${DATA_DIR}/import" "${DATA_DIR}/media" "${DATA_DIR}/config"
 chown -R "${SERVICE_USER}:${SERVICE_USER}" "${DATA_DIR}"
+msg_ok "Usuario y directorios preparados."
 
-echo "==> Preparando variables de entorno"
+step "Preparando variables de entorno"
 if [[ ! -f "${APP_DIR}/.env" ]]; then
   cp "${APP_DIR}/.env.example" "${APP_DIR}/.env"
   sed -i \
@@ -57,10 +110,11 @@ if [[ ! -f "${APP_DIR}/.env" ]]; then
     -e "s#^NODE_ENV=.*#NODE_ENV=production#" \
     -e "s#localhost:3307#localhost:3306#" \
     "${APP_DIR}/.env"
-  echo "   Revisa ${APP_DIR}/.env (usuario/contraseña de MariaDB)."
+  msg_warn "Revisa ${APP_DIR}/.env (usuario/contraseña de MariaDB)."
 fi
+msg_ok "Variables de entorno preparadas."
 
-echo "==> Configurando base de datos MariaDB"
+step "Configurando base de datos MariaDB"
 DB_NAME="${DB_NAME:-alejandria}"
 DB_USER="${DB_USER:-alejandria}"
 DB_PASS="${DB_PASS:-alejandria}"
@@ -70,8 +124,9 @@ CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}';
 GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'localhost';
 FLUSH PRIVILEGES;
 SQL
+msg_ok "Base de datos configurada."
 
-echo "==> Instalando dependencias y compilando"
+step "Instalando dependencias y compilando"
 chown -R "${SERVICE_USER}:${SERVICE_USER}" "${APP_DIR}"
 cd "${APP_DIR}"
 sudo -u "${SERVICE_USER}" pnpm install --frozen-lockfile
@@ -79,25 +134,38 @@ sudo -u "${SERVICE_USER}" pnpm --filter @alejandria/shared build
 sudo -u "${SERVICE_USER}" pnpm --filter @alejandria/api prisma:generate
 sudo -u "${SERVICE_USER}" pnpm --filter @alejandria/api prisma:deploy
 sudo -u "${SERVICE_USER}" pnpm build
+msg_ok "Aplicación compilada."
 
-echo "==> Instalando comando de actualización"
+step "Instalando comando de actualización"
 install -m 0755 "${APP_DIR}/deploy/alejandria-update.sh" /usr/local/bin/alejandria-update
 ln -sf /usr/local/bin/alejandria-update /usr/local/bin/update
+msg_ok "Comando de actualización instalado."
 
-echo "==> Instalando servicio systemd"
+step "Instalando servicio systemd"
 install -m 0644 "${APP_DIR}/deploy/systemd/alejandria-api.service" /etc/systemd/system/alejandria-api.service
 systemctl daemon-reload
 systemctl enable alejandria-api
 systemctl restart alejandria-api
+msg_ok "Servicio alejandria-api activo."
 
-echo "==> Configurando Nginx"
+step "Configurando Nginx"
 install -m 0644 "${APP_DIR}/deploy/nginx/alejandria.conf" /etc/nginx/sites-available/alejandria.conf
 ln -sf /etc/nginx/sites-available/alejandria.conf /etc/nginx/sites-enabled/alejandria.conf
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
 systemctl reload nginx
+msg_ok "Nginx configurado."
 
-echo "==> Listo."
-echo "   API:    http://<ip-del-lxc>/api/health"
-echo "   Web:    http://<ip-del-lxc>/"
-echo "   Logs:   journalctl -u alejandria-api -f"
+IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+printf '\n'
+msg_ok "Alejandría instalada correctamente."
+if [[ -n "$IP" ]]; then
+  printf '  Web:        http://%s/\n' "$IP"
+  printf '  API:        http://%s/api/health\n' "$IP"
+else
+  printf '  Web:        http://<ip-del-lxc>/\n'
+  printf '  API:        http://<ip-del-lxc>/api/health\n'
+fi
+printf '  Config:     %s/.env\n' "${APP_DIR}"
+printf '  Actualizar: sudo update\n'
+printf '  Logs:       journalctl -u alejandria-api -f\n'
