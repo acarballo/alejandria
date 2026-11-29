@@ -348,8 +348,8 @@ ALEJANDRIA_REPO_URL="https://github.com/<usuario>/alejandria.git" \
   bash -c "$(curl -fsSL https://raw.githubusercontent.com/<usuario>/alejandria/main/deploy/proxmox/alejandria.sh)"
 ```
 
-Crea un LXC **Debian 13** por defecto. Para usar Debian 12, define
-`DEBIAN_MAJOR=12`.
+Crea un LXC **Debian 13** por defecto, usando la plantilla de la arquitectura
+del host (`amd64` o `arm64`). Para usar Debian 12, define `DEBIAN_MAJOR=12`.
 
 El instalador muestra un menú con instalación recomendada, configuración
 avanzada y resumen antes de crear el contenedor. Usa `whiptail` si está

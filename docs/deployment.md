@@ -13,7 +13,8 @@ Crea un LXC Debian 13 sin privilegios, instala dependencias, clona el repositori
 y ejecuta `deploy/install.sh`. Variables opcionales: `CTID`, `CT_HOSTNAME`,
 `CT_CORES` (2), `CT_RAM` (2048 MB), `CT_DISK` (8 GB), `CT_STORAGE` (`local-lvm`),
 `CT_BRIDGE` (`vmbr0`), `DEBIAN_MAJOR` (13) y `ALEJANDRIA_MODE`. Usa
-`DEBIAN_MAJOR=12` para crear el contenedor sobre Debian 12.
+`DEBIAN_MAJOR=12` para crear el contenedor sobre Debian 12. La plantilla se
+selecciona automáticamente para la arquitectura del host (`amd64` o `arm64`).
 
 El script abre un menú con instalación recomendada, configuración avanzada y
 resumen. Usa `whiptail` si está disponible y cae a texto si no. Para ejecución

@@ -23,6 +23,7 @@ CT_STORAGE="${CT_STORAGE:-local-lvm}"
 CT_BRIDGE="${CT_BRIDGE:-vmbr0}"
 CT_TEMPLATE_STORAGE="${CT_TEMPLATE_STORAGE:-local}"
 DEBIAN_MAJOR="${DEBIAN_MAJOR:-13}"
+HOST_ARCH="$(dpkg --print-architecture 2>/dev/null || true)"
 REPO_URL="${ALEJANDRIA_REPO_URL:-}"
 MODE="${ALEJANDRIA_MODE:-interactive}"
 APP_DIR="/srv/alejandria/app"
@@ -86,6 +87,18 @@ fi
 
 if ! command -v pct >/dev/null 2>&1; then
   msg_error "No parece un host Proxmox VE (falta el comando pct)."
+  exit 1
+fi
+
+if [[ -z "$HOST_ARCH" ]]; then
+  case "$(uname -m)" in
+    x86_64 | amd64) HOST_ARCH="amd64" ;;
+    aarch64 | arm64) HOST_ARCH="arm64" ;;
+  esac
+fi
+
+if [[ "$HOST_ARCH" != "amd64" && "$HOST_ARCH" != "arm64" ]]; then
+  msg_error "Arquitectura no soportada: ${HOST_ARCH:-desconocida}. Se esperaba amd64 o arm64."
   exit 1
 fi
 
@@ -323,7 +336,7 @@ validate_config() {
 summary() {
   cat <<EOF
 Contenedor:     ${CTID} (${CT_HOSTNAME})
-Sistema:        Debian ${DEBIAN_MAJOR}
+Sistema:        Debian ${DEBIAN_MAJOR} (${HOST_ARCH})
 Recursos:       ${CT_CORES} CPU · ${CT_RAM} MB RAM · ${CT_DISK} GB disco
 Storage:        ${CT_STORAGE} (contenedor) · ${CT_TEMPLATE_STORAGE} (plantillas)
 Red:            ${CT_BRIDGE} · DHCP
@@ -381,10 +394,13 @@ confirm_install
 step "Preparando plantilla Debian ${DEBIAN_MAJOR}"
 pveam update >/dev/null 2>&1 || true
 TEMPLATE_NAME="$(pveam available --section system \
-  | awk -v pattern="debian-${DEBIAN_MAJOR}-standard" 'index($2, pattern) == 1 {print $2}' \
+  | awk -v pattern="debian-${DEBIAN_MAJOR}-standard" \
+        -v arch="_${HOST_ARCH}." \
+        'index($2, pattern) == 1 && index($2, arch) > 0 {print $2}' \
   | sort -V | tail -1)"
 if [[ -z "$TEMPLATE_NAME" ]]; then
-  msg_error "No se encontró ninguna plantilla debian-${DEBIAN_MAJOR}-standard. Ejecuta 'pveam update' o usa DEBIAN_MAJOR=12."
+  msg_error "No se encontró ninguna plantilla debian-${DEBIAN_MAJOR}-standard para ${HOST_ARCH}."
+  msg_error "Ejecuta 'pveam update' o revisa 'pveam available --section system'."
   exit 1
 fi
 
