@@ -93,6 +93,9 @@ dorado `#c8a830`.
   y se enlazan desde `apps/web/src/app.html`.
 - **Icono para Homepage**: `apps/web/static/icon.svg`, `icon-192.png` y
   `icon-512.png`. Parte del logo del tema **Claro** y tiene el fondo transparente.
+- **Icono para Homepage con fondo oscuro**: `apps/web/static/icon-dark.svg` y
+  `icon-dark-512.png`, basados en el logo del tema **Oscuro** y con fondo
+  transparente.
 
 En Homepage se puede usar directamente una URL:
 
@@ -100,7 +103,13 @@ En Homepage se puede usar directamente una URL:
 icon: http://<ip-del-lxc>/icon-512.png
 ```
 
-O copiar `icon-512.png` al directorio de iconos de Homepage
+Para el tema oscuro de Homepage:
+
+```yaml
+icon: http://<ip-del-lxc>/icon-dark-512.png
+```
+
+O copiar `icon-512.png` o `icon-dark-512.png` al directorio de iconos de Homepage
 (`/app/public/icons/`) y referenciarlo localmente:
 
 ```yaml

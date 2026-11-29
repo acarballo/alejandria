@@ -67,10 +67,19 @@ El icono del servicio puede servirse directamente desde Alejandría:
 icon: http://<ip-del-lxc>/icon-512.png
 ```
 
-También puedes copiar `apps/web/static/icon-512.png` al directorio
-`/app/public/icons/` de Homepage y referenciarlo con `/icons/alejandria.png`.
-La opción local evita problemas de contenido mixto si Homepage usa HTTPS y
-Alejandría HTTP; en ese caso, reinicia Homepage después de copiar el archivo.
+Si Homepage usa el tema oscuro, hay una variante transparente basada en el logo
+oscuro:
+
+```yaml
+icon: http://<ip-del-lxc>/icon-dark-512.png
+```
+
+También puedes copiar `apps/web/static/icon-512.png` o
+`apps/web/static/icon-dark-512.png` al directorio `/app/public/icons/` de
+Homepage y referenciarlo con `/icons/alejandria.png` o
+`/icons/alejandria-dark.png`. La opción local evita problemas de contenido mixto
+si Homepage usa HTTPS y Alejandría HTTP; en ese caso, reinicia Homepage después
+de copiar el archivo.
 
 La pestaña del navegador de Alejandría usa `favicon.svg` (con alternativas PNG).
 Esto es independiente del icono del servicio en Homepage.
