@@ -25,7 +25,7 @@ echo "==> Instalando paquetes del sistema"
 apt-get update
 apt-get install -y --no-install-recommends \
   ca-certificates curl gnupg git build-essential python3 openssl \
-  mariadb-server nginx
+  mariadb-server nginx sudo
 
 echo "==> Instalando Node.js ${NODE_MAJOR}"
 if ! command -v node >/dev/null 2>&1; then
