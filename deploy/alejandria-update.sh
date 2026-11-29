@@ -24,7 +24,12 @@ if [[ ! -f "${APP_DIR}/.env" ]]; then
 fi
 
 run() {
-  sudo -u "${SERVICE_USER}" "$@"
+  local home
+  home="$(getent passwd "${SERVICE_USER}" 2>/dev/null | cut -d: -f6)"
+  sudo -u "${SERVICE_USER}" env \
+    HOME="${home:-/home/${SERVICE_USER}}" \
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    "$@"
 }
 
 echo "==> Actualizando código"

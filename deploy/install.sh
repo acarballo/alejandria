@@ -35,6 +35,15 @@ msg_ok() { printf '%s[OK]%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
 msg_warn() { printf '%s[WARN]%s %s\n' "$C_YELLOW" "$C_RESET" "$*"; }
 msg_error() { printf '%s[ERROR]%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; }
 
+run_service() {
+  local home
+  home="$(getent passwd "${SERVICE_USER}" 2>/dev/null | cut -d: -f6)"
+  sudo -u "${SERVICE_USER}" env \
+    HOME="${home:-/home/${SERVICE_USER}}" \
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    "$@"
+}
+
 header() {
   printf '\n%s╭────────────────────────────────────────────╮%s\n' "$C_BLUE" "$C_RESET"
   printf '%s│%s  %sAlejandría · Instalador LXC%s               %s│%s\n' \
@@ -86,7 +95,7 @@ msg_ok "Node.js listo."
 
 step "Habilitando pnpm con corepack"
 corepack enable
-corepack prepare "pnpm@${PNPM_VERSION}" --activate
+COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack prepare "pnpm@${PNPM_VERSION}" --activate
 msg_ok "pnpm ${PNPM_VERSION} activo."
 
 step "Creando usuario y directorios"
@@ -129,11 +138,11 @@ msg_ok "Base de datos configurada."
 step "Instalando dependencias y compilando"
 chown -R "${SERVICE_USER}:${SERVICE_USER}" "${APP_DIR}"
 cd "${APP_DIR}"
-sudo -u "${SERVICE_USER}" pnpm install --frozen-lockfile
-sudo -u "${SERVICE_USER}" pnpm --filter @alejandria/shared build
-sudo -u "${SERVICE_USER}" pnpm --filter @alejandria/api prisma:generate
-sudo -u "${SERVICE_USER}" pnpm --filter @alejandria/api prisma:deploy
-sudo -u "${SERVICE_USER}" pnpm build
+run_service pnpm install --frozen-lockfile
+run_service pnpm --filter @alejandria/shared build
+run_service pnpm --filter @alejandria/api prisma:generate
+run_service pnpm --filter @alejandria/api prisma:deploy
+run_service pnpm build
 msg_ok "Aplicación compilada."
 
 step "Instalando comando de actualización"
