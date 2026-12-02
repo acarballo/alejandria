@@ -1,0 +1,51 @@
+# Changelog
+
+Todos los cambios relevantes de Alejandría se documentan en este archivo.
+
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
+y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-02
+
+### Added
+
+- Autenticación con cookie HttpOnly, roles de administrador y lector, gestión de
+  usuarios y cambio de contraseña.
+- Importación de EPUB mediante carpeta vigilada, subida y reescaneo, con
+  deduplicación, portadas y sidecars `metadata.opf`.
+- Catálogo público con búsqueda, filtros por autor, categoría, etiqueta, idioma y
+  década, paginación y fichas de libro, autor y serie.
+- Lector epub.js con progreso, ajustes de lectura y navegación por capítulos.
+- Biblioteca personal con estados de lectura, favoritos y estantes.
+- Páginas de Inicio, Explorar, Categorías y Acerca de, con navegación responsive.
+- Apariencia clara y oscura por usuario, con logos, fondos, heroes e iconos
+  asociados.
+- Administración unificada: resumen, usuarios, configuración, calidad de datos y
+  categorías Thema.
+- Clasificación automática de etiquetas en categorías Thema, gestión de etiquetas
+  pendientes y reclasificación de la biblioteca.
+- Calidad de datos con pestañas y subfiltros, edición de metadatos, fusión y
+  renombrado de autores.
+- Búsqueda de ISBN en Open Library con candidatos por edición, filtrado por
+  idioma y selección desde un modal.
+- Confirmaciones para operaciones que modifican EPUB, sidecars o carpetas, con
+  checkbox obligatorio en operaciones destructivas.
+- Instalador LXC para Debian 13/12 con menú interactivo, configuración avanzada,
+  selección automática de arquitectura y modo no interactivo.
+- Icono oscuro transparente para Homepage y documentación de integración.
+- Configuración local de Playwright MCP, instrucciones `AGENTS.md` y licencia MIT.
+
+### Fixed
+
+- Selección de la plantilla LXC según la arquitectura real del host.
+- Instalación de `sudo` en contenedores Debian mínimos.
+- Descarga de Corepack sin preguntas interactivas.
+- Regeneración de sidecars y confirmaciones en las operaciones de calidad de
+  datos.
+
+### Security
+
+- Los EPUB, archivos de biblioteca, `.env` y datos de usuario quedan fuera de
+  Git; las credenciales de ejemplo son solo para desarrollo.
