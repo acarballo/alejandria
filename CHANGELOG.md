@@ -7,6 +7,11 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- Despliegue con Docker: API, MariaDB y Nginx con volúmenes persistentes,
+  migraciones automáticas, healthchecks y configuración mediante `docker.env`.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added

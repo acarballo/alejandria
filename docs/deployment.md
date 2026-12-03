@@ -1,5 +1,7 @@
 # Despliegue de Alejandría
 
+Para desplegar con Docker, consulta [`docs/docker.md`](docker.md).
+
 ## Opción A · Crear el LXC desde Proxmox VE
 
 En el host Proxmox, como root:

@@ -339,6 +339,20 @@ series**, más los 5 últimos libros añadidos. Está pensado para el widget
 | `pnpm prisma:generate`        | Genera el cliente Prisma         |
 | `pnpm prisma:migrate`         | Aplica migraciones en desarrollo |
 
+## Despliegue con Docker
+
+Incluye un `Dockerfile` multi-stage, `docker-compose.yml` y un entorno de ejemplo:
+
+```bash
+cp docker.env.example docker.env
+# Edita docker.env: contraseñas, DATABASE_URL, JWT_SECRET y ADMIN_PASSWORD
+docker compose --env-file docker.env up -d --build
+```
+
+La web queda disponible en `http://<ip-del-host>:8080/`; MariaDB, biblioteca,
+importación, portadas y configuración usan volúmenes persistentes. Guía completa:
+[`docs/docker.md`](docs/docker.md).
+
 ## Despliegue en LXC (M9)
 
 **Crear el LXC desde Proxmox VE** (host Proxmox, como root):
