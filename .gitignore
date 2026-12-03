@@ -11,6 +11,7 @@ build/
 # Environment
 .env
 .env.*
+docker.env
 !.env.example
 
 # Database / datos de ejecución (biblioteca y miniaturas)

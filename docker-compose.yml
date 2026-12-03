@@ -1,0 +1,76 @@
+name: alejandria
+
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Define MARIADB_ROOT_PASSWORD en docker.env}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-alejandria}
+      MARIADB_USER: ${MARIADB_USER:-alejandria}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Define MARIADB_PASSWORD en docker.env}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL en docker.env}
+      API_PORT: 3000
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en docker.env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-604800}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@alejandria.local}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD en docker.env}
+      LIBRARY_DIR: /data/library
+      IMPORT_DIR: /data/import
+      MEDIA_DIR: /data/media
+      SETTINGS_FILE: /data/config/settings.json
+    volumes:
+      - library:/data/library
+      - imports:/data/import
+      - media:/data/media
+      - config:/data/config
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((response) => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    ports:
+      - '${WEB_PORT:-8080}:80'
+    volumes:
+      - media:/data/media:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  library:
+  imports:
+  media:
+  config:
