@@ -7,10 +7,20 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - Despliegue con Docker: API, MariaDB y Nginx con volúmenes persistentes,
   migraciones automáticas, healthchecks y configuración mediante `docker.env`.
+- Catálogo OPDS 1.2 y OPDS 2.0 con navegación por libros, autores, series,
+  categorías y etiquetas, búsqueda OpenSearch y descarga de EPUB autenticada
+  mediante HTTP Basic.
+
+### Changed
+
+- La página **Acerca de** muestra la versión generada desde `package.json` en
+  lugar de un valor fijo.
 
 ## [0.1.0] - 2026-12-02
 

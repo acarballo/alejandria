@@ -63,6 +63,9 @@ Navegador (SvelteKit SPA)
 - **Acceso anónimo de consulta:** el catálogo (listado, búsqueda, ficha y
   portada) es público sin iniciar sesión; leer o descargar el EPUB, los
   estantes y el progreso requieren sesión.
+- **OPDS 1.2 y 2.0:** el catálogo se expone con feeds Atom/XML y JSON, búsqueda
+  OpenSearch y adquisición de EPUB mediante HTTP Basic. Los feeds son públicos;
+  la descarga exige credenciales de un usuario válido.
 - **Estados de lectura** por usuario: sin empezar, leyendo y leído, con CFI para
   retomar la lectura; **favorito** es un indicador independiente. Los estantes
   personales se gestionan aparte desde la ficha.

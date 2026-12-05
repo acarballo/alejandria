@@ -4,6 +4,7 @@
   import { catalogApi } from '$lib/api/catalog';
   import Icon from '$lib/components/Icon.svelte';
 
+  const appVersion = __APP_VERSION__;
   let stats = $state<LibraryStats | null>(null);
 
   onMount(() => {
@@ -100,6 +101,6 @@
   <h2>Tecnología</h2>
   <p class="muted">
     Interfaz en SvelteKit, API en NestJS, base de datos MariaDB y lector basado en epub.js. La
-    versión actual es la 0.1.0.
+    versión actual es la {appVersion}.
   </p>
 </section>

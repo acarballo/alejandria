@@ -17,6 +17,7 @@ import { ShelvesModule } from './modules/shelves/shelves.module';
 import { StatsModule } from './modules/stats/stats.module';
 import { CurationModule } from './modules/curation/curation.module';
 import { ThemesModule } from './modules/themes/themes.module';
+import { OpdsModule } from './modules/opds/opds.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { ThemesModule } from './modules/themes/themes.module';
     ShelvesModule,
     StatsModule,
     CurationModule,
+    OpdsModule,
     HealthModule,
   ],
 })

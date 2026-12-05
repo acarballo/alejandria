@@ -20,6 +20,8 @@ Edita `docker.env`:
 - `JWT_SECRET`.
 - `ADMIN_PASSWORD`.
 - `WEB_PORT` si el 8080 no está libre.
+- `PUBLIC_BASE_URL` (opcional) si publicas OPDS detrás de un dominio; por ejemplo
+  `https://alejandria.example.com`.
 
 `COOKIE_SECURE=true` solo si publicas la aplicación mediante HTTPS.
 

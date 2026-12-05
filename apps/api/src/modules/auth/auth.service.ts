@@ -21,13 +21,8 @@ export class AuthService {
   ) {}
 
   async login(identifier: string, password: string): Promise<LoginResult> {
-    const user = await this.usersService.findByIdentifier(identifier);
+    const user = await this.validateCredentials(identifier, password);
     if (!user) {
-      throw new UnauthorizedException('Credenciales inválidas');
-    }
-
-    const valid = await verify(user.passwordHash, password).catch(() => false);
-    if (!valid) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
@@ -37,7 +32,17 @@ export class AuthService {
       role: user.role,
     });
 
-    return { accessToken, user: toSessionUser(user) };
+    return { accessToken, user };
+  }
+
+  async validateCredentials(identifier: string, password: string): Promise<SessionUser | null> {
+    const user = await this.usersService.findByIdentifier(identifier);
+    if (!user) {
+      return null;
+    }
+
+    const valid = await verify(user.passwordHash, password).catch(() => false);
+    return valid ? toSessionUser(user) : null;
   }
 
   cookieOptions(): CookieOptions {
