@@ -214,6 +214,21 @@ Protegido (requiere sesión): `GET /api/books/:id/file` (descarga del EPUB).
 Las portadas se sirven desde `/media/covers/...`: en desarrollo las publica la
 API (proxy de Vite) y en producción las sirve Nginx con caché inmutable.
 
+## OPDS
+
+Alejandría publica el catálogo en **OPDS 1.2** (Atom/XML) y **OPDS 2.0** (JSON)
+para clientes de lectura externos:
+
+- Punto de entrada con negociación: `GET /api/opds`.
+- OPDS 1.2: `GET /api/opds/v1.2` (libros, autores, series, categorías, etiquetas
+  y búsqueda).
+- OPDS 2.0: `GET /api/opds/v2`.
+- Descarga de EPUB con **HTTP Basic**: `GET /api/opds/v1.2/books/:id/file`.
+- Búsqueda OpenSearch: `GET /api/opds/v1.2/opensearch.xml`.
+
+Guía de configuración, filtros y autenticación:
+[`docs/opds.md`](docs/opds.md).
+
 ## Interfaz web
 
 - `/` · **Inicio**: hero, **Novedades** (4 libros recientes; 5 en pantallas grandes)

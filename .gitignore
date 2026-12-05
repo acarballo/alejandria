@@ -28,6 +28,7 @@ pnpm-debug.log*
 # Test / coverage
 coverage/
 .nyc_output/
+.playwright-mcp/
 
 # Editor / OS
 .DS_Store

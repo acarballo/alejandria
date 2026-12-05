@@ -11,20 +11,13 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { toBookDetail, toBookSummary } from './book.mapper';
+import { BOOK_DETAIL_INCLUDE, toBookDetail, toBookSummary } from './book.mapper';
 import { canonicalLanguage, languageVariants } from './language';
 import { ListBooksQueryDto } from './dto/list-books-query.dto';
 
 const SUMMARY_INCLUDE = {
   authors: { orderBy: { position: 'asc' }, include: { author: true } },
   series: true,
-} satisfies Prisma.BookInclude;
-
-const DETAIL_INCLUDE = {
-  authors: { orderBy: { position: 'asc' }, include: { author: true } },
-  series: true,
-  tags: { include: { tag: true } },
-  categories: { include: { category: true } },
 } satisfies Prisma.BookInclude;
 
 @Injectable()
@@ -86,7 +79,7 @@ export class BooksService {
   async findOne(id: string): Promise<BookDetail> {
     const book = await this.prisma.book.findUnique({
       where: { id },
-      include: DETAIL_INCLUDE,
+      include: BOOK_DETAIL_INCLUDE,
     });
 
     if (!book) {

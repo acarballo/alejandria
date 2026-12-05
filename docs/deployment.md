@@ -104,5 +104,7 @@ Guarda:
 
 - MariaDB se escucha solo en local; Nginx publica la app en el puerto 80.
 - Si sirves la app por HTTPS, pon `COOKIE_SECURE="true"` en `.env`.
+- Para enlaces absolutos de OPDS detrás de un dominio, define `PUBLIC_BASE_URL`
+  con el origen público, sin barra final ni `/api`.
 - `MEDIA_DIR` (portadas) se configura en `.env`; el resto de rutas también se
   puede ajustar desde la UI.

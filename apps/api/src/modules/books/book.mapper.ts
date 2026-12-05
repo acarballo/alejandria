@@ -8,13 +8,15 @@ export type BookSummaryPayload = Prisma.BookGetPayload<{
   };
 }>;
 
+export const BOOK_DETAIL_INCLUDE = {
+  authors: { orderBy: { position: 'asc' }, include: { author: true } },
+  series: true,
+  tags: { include: { tag: true } },
+  categories: { include: { category: true } },
+} satisfies Prisma.BookInclude;
+
 export type BookDetailPayload = Prisma.BookGetPayload<{
-  include: {
-    authors: { include: { author: true } };
-    series: true;
-    tags: { include: { tag: true } };
-    categories: { include: { category: true } };
-  };
+  include: typeof BOOK_DETAIL_INCLUDE;
 }>;
 
 export function toBookSummary(
