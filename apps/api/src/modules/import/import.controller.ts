@@ -10,7 +10,14 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { ImportJob } from '@prisma/client';
-import type { NormalizePlan, NormalizeState, RescanState, SessionUser } from '@alejandria/shared';
+import type {
+  ImportScanResult,
+  ImportWatcherState,
+  NormalizePlan,
+  NormalizeState,
+  RescanState,
+  SessionUser,
+} from '@alejandria/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ImportService } from './import.service';
@@ -63,9 +70,14 @@ export class ImportController {
     return this.importService.listJobs();
   }
 
+  @Get('watcher')
+  watcher(): ImportWatcherState {
+    return this.importService.getWatcherState();
+  }
+
   @Post('scan')
   @HttpCode(202)
-  scan(): Promise<{ total: number; queued: number }> {
+  scan(): Promise<ImportScanResult> {
     return this.importService.scanLibrary();
   }
 

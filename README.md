@@ -111,9 +111,14 @@ marcar además una casilla de confirmación.
 ## Importación (M2/M9/M9.5)
 
 - **Watcher:** vigila `IMPORT_DIR` (chokidar); cada `.epub` nuevo se procesa y se
-  mueve a la biblioteca con concurrencia limitada.
+  mueve a la biblioteca con concurrencia limitada. Incluye un barrido de seguridad
+  cada 60 s y estado consultable en `GET /api/import/watcher`.
 - **Subida:** `POST /api/import/upload` (admin, multipart, campo `file`, máx. 200 MB).
 - **Reescaneo:** `POST /api/import/scan` (admin) sobre la carpeta de importación.
+  También disponible como **Forzar importación** en
+  **Configuración → Mantenimiento**, con contadores y últimos trabajos.
+- **Polling opcional:** `IMPORT_USE_POLLING=true` si `IMPORT_DIR` está en un bind
+  mount, NFS o SMB sin eventos fiables.
 - **Reescan de biblioteca existente:** `POST /api/import/rescan` (admin; ruta
   opcional) importa **en sitio** los EPUB ya presentes, sin moverlos. Progreso y
   **fallos con ruta y mensaje** en `GET /api/import/rescan` (también en

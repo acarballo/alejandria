@@ -5,6 +5,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   AuthorRole,
   ImportJob,
@@ -18,7 +19,7 @@ import {
 import { watch, type FSWatcher } from 'chokidar';
 import { readFile, readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import type { RescanState } from '@alejandria/shared';
+import type { ImportScanResult, ImportWatcherState, RescanState } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
@@ -33,6 +34,8 @@ import { buildMetadataOpf } from './epub/opf-writer';
 import { normalizeName, slugify, titleSort } from './normalize';
 
 const IMPORT_CONCURRENCY = 2;
+const IMPORT_SWEEP_INTERVAL_MS = 60_000;
+const WATCHER_RESTART_DELAY_MS = 5_000;
 
 interface ResolvedAuthor {
   id: string;
@@ -58,6 +61,15 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
   private readonly inFlight = new Set<string>();
   private readonly active = new Set<Promise<void>>();
   private readonly semaphore = new Semaphore(IMPORT_CONCURRENCY);
+  private readonly usePolling: boolean;
+  private scanPromise: Promise<ImportScanResult> | null = null;
+  private sweepTimer?: NodeJS.Timeout;
+  private watcherRestartTimer?: NodeJS.Timeout;
+  private lastEventAt: string | null = null;
+  private lastScanAt: string | null = null;
+  private lastScan: ImportScanResult | null = null;
+  private lastError: string | null = null;
+  private lastErrorAt: string | null = null;
   private rescanState: RescanState = createRescanState();
 
   constructor(
@@ -65,15 +77,21 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     private readonly storage: StorageService,
     private readonly settings: SettingsService,
     private readonly themes: ThemesService,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.usePolling = config.get<string>('IMPORT_USE_POLLING') === 'true';
+  }
 
   async onModuleInit(): Promise<void> {
     await this.storage.ensureDirs();
     this.unsubscribeSettings = this.settings.onChange(() => this.startWatcher());
     await this.startWatcher();
+    this.startSafetySweep();
   }
 
   async onModuleDestroy(): Promise<void> {
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+    if (this.watcherRestartTimer) clearTimeout(this.watcherRestartTimer);
     this.unsubscribeSettings?.();
     await this.watcher?.close();
     await this.waitForIdle();
@@ -109,14 +127,55 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     return this.prisma.importJob.findMany({ orderBy: { createdAt: 'desc' }, take: limit });
   }
 
-  async scanLibrary(): Promise<{ total: number; queued: number }> {
-    const files = await listEpubFiles(this.storage.importDir);
-
-    for (const file of files) {
-      this.enqueue(file);
+  async scanLibrary(): Promise<ImportScanResult> {
+    if (this.scanPromise) {
+      return this.scanPromise;
     }
 
-    return { total: files.length, queued: files.length };
+    this.scanPromise = this.runImportScan();
+    try {
+      return await this.scanPromise;
+    } finally {
+      this.scanPromise = null;
+    }
+  }
+
+  getWatcherState(): ImportWatcherState {
+    return {
+      importDir: this.storage.importDir,
+      activeImports: this.active.size,
+      lastEventAt: this.lastEventAt,
+      lastScanAt: this.lastScanAt,
+      lastScan: this.lastScan,
+      lastError: this.lastError,
+      lastErrorAt: this.lastErrorAt,
+      usePolling: this.usePolling,
+    };
+  }
+
+  private async runImportScan(): Promise<ImportScanResult> {
+    const files = await listEpubFiles(this.storage.importDir);
+    let queued = 0;
+    let inFlight = 0;
+
+    for (const file of files) {
+      if (this.enqueue(file) === 'queued') {
+        queued += 1;
+      } else {
+        inFlight += 1;
+      }
+    }
+
+    const result: ImportScanResult = {
+      total: files.length,
+      queued,
+      inFlight,
+      scannedAt: new Date().toISOString(),
+    };
+
+    this.lastScanAt = result.scannedAt;
+    this.lastScan = result;
+    return result;
   }
 
   private async importBook(input: ImportBookInput): Promise<ImportJob> {
@@ -347,6 +406,15 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  private startSafetySweep(): void {
+    this.sweepTimer = setInterval(() => {
+      void this.scanLibrary().catch((error: unknown) => {
+        this.recordError(error, 'Barrido de importación');
+      });
+    }, IMPORT_SWEEP_INTERVAL_MS);
+    this.sweepTimer.unref();
+  }
+
   private async startWatcher(): Promise<void> {
     await this.watcher?.close();
     await this.storage.ensureDirs();
@@ -354,38 +422,65 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     this.watcher = watch(this.storage.importDir, {
       ignoreInitial: false,
       awaitWriteFinish: { stabilityThreshold: 1500, pollInterval: 200 },
+      usePolling: this.usePolling,
+      ...(this.usePolling ? { interval: 2_000, binaryInterval: 2_000 } : {}),
     });
 
     this.watcher.on('add', (filePath) => {
       if (filePath.toLowerCase().endsWith('.epub')) {
+        this.lastEventAt = new Date().toISOString();
         this.enqueue(filePath);
       }
     });
 
     this.watcher.on('error', (error) => {
-      console.error('Watcher de importación:', error);
+      this.recordError(error, 'Watcher de importación');
+      this.scheduleWatcherRestart();
     });
   }
 
-  private enqueue(filePath: string): void {
-    if (this.inFlight.has(filePath)) return;
-    this.inFlight.add(filePath);
+  private scheduleWatcherRestart(): void {
+    if (this.watcherRestartTimer) return;
 
-    const task = this.runWatcherImport(filePath);
-    this.active.add(task);
-    void task.finally(() => this.active.delete(task));
+    this.watcherRestartTimer = setTimeout(() => {
+      this.watcherRestartTimer = undefined;
+      void this.startWatcher().catch((error: unknown) => {
+        this.recordError(error, 'Reinicio del watcher');
+      });
+    }, WATCHER_RESTART_DELAY_MS);
+    this.watcherRestartTimer.unref();
   }
 
-  private async runWatcherImport(filePath: string): Promise<void> {
+  private enqueue(filePath: string): 'queued' | 'inFlight' {
+    const key = pathKey(filePath);
+    if (this.inFlight.has(key)) return 'inFlight';
+    this.inFlight.add(key);
+
+    const task = this.runWatcherImport(filePath, key);
+    this.active.add(task);
+    void task.finally(() => this.active.delete(task));
+    return 'queued';
+  }
+
+  private async runWatcherImport(filePath: string, key: string): Promise<void> {
     await this.semaphore.acquire();
     try {
       await this.processImportFile(filePath);
     } catch (error) {
-      console.error(`Error importando ${filePath}:`, error);
+      const message = this.recordError(error, `Importación de ${filePath}`);
+      await this.createJob('WATCH', filePath, 'FAILED', message).catch(() => {});
     } finally {
       this.semaphore.release();
-      this.inFlight.delete(filePath);
+      this.inFlight.delete(key);
     }
+  }
+
+  private recordError(error: unknown, context?: string): string {
+    const message = error instanceof Error ? error.message : String(error);
+    this.lastError = context ? `${context}: ${message}` : message;
+    this.lastErrorAt = new Date().toISOString();
+    console.error(context ? `${context}:` : 'Error de importación:', error);
+    return message;
   }
 
   private async processImportFile(filePath: string): Promise<void> {
@@ -524,7 +619,7 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
   private createJob(
     source: ImportSource,
     label: string,
-    status: 'SKIPPED',
+    status: 'SKIPPED' | 'FAILED',
     message: string,
   ): Promise<ImportJob> {
     return this.prisma.importJob.create({
@@ -586,6 +681,11 @@ function mapAuthorRole(role?: string): AuthorRole {
     default:
       return 'AUTHOR';
   }
+}
+
+function pathKey(filePath: string): string {
+  const resolved = path.resolve(filePath);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
 async function listEpubFiles(dir: string): Promise<string[]> {

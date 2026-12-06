@@ -2,12 +2,28 @@
   import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import type { AppSettings, NormalizePlan, NormalizeState, RescanState } from '@alejandria/shared';
+  import type {
+    AppSettings,
+    ImportJobSummary,
+    ImportScanResult,
+    ImportWatcherState,
+    NormalizePlan,
+    NormalizeState,
+    RescanState,
+  } from '@alejandria/shared';
   import { importApi } from '$lib/api/import';
   import { settingsApi } from '$lib/api/settings';
   import { askConfirm } from '$lib/stores/confirm.svelte';
 
   type ConfigTab = 'rutas' | 'mantenimiento';
+
+  const IMPORT_STATUS_LABELS: Record<ImportJobSummary['status'], string> = {
+    PENDING: 'Pendiente',
+    RUNNING: 'En curso',
+    SUCCESS: 'Importado',
+    FAILED: 'Fallido',
+    SKIPPED: 'Omitido',
+  };
 
   const requestedTab = $derived(page.url.searchParams.get('tab'));
   const activeTab = $derived<ConfigTab>(
@@ -33,17 +49,29 @@
   let normalizeError = $state<string | null>(null);
   let normalizePollTimer: ReturnType<typeof setTimeout> | undefined;
 
+  let importScan = $state<ImportScanResult | null>(null);
+  let importScanning = $state(false);
+  let importScanError = $state<string | null>(null);
+  let watcher = $state<ImportWatcherState | null>(null);
+  let importJobs = $state<ImportJobSummary[]>([]);
+  let importJobsError = $state<string | null>(null);
+  let importPollTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const lastImportScan = $derived(importScan ?? watcher?.lastScan ?? null);
+
   onMount(() => {
     void (async () => {
       await load();
       await refreshRescan();
       await refreshNormalize();
+      await refreshImportStatus();
     })();
   });
 
   onDestroy(() => {
     if (pollTimer) clearTimeout(pollTimer);
     if (normalizePollTimer) clearTimeout(normalizePollTimer);
+    if (importPollTimer) clearTimeout(importPollTimer);
   });
 
   function setTab(tab: ConfigTab): void {
@@ -120,6 +148,57 @@
     } catch (cause) {
       rescanError = cause instanceof Error ? cause.message : 'No se pudo iniciar el reescan';
     }
+  }
+
+  async function refreshImportStatus(): Promise<void> {
+    try {
+      watcher = await importApi.watcher();
+    } catch {
+      // El estado del watcher no es crítico.
+    }
+
+    try {
+      importJobs = await importApi.jobs();
+      importJobsError = null;
+    } catch (cause) {
+      importJobsError =
+        cause instanceof Error
+          ? cause.message
+          : 'No se pudieron cargar los trabajos de importación';
+    } finally {
+      scheduleImportPoll();
+    }
+  }
+
+  function scheduleImportPoll(): void {
+    if (importPollTimer) clearTimeout(importPollTimer);
+    if (watcher && watcher.activeImports > 0) {
+      importPollTimer = setTimeout(() => {
+        void refreshImportStatus();
+      }, 2000);
+    }
+  }
+
+  async function forceImport(): Promise<void> {
+    importScanning = true;
+    importScanError = null;
+
+    try {
+      importScan = await importApi.scan();
+      await refreshImportStatus();
+    } catch (cause) {
+      importScanError = cause instanceof Error ? cause.message : 'No se pudo forzar la importación';
+    } finally {
+      importScanning = false;
+    }
+  }
+
+  function formatDateTime(value: string | null): string {
+    if (!value) return '—';
+    return new Date(value).toLocaleString('es-ES', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
   }
 
   async function refreshNormalize(): Promise<void> {
@@ -257,6 +336,89 @@
     </p>
   </form>
 {:else}
+  <section class="section">
+    <h2>Importación pendiente</h2>
+
+    <p class="muted">
+      Procesa los EPUB que estén en la carpeta de importación y los mueve a la biblioteca. Es
+      distinto del reescan de biblioteca, que importa en sitio libros que ya están en la biblioteca.
+    </p>
+
+    <div class="actions">
+      <button class="btn" type="button" onclick={forceImport} disabled={importScanning}>
+        {importScanning ? 'Importando…' : 'Forzar importación'}
+      </button>
+      <button
+        class="btn btn-ghost"
+        type="button"
+        onclick={() => void refreshImportStatus()}
+        disabled={importScanning}
+      >
+        Actualizar estado
+      </button>
+    </div>
+
+    {#if importScanError}
+      <p class="error">{importScanError}</p>
+    {/if}
+
+    {#if watcher}
+      <div class="rescan-status">
+        <p class="muted">Carpeta: {watcher.importDir}</p>
+        <p>
+          Watcher: {watcher.usePolling ? 'polling' : 'eventos'} · Importaciones en curso:
+          {watcher.activeImports}
+        </p>
+        <p class="muted">
+          Último evento: {formatDateTime(watcher.lastEventAt)} · Último barrido:
+          {formatDateTime(watcher.lastScanAt)}
+        </p>
+        {#if watcher.lastError}
+          <p class="error">
+            Último error del watcher: {watcher.lastError} ({formatDateTime(watcher.lastErrorAt)})
+          </p>
+        {/if}
+      </div>
+    {/if}
+
+    {#if lastImportScan}
+      <div class="rescan-status">
+        <p>
+          Encontrados: {lastImportScan.total} · Nuevos encolados: {lastImportScan.queued} · Ya en curso:
+          {lastImportScan.inFlight}
+        </p>
+        <p class="muted">Último barrido: {formatDateTime(lastImportScan.scannedAt)}</p>
+        {#if lastImportScan.total === 0}
+          <p class="empty">No hay EPUB en la carpeta de importación.</p>
+        {:else if lastImportScan.queued === 0}
+          <p class="muted">No había archivos nuevos que encolar.</p>
+        {/if}
+      </div>
+    {/if}
+
+    {#if importJobsError}
+      <p class="error">{importJobsError}</p>
+    {:else if importJobs.length > 0}
+      <details class="moves">
+        <summary>Últimos trabajos de importación ({importJobs.length})</summary>
+        <ul class="move-list">
+          {#each importJobs.slice(0, 20) as job (job.id)}
+            <li>
+              <strong>{job.path}</strong>
+              <span class="badge">{IMPORT_STATUS_LABELS[job.status]}</span>
+              <br />
+              <span class="muted">
+                {job.message ?? 'Sin mensaje'} · {formatDateTime(job.createdAt)}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      </details>
+    {:else}
+      <p class="muted">Todavía no hay trabajos de importación.</p>
+    {/if}
+  </section>
+
   <section class="section">
     <h2>Reescanear biblioteca</h2>
 

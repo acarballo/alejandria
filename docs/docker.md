@@ -20,6 +20,8 @@ Edita `docker.env`:
 - `JWT_SECRET`.
 - `ADMIN_PASSWORD`.
 - `WEB_PORT` si el 8080 no está libre.
+- `IMPORT_USE_POLLING=true` si la carpeta de importación está en un bind mount,
+  NFS o SMB sin eventos fiables.
 - `PUBLIC_BASE_URL` (opcional) si publicas OPDS detrás de un dominio; por ejemplo
   `https://alejandria.example.com`.
 
