@@ -1,7 +1,20 @@
-import type { NormalizePlan, NormalizeState, RescanState } from '@alejandria/shared';
+import type {
+  ImportJobSummary,
+  ImportScanResult,
+  ImportWatcherState,
+  NormalizePlan,
+  NormalizeState,
+  RescanState,
+} from '@alejandria/shared';
 import { apiFetch } from './client';
 
 export const importApi = {
+  jobs: () => apiFetch<ImportJobSummary[]>('/import/jobs'),
+  scan: () =>
+    apiFetch<ImportScanResult>('/import/scan', {
+      method: 'POST',
+    }),
+  watcher: () => apiFetch<ImportWatcherState>('/import/watcher'),
   rescan: (path?: string) =>
     apiFetch<RescanState>('/import/rescan', {
       method: 'POST',

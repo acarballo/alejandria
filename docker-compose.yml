@@ -36,6 +36,7 @@ services:
       IMPORT_DIR: /data/import
       MEDIA_DIR: /data/media
       SETTINGS_FILE: /data/config/settings.json
+      IMPORT_USE_POLLING: ${IMPORT_USE_POLLING:-false}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
     volumes:
       - library:/data/library

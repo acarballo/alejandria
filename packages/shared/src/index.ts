@@ -161,6 +161,34 @@ export interface AppSettings {
   mediaDir: string;
 }
 
+export interface ImportScanResult {
+  total: number;
+  queued: number;
+  inFlight: number;
+  scannedAt: string;
+}
+
+export interface ImportJobSummary {
+  id: string;
+  source: 'WATCH' | 'UPLOAD' | 'SCAN';
+  path: string;
+  status: 'PENDING' | 'RUNNING' | 'SUCCESS' | 'FAILED' | 'SKIPPED';
+  message: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface ImportWatcherState {
+  importDir: string;
+  activeImports: number;
+  lastEventAt: string | null;
+  lastScanAt: string | null;
+  lastScan: ImportScanResult | null;
+  lastError: string | null;
+  lastErrorAt: string | null;
+  usePolling: boolean;
+}
+
 export interface RescanFailure {
   path: string;
   message: string;

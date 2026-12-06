@@ -7,6 +7,24 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-06
+
+### Added
+
+- Botón **Forzar importación** en Configuración → Mantenimiento para procesar
+  EPUB pendientes de `IMPORT_DIR`.
+- Estado consultable del watcher de importación, errores visibles y listado de
+  los últimos trabajos.
+- Barrido de seguridad de `IMPORT_DIR` cada 60 segundos.
+- Opción `IMPORT_USE_POLLING` para carpetas en bind mounts, NFS o SMB.
+
+### Fixed
+
+- El escaneo de importación distingue archivos nuevos de los que ya están en
+  curso, evitando dobles importaciones.
+- Los errores previos a la creación del trabajo de importación ya no quedan
+  solo en consola.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
