@@ -18,6 +18,7 @@ docker.env
 *.sqlite
 /storage/
 /apps/api/storage/
+metadata-providers.json
 
 # Logs
 logs/

@@ -60,6 +60,9 @@ Navegador (SvelteKit SPA)
 - **Curaduría de libros:** incidencias (sin portada/ISBN/descripción, varios
   autores, autor combinado, ruta no canónica, importaciones fallidas) y edición
   completa de metadatos/autores con regeneración de sidecars.
+- **Proveedores de metadatos:** interfaz común, registro y orquestador para
+  buscar ISBN en varios motores. Open Library está activa por defecto; la
+  configuración y los tokens se gestionan desde administración.
 - **Acceso anónimo de consulta:** el catálogo (listado, búsqueda, ficha y
   portada) es público sin iniciar sesión; leer o descargar el EPUB, los
   estantes y el progreso requieren sesión.

@@ -271,6 +271,12 @@ export interface BookIssueGroup {
   items: BookIssueItem[];
 }
 
+export interface IsbnCandidateSource {
+  provider: string;
+  providerLabel: string;
+  sourceUrl: string;
+}
+
 export interface IsbnCandidate {
   isbn13: string;
   isbn10: string | null;
@@ -283,9 +289,22 @@ export interface IsbnCandidate {
   publishers: string[];
   language: string | null;
   coverUrl: string | null;
-  editionKey: string | null;
-  workKey: string;
-  openLibraryUrl: string;
+  provider: string;
+  providerLabel: string;
+  sourceUrl: string;
+  sources: IsbnCandidateSource[];
+}
+
+export type MetadataProviderStatus = 'ok' | 'disabled' | 'unconfigured' | 'error';
+
+export interface MetadataProviderResult {
+  id: string;
+  label: string;
+  enabled: boolean;
+  configured: boolean;
+  status: MetadataProviderStatus;
+  count: number;
+  error?: string | null;
 }
 
 export interface IsbnCandidatesResponse {
@@ -295,8 +314,28 @@ export interface IsbnCandidatesResponse {
     author: string | null;
     year: number | null;
   };
-  totalWorks: number;
+  providers: MetadataProviderResult[];
   candidates: IsbnCandidate[];
+}
+
+export interface MetadataProviderConfigField {
+  key: string;
+  label: string;
+  type: 'password' | 'text';
+  required: boolean;
+  placeholder?: string;
+}
+
+export interface MetadataProviderInfo {
+  id: string;
+  label: string;
+  description: string;
+  capabilities: string[];
+  configFields: MetadataProviderConfigField[];
+  enabled: boolean;
+  configured: boolean;
+  hasToken: boolean;
+  available: boolean;
 }
 
 export interface FailedImportItem {

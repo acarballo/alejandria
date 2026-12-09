@@ -18,6 +18,7 @@ import { StatsModule } from './modules/stats/stats.module';
 import { CurationModule } from './modules/curation/curation.module';
 import { ThemesModule } from './modules/themes/themes.module';
 import { OpdsModule } from './modules/opds/opds.module';
+import { MetadataModule } from './modules/metadata/metadata.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { OpdsModule } from './modules/opds/opds.module';
     StatsModule,
     CurationModule,
     OpdsModule,
+    MetadataModule,
     HealthModule,
   ],
 })

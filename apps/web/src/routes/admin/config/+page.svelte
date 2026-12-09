@@ -14,8 +14,9 @@
   import { importApi } from '$lib/api/import';
   import { settingsApi } from '$lib/api/settings';
   import { askConfirm } from '$lib/stores/confirm.svelte';
+  import MetadataProvidersPanel from '$lib/components/MetadataProvidersPanel.svelte';
 
-  type ConfigTab = 'rutas' | 'mantenimiento';
+  type ConfigTab = 'rutas' | 'mantenimiento' | 'metadatos';
 
   const IMPORT_STATUS_LABELS: Record<ImportJobSummary['status'], string> = {
     PENDING: 'Pendiente',
@@ -27,7 +28,11 @@
 
   const requestedTab = $derived(page.url.searchParams.get('tab'));
   const activeTab = $derived<ConfigTab>(
-    requestedTab === 'mantenimiento' ? 'mantenimiento' : 'rutas',
+    requestedTab === 'mantenimiento'
+      ? 'mantenimiento'
+      : requestedTab === 'metadatos'
+        ? 'metadatos'
+        : 'rutas',
   );
 
   let settings = $state<AppSettings | null>(null);
@@ -75,7 +80,7 @@
   });
 
   function setTab(tab: ConfigTab): void {
-    const url = tab === 'mantenimiento' ? '/admin/config?tab=mantenimiento' : '/admin/config';
+    const url = tab === 'rutas' ? '/admin/config' : `/admin/config?tab=${encodeURIComponent(tab)}`;
     void goto(url, { replaceState: true, keepFocus: true, noScroll: true });
   }
 
@@ -273,7 +278,7 @@
 <section class="page-head">
   <div>
     <h1>Configuración</h1>
-    <p class="muted">Rutas de almacenamiento, importación y mantenimiento.</p>
+    <p class="muted">Rutas de almacenamiento, importación, mantenimiento y metadatos.</p>
   </div>
 </section>
 
@@ -293,6 +298,14 @@
     onclick={() => setTab('mantenimiento')}
   >
     Mantenimiento
+  </button>
+  <button
+    class="chip"
+    class:active={activeTab === 'metadatos'}
+    type="button"
+    onclick={() => setTab('metadatos')}
+  >
+    Metadatos
   </button>
 </div>
 
@@ -335,7 +348,7 @@
       biblioteca. Cambiar la carpeta de la biblioteca no mueve los libros ya importados.
     </p>
   </form>
-{:else}
+{:else if activeTab === 'mantenimiento'}
   <section class="section">
     <h2>Importación pendiente</h2>
 
@@ -565,4 +578,6 @@
       </div>
     {/if}
   </section>
+{:else}
+  <MetadataProvidersPanel />
 {/if}

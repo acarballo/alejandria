@@ -154,6 +154,7 @@ Guarda:
 - `/srv/alejandria/library`,
 - `/srv/alejandria/media`,
 - `/srv/alejandria/config/settings.json`,
+- `/srv/alejandria/config/metadata-providers.json` (contiene tokens),
 - `/srv/alejandria/app/.env`.
 
 ## Notas

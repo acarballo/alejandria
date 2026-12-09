@@ -1,0 +1,234 @@
+import { HttpException, Injectable, NotFoundException, OnModuleDestroy } from '@nestjs/common';
+import type {
+  IsbnCandidate,
+  IsbnCandidateSource,
+  IsbnCandidatesResponse,
+  MetadataProviderInfo,
+  MetadataProviderResult,
+} from '@alejandria/shared';
+import { PrismaService } from '../../prisma/prisma.service';
+import { candidateScore } from './ranking';
+import type {
+  MetadataCandidate,
+  MetadataProvider,
+  MetadataQuery,
+  ProviderRuntimeConfig,
+} from './metadata-provider.interface';
+import type { MetadataProviderPatch } from './metadata-settings.service';
+import { MetadataSettingsService } from './metadata-settings.service';
+import { MetadataProviderRegistry } from './metadata-provider.registry';
+
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const PROVIDER_TIMEOUT_MS = 20_000;
+const MAX_CANDIDATES = 30;
+
+interface ProviderAnswer {
+  provider: MetadataProvider;
+  config: ProviderRuntimeConfig;
+  status: MetadataProviderResult['status'];
+  candidates: MetadataCandidate[];
+  error?: string | null;
+}
+
+@Injectable()
+export class MetadataService implements OnModuleDestroy {
+  private readonly cache = new Map<string, { expiresAt: number; value: IsbnCandidatesResponse }>();
+  private readonly unsubscribeSettings: () => void;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registry: MetadataProviderRegistry,
+    private readonly metadataSettings: MetadataSettingsService,
+  ) {
+    this.unsubscribeSettings = this.metadataSettings.onChange(() => this.cache.clear());
+  }
+
+  onModuleDestroy(): void {
+    this.unsubscribeSettings();
+  }
+
+  async isbnCandidates(bookId: string): Promise<IsbnCandidatesResponse> {
+    const cached = this.cache.get(bookId);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+
+    const book = await this.prisma.book.findUnique({
+      where: { id: bookId },
+      select: {
+        id: true,
+        title: true,
+        language: true,
+        publishedDate: true,
+        authors: {
+          orderBy: { position: 'asc' },
+          include: { author: true },
+        },
+      },
+    });
+
+    if (!book) {
+      throw new NotFoundException('Libro no encontrado');
+    }
+
+    const primaryAuthor = book.authors.find((entry) => entry.role === 'AUTHOR') ?? book.authors[0];
+    const query: MetadataQuery = {
+      title: book.title,
+      author: primaryAuthor?.author.name ?? null,
+      year: book.publishedDate?.getUTCFullYear() ?? null,
+      language: book.language,
+    };
+
+    const answers = await Promise.all(
+      this.registry.list().map((provider) => this.runProvider(provider, query)),
+    );
+    const candidates = this.mergeCandidates(answers, query);
+
+    const response: IsbnCandidatesResponse = {
+      bookId: book.id,
+      query: {
+        title: query.title,
+        author: query.author,
+        year: query.year,
+      },
+      providers: answers.map((answer) => ({
+        id: answer.provider.id,
+        label: answer.provider.label,
+        enabled: answer.config.enabled,
+        configured: answer.provider.isConfigured(answer.config),
+        status: answer.status,
+        count: answer.candidates.length,
+        error: answer.error ?? null,
+      })),
+      candidates,
+    };
+
+    if (!answers.some((answer) => answer.status === 'error')) {
+      this.cache.set(bookId, {
+        expiresAt: Date.now() + CACHE_TTL_MS,
+        value: response,
+      });
+    }
+
+    return response;
+  }
+
+  listProviders(): MetadataProviderInfo[] {
+    return this.registry.list().map((provider) => this.providerInfo(provider));
+  }
+
+  async updateProvider(id: string, patch: MetadataProviderPatch): Promise<MetadataProviderInfo> {
+    const provider = this.registry.get(id);
+    if (!provider) {
+      throw new NotFoundException('Proveedor de metadatos no encontrado');
+    }
+
+    await this.metadataSettings.update(id, patch);
+    return this.providerInfo(provider);
+  }
+
+  private async runProvider(
+    provider: MetadataProvider,
+    query: MetadataQuery,
+  ): Promise<ProviderAnswer> {
+    const config = this.metadataSettings.getConfig(provider.id, provider.defaultEnabled);
+
+    if (!config.enabled) {
+      return { provider, config, status: 'disabled', candidates: [] };
+    }
+
+    if (!provider.isConfigured(config)) {
+      return { provider, config, status: 'unconfigured', candidates: [] };
+    }
+
+    try {
+      const candidates = await withTimeout(
+        provider.findIsbnCandidates(query, config),
+        PROVIDER_TIMEOUT_MS,
+      );
+      return { provider, config, status: 'ok', candidates };
+    } catch (error) {
+      const message =
+        error instanceof HttpException
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : 'Error consultando el proveedor';
+      return { provider, config, status: 'error', candidates: [], error: message };
+    }
+  }
+
+  private mergeCandidates(answers: ProviderAnswer[], query: MetadataQuery): IsbnCandidate[] {
+    const merged = new Map<string, IsbnCandidate>();
+
+    for (const answer of answers) {
+      if (answer.status !== 'ok') continue;
+
+      for (const candidate of answer.candidates) {
+        const source: IsbnCandidateSource = {
+          provider: answer.provider.id,
+          providerLabel: answer.provider.label,
+          sourceUrl: candidate.sourceUrl,
+        };
+        const existing = merged.get(candidate.isbn13);
+
+        if (existing) {
+          if (!existing.sources.some((entry) => entry.provider === source.provider)) {
+            existing.sources.push(source);
+          }
+          continue;
+        }
+
+        merged.set(candidate.isbn13, {
+          ...candidate,
+          sources: [source],
+        });
+      }
+    }
+
+    return [...merged.values()]
+      .map((candidate) => ({
+        candidate,
+        score: candidateScore(candidate, query.title, query.language, query.year),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_CANDIDATES)
+      .map(({ candidate }) => candidate);
+  }
+
+  private providerInfo(provider: MetadataProvider): MetadataProviderInfo {
+    const config = this.metadataSettings.getConfig(provider.id, provider.defaultEnabled);
+    const configured = provider.isConfigured(config);
+
+    return {
+      id: provider.id,
+      label: provider.label,
+      description: provider.description,
+      capabilities: provider.capabilities,
+      configFields: provider.configFields,
+      enabled: config.enabled,
+      configured,
+      hasToken: Boolean(config.apiToken),
+      available: config.enabled && configured,
+    };
+  }
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('El proveedor tardó demasiado en responder'));
+    }, timeoutMs);
+
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}

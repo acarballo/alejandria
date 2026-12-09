@@ -22,9 +22,28 @@
   let selectedIsbn = $state('');
   let applying = $state(false);
   let applyError = $state<string | null>(null);
+  let providerFilter = $state('all');
 
+  const providerOptions = $derived(
+    [
+      ...new Map(
+        (lookup?.candidates ?? []).flatMap((candidate) =>
+          candidate.sources.map((source) => [source.provider, source.providerLabel] as const),
+        ),
+      ).entries(),
+    ].map(([id, label]) => ({ id, label })),
+  );
+  const visibleCandidates = $derived(
+    !lookup
+      ? []
+      : providerFilter === 'all'
+        ? lookup.candidates
+        : lookup.candidates.filter((candidate) =>
+            candidate.sources.some((source) => source.provider === providerFilter),
+          ),
+  );
   const selectedCandidate = $derived(
-    lookup?.candidates.find((candidate) => candidate.isbn13 === selectedIsbn) ?? null,
+    visibleCandidates.find((candidate) => candidate.isbn13 === selectedIsbn) ?? null,
   );
   const authorsLabel = $derived(
     book.authors.map((author) => author.name).join(', ') || 'No indicado',
@@ -50,9 +69,10 @@
 
     try {
       lookup = await curationApi.isbnCandidates(book.id);
+      providerFilter = 'all';
       selectedIsbn = lookup.candidates[0]?.isbn13 ?? '';
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : 'No se pudo consultar Open Library';
+      error = cause instanceof Error ? cause.message : 'No se pudo consultar los proveedores';
     } finally {
       loading = false;
     }
@@ -91,6 +111,17 @@
     } finally {
       applying = false;
     }
+  }
+
+  function selectProvider(provider: string): void {
+    providerFilter = provider;
+    const available =
+      provider === 'all'
+        ? (lookup?.candidates ?? [])
+        : (lookup?.candidates ?? []).filter((candidate) =>
+            candidate.sources.some((source) => source.provider === provider),
+          );
+    selectedIsbn = available[0]?.isbn13 ?? '';
   }
 
   function candidateMeta(candidate: IsbnCandidate): string {
@@ -172,7 +203,7 @@
 
   <div class="tag-dialog-body isbn-dialog-body">
     {#if loading}
-      <p class="muted">Consultando Open Library…</p>
+      <p class="muted">Consultando proveedores…</p>
     {:else if error}
       <p class="error">{error}</p>
       <div class="actions">
@@ -180,76 +211,111 @@
           Reintentar
         </button>
       </div>
-    {:else if lookup && lookup.candidates.length === 0}
-      <p class="empty">No se encontraron ISBN para este libro en Open Library.</p>
     {:else if lookup}
-      <p class="muted isbn-dialog-intro">
-        {lookup.candidates.length}
-        {lookup.candidates.length === 1 ? 'candidato' : 'candidatos'} encontrados. Elige el ISBN que corresponda
-        a esta edición.
-      </p>
+      {#if lookup.providers.some((provider) => provider.status === 'error' || provider.status === 'unconfigured')}
+        <div class="isbn-dialog-intro">
+          {#each lookup.providers.filter((provider) => provider.status === 'error' || provider.status === 'unconfigured') as provider (provider.id)}
+            <p class="error">
+              {provider.label}: {provider.error ?? 'falta configuración del proveedor'}.
+            </p>
+          {/each}
+        </div>
+      {/if}
 
-      <ul class="isbn-candidate-list" role="radiogroup" aria-label="ISBN encontrados">
-        {#each lookup.candidates as candidate, index (candidate.isbn13)}
-          <li class="isbn-candidate">
-            <label
-              class="isbn-candidate-label"
-              class:selected={selectedIsbn === candidate.isbn13}
-              for={`isbn-${index}`}
+      {#if providerOptions.length > 1}
+        <div class="actions">
+          <button
+            class="chip"
+            class:active={providerFilter === 'all'}
+            type="button"
+            onclick={() => selectProvider('all')}
+          >
+            Todos
+          </button>
+          {#each providerOptions as provider (provider.id)}
+            <button
+              class="chip"
+              class:active={providerFilter === provider.id}
+              type="button"
+              onclick={() => selectProvider(provider.id)}
             >
-              <input
-                id={`isbn-${index}`}
-                type="radio"
-                name="isbn-candidate"
-                bind:group={selectedIsbn}
-                value={candidate.isbn13}
-              />
-              {#if candidate.coverUrl}
-                <img
-                  class="isbn-candidate-cover"
-                  src={candidate.coverUrl}
-                  alt=""
-                  loading="lazy"
-                  width="44"
-                  height="62"
+              {provider.label}
+            </button>
+          {/each}
+        </div>
+      {/if}
+
+      {#if visibleCandidates.length === 0}
+        <p class="empty">No se encontraron ISBN en los proveedores seleccionados.</p>
+      {:else}
+        <p class="muted isbn-dialog-intro">
+          {visibleCandidates.length}
+          {visibleCandidates.length === 1 ? 'candidato' : 'candidatos'} encontrados. Elige el ISBN que
+          corresponda a esta edición.
+        </p>
+
+        <ul class="isbn-candidate-list" role="radiogroup" aria-label="ISBN encontrados">
+          {#each visibleCandidates as candidate, index (candidate.isbn13)}
+            <li class="isbn-candidate">
+              <label
+                class="isbn-candidate-label"
+                class:selected={selectedIsbn === candidate.isbn13}
+                for={`isbn-${index}`}
+              >
+                <input
+                  id={`isbn-${index}`}
+                  type="radio"
+                  name="isbn-candidate"
+                  bind:group={selectedIsbn}
+                  value={candidate.isbn13}
                 />
-              {:else}
-                <span class="isbn-candidate-cover isbn-cover-placeholder" aria-hidden="true">
-                  ISBN
+                {#if candidate.coverUrl}
+                  <img
+                    class="isbn-candidate-cover"
+                    src={candidate.coverUrl}
+                    alt=""
+                    loading="lazy"
+                    width="44"
+                    height="62"
+                  />
+                {:else}
+                  <span class="isbn-candidate-cover isbn-cover-placeholder" aria-hidden="true">
+                    ISBN
+                  </span>
+                {/if}
+                <span class="isbn-candidate-info">
+                  <strong>{candidate.title}</strong>
+                  <span class="badge">{candidate.providerLabel}</span>
+                  {#if candidate.editionTitle}
+                    <span class="muted">Edición: {candidate.editionTitle}</span>
+                  {/if}
+                  {#if candidate.authors.length > 0}
+                    <span class="muted">{candidate.authors.join(', ')}</span>
+                  {/if}
+                  <span class="isbn-candidate-meta">
+                    ISBN-13: {candidate.isbn13}{#if candidate.convertedFromIsbn10 && candidate.isbn10}
+                      · desde ISBN-10 {candidate.isbn10}{/if}
+                  </span>
+                  {#if candidateMeta(candidate)}
+                    <span class="muted">{candidateMeta(candidate)}</span>
+                  {/if}
                 </span>
-              {/if}
-              <span class="isbn-candidate-info">
-                <strong>{candidate.title}</strong>
-                {#if candidate.editionTitle}
-                  <span class="muted">Edición: {candidate.editionTitle}</span>
-                {/if}
-                {#if candidate.authors.length > 0}
-                  <span class="muted">{candidate.authors.join(', ')}</span>
-                {/if}
-                <span class="isbn-candidate-meta">
-                  ISBN-13: {candidate.isbn13}{#if candidate.convertedFromIsbn10 && candidate.isbn10}
-                    · desde ISBN-10 {candidate.isbn10}{/if}
-                </span>
-                {#if candidateMeta(candidate)}
-                  <span class="muted">{candidateMeta(candidate)}</span>
-                {/if}
-              </span>
-            </label>
-            <a
-              class="isbn-candidate-link"
-              href={candidate.openLibraryUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open Library
-            </a>
-          </li>
-        {/each}
-      </ul>
+              </label>
+              <div class="isbn-candidate-link">
+                {#each candidate.sources as source (source.provider)}
+                  <a href={source.sourceUrl} target="_blank" rel="noopener noreferrer">
+                    {source.providerLabel}
+                  </a>
+                {/each}
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {/if}
     {/if}
   </div>
 
-  {#if lookup && lookup.candidates.length > 0}
+  {#if selectedCandidate}
     <div class="isbn-dialog-footer">
       {#if applyError}
         <p class="error">{applyError}</p>

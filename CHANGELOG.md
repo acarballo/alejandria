@@ -13,6 +13,9 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
   o `main`/`edge`). Las actualizaciones comprueban cambios locales, resuelven el
   tag, hacen checkout y reconstruyen.
 - Script `deploy/docker/update.sh` para actualizar el despliegue Docker.
+- Arquitectura de proveedores de metadatos con configuración desde
+  **Configuración → Metadatos**, proveedores activables, tokens en el servidor y
+  resultados parciales/deduplicados por ISBN.
 
 ### Changed
 
