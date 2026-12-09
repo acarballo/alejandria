@@ -12,14 +12,14 @@ import { MergeAuthorsDto } from './dto/merge-authors.dto';
 import { UpdateAuthorDto } from './dto/update-author.dto';
 import { UpdateBookAuthorsDto } from './dto/update-book-authors.dto';
 import { UpdateBookDto } from './dto/update-book.dto';
-import { OpenLibraryService } from './open-library.service';
+import { MetadataService } from '../metadata/metadata.service';
 
 @Controller('admin')
 @Roles('ADMIN')
 export class CurationController {
   constructor(
     private readonly curationService: CurationService,
-    private readonly openLibraryService: OpenLibraryService,
+    private readonly metadataService: MetadataService,
   ) {}
 
   @Get('overview')
@@ -39,7 +39,7 @@ export class CurationController {
 
   @Get('books/:id/isbn-candidates')
   isbnCandidates(@Param('id') id: string): Promise<IsbnCandidatesResponse> {
-    return this.openLibraryService.isbnCandidates(id);
+    return this.metadataService.isbnCandidates(id);
   }
 
   @Post('authors/:id/merge')

@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { CurationController } from './curation.controller';
 import { CurationService } from './curation.service';
-import { OpenLibraryService } from './open-library.service';
+import { MetadataModule } from '../metadata/metadata.module';
 
 @Module({
+  imports: [MetadataModule],
   controllers: [CurationController],
-  providers: [CurationService, OpenLibraryService],
+  providers: [CurationService],
 })
 export class CurationModule {}

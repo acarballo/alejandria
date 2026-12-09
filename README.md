@@ -93,8 +93,8 @@ página se elige la **apariencia** (Claro u Oscuro), que se guarda en la cuenta.
 - `/admin`: resumen con usuarios, biblioteca, incidencias pendientes y acciones
   rápidas; usa `GET /api/admin/overview`.
 - `/admin/users`: altas, roles, restablecimiento de contraseña y eliminación de usuarios.
-- `/admin/config`: rutas de biblioteca/importación y pestaña **Mantenimiento**
-  (reescan y normalización).
+- `/admin/config`: rutas de biblioteca/importación, **Mantenimiento** (reescan y
+  normalización) y **Metadatos** (proveedores de ISBN y tokens).
 - `/admin/calidad`: panel de calidad de datos con pestañas de autores, libros e
   importaciones, y subfiltros por tipo de incidencia.
 - `/admin/categorias`: pestañas de categorías, etiquetas clasificadas y etiquetas
@@ -103,6 +103,9 @@ página se elige la **apariencia** (Claro u Oscuro), que se guarda en la cuenta.
 
 Las rutas antiguas `/admin/settings`, `/admin/incidencias`,
 `/admin/incidencias/libros/:id` y `/admin/temas` redirigen a las nuevas.
+
+Proveedores de metadatos y configuración de tokens:
+[`docs/metadata.md`](docs/metadata.md).
 
 Las acciones que mueven o reescriben EPUBs, sidecars o carpetas muestran una
 confirmación con el detalle de los cambios. Normalizar y reescribir EPUBs exigen
@@ -179,19 +182,21 @@ API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
   y ruta no canónica.
 - Cada libro enlaza a un **editor completo**: título, subtítulo, ISBN, idioma,
   editorial, fecha, páginas, serie/número y descripción.
-- **Búsqueda de ISBN:** en los libros sin ISBN, **Buscar ISBN** consulta Open
-  Library por título y autor; el modal muestra las ediciones candidatas con
-  editorial, fecha, idioma e ISBN-13 para elegir y guardar.
+- **Búsqueda de ISBN:** en los libros sin ISBN, **Buscar ISBN** consulta los
+  proveedores de metadatos activos por título y autor; el modal muestra las
+  ediciones candidatas con editorial, fecha, idioma e ISBN-13 para elegir y
+  guardar.
 - **Reasignación de autores**: añadir existentes o nuevos, cambiar rol y orden.
 - Al guardar se **regeneran** `metadata.opf` y, si hay portada, `cover.jpg`.
 
 API: `GET /api/admin/issues/books`, `GET /api/admin/books/:id/isbn-candidates`,
-`PATCH /api/admin/books/:id`, `PUT /api/admin/books/:id/authors`.
+`PATCH /api/admin/books/:id`, `PUT /api/admin/books/:id/authors`,
+`GET /api/admin/metadata/providers` y `PUT /api/admin/metadata/providers/:id`.
 
-La búsqueda de ISBN usa la API de Open Library desde el backend, con caché de
-5 minutos. La consulta combina título limpio y autor; el año se usa para ordenar
-candidatos, no para descartarlos. Se descartan los candidatos cuyo idioma conocido
-no coincide con el del libro; los que no indican idioma se mantienen.
+La búsqueda de ISBN se ejecuta en el backend, con caché de 5 minutos. Open
+Library está activa por defecto; otros proveedores se configuran desde
+**Configuración → Metadatos**. La consulta combina título limpio y autor; el año
+se usa para ordenar candidatos, no para descartarlos.
 
 ### Importaciones pendientes
 
