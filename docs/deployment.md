@@ -14,9 +14,10 @@ ALEJANDRIA_REPO_URL="https://github.com/<usuario>/alejandria.git" \
 Crea un LXC Debian 13 sin privilegios, instala dependencias, clona el repositorio
 y ejecuta `deploy/install.sh`. Variables opcionales: `CTID`, `CT_HOSTNAME`,
 `CT_CORES` (2), `CT_RAM` (2048 MB), `CT_DISK` (8 GB), `CT_STORAGE` (`local-lvm`),
-`CT_BRIDGE` (`vmbr0`), `DEBIAN_MAJOR` (13) y `ALEJANDRIA_MODE`. Usa
-`DEBIAN_MAJOR=12` para crear el contenedor sobre Debian 12. La plantilla se
-selecciona automáticamente para la arquitectura del host (`amd64` o `arm64`).
+`CT_BRIDGE` (`vmbr0`), `DEBIAN_MAJOR` (13), `SERVICE_UID` (1000),
+`SERVICE_GID` (1000) y `ALEJANDRIA_MODE`. Usa `DEBIAN_MAJOR=12` para crear el
+contenedor sobre Debian 12. La plantilla se selecciona automáticamente para la
+arquitectura del host (`amd64` o `arm64`).
 
 El script abre un menú con instalación recomendada, configuración avanzada y
 resumen. Usa `whiptail` si está disponible y cae a texto si no. Para ejecución
@@ -64,6 +65,45 @@ la biblioteca y la de importación automática. El cambio se guarda en
 `settings.json` y reinicia el watcher sin reiniciar el servicio. Cambiar la
 carpeta de la biblioteca **no mueve** los libros ya importados: se siguen
 sirviendo desde su ruta original.
+
+## Usuario, UID/GID y mounts
+
+El instalador crea el usuario y el grupo `alejandria` con **UID/GID 1000** por
+defecto. Se puede cambiar antes de instalar:
+
+```bash
+sudo env SERVICE_UID=1001 SERVICE_GID=1001 ./deploy/install.sh
+```
+
+Verificación:
+
+```bash
+id alejandria
+stat -c '%u:%g %n' /srv/alejandria/library /srv/alejandria/import /srv/alejandria/media
+```
+
+Si el usuario ya existe, el instalador **conserva su UID/GID** y muestra un
+aviso; no lo cambia automáticamente. Para migrar una instalación existente hay
+que parar el servicio, hacer copia de seguridad y ajustar usuario, grupo y
+propietarios de los datos de forma coordinada.
+
+### LXC no privilegiado y Proxmox
+
+El script crea el contenedor como **unprivileged**. En un LXC de este tipo, el
+UID 1000 del contenedor no equivale necesariamente al UID 1000 del host; con el
+mapeo por defecto suele corresponder a `100000 + UID`.
+
+Antes de asumir que un bind mount funcionará con UID/GID 1000, comprueba:
+
+```bash
+pct config <CTID>
+ls -ln /ruta/del/host
+```
+
+Si el directorio del host está preparado para otro UID/GID, ajusta el
+propietario del mount, el mapeo del contenedor o los `SERVICE_UID`/`SERVICE_GID`
+de la instalación. No cambies solo el usuario del contenedor sin revisar los
+permisos del host.
 
 ## Actualización
 

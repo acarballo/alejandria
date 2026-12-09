@@ -7,6 +7,12 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Changed
+
+- El instalador LXC crea `alejandria` con UID/GID 1000 por defecto y permite
+  ajustarlo con `SERVICE_UID`/`SERVICE_GID`. Si el usuario ya existe, conserva
+  sus IDs y avisa.
+
 ## [0.2.1] - 2026-12-06
 
 ### Added

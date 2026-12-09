@@ -410,6 +410,11 @@ El instalador configura MariaDB, Node, pnpm, compila, instala el servicio
 systemd `alejandria-api`, publica Nginx y añade el comando de actualización.
 Revisa `/srv/alejandria/app/.env` en producción.
 
+Por defecto crea `alejandria` con UID/GID `1000`; se puede cambiar con
+`SERVICE_UID` y `SERVICE_GID`. En LXC no privilegiados hay que revisar el mapeo
+de IDs de los bind mounts de Proxmox; detalles en
+[`docs/deployment.md`](docs/deployment.md#usuario-uidgid-y-mounts).
+
 **Actualizar** desde la consola del LXC:
 
 ```bash

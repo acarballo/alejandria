@@ -9,7 +9,8 @@ set -euo pipefail
 #
 # Variables opcionales:
 #   CTID, CT_HOSTNAME, CT_CORES, CT_RAM, CT_DISK, CT_STORAGE, CT_BRIDGE,
-#   CT_TEMPLATE_STORAGE, DEBIAN_MAJOR, ALEJANDRIA_MODE, ALEJANDRIA_REPO_URL
+#   CT_TEMPLATE_STORAGE, DEBIAN_MAJOR, ALEJANDRIA_MODE, ALEJANDRIA_REPO_URL,
+#   SERVICE_UID (1000), SERVICE_GID (1000)
 #
 # ALEJANDRIA_MODE puede ser: interactive, default, advanced o noninteractive.
 
@@ -23,6 +24,8 @@ CT_STORAGE="${CT_STORAGE:-local-lvm}"
 CT_BRIDGE="${CT_BRIDGE:-vmbr0}"
 CT_TEMPLATE_STORAGE="${CT_TEMPLATE_STORAGE:-local}"
 DEBIAN_MAJOR="${DEBIAN_MAJOR:-13}"
+SERVICE_UID="${SERVICE_UID:-1000}"
+SERVICE_GID="${SERVICE_GID:-1000}"
 HOST_ARCH="$(dpkg --print-architecture 2>/dev/null || true)"
 REPO_URL="${ALEJANDRIA_REPO_URL:-}"
 MODE="${ALEJANDRIA_MODE:-interactive}"
@@ -331,6 +334,14 @@ validate_config() {
     msg_error "Bridge y repositorio son obligatorios."
     exit 1
   fi
+  if ! [[ "$SERVICE_UID" =~ ^[1-9][0-9]*$ ]] || (( SERVICE_UID > 65533 )); then
+    msg_error "SERVICE_UID no válido: ${SERVICE_UID}. Usa un UID entre 1 y 65533."
+    exit 1
+  fi
+  if ! [[ "$SERVICE_GID" =~ ^[1-9][0-9]*$ ]] || (( SERVICE_GID > 65533 )); then
+    msg_error "SERVICE_GID no válido: ${SERVICE_GID}. Usa un GID entre 1 y 65533."
+    exit 1
+  fi
 }
 
 summary() {
@@ -340,6 +351,7 @@ Sistema:        Debian ${DEBIAN_MAJOR} (${HOST_ARCH})
 Recursos:       ${CT_CORES} CPU · ${CT_RAM} MB RAM · ${CT_DISK} GB disco
 Storage:        ${CT_STORAGE} (contenedor) · ${CT_TEMPLATE_STORAGE} (plantillas)
 Red:            ${CT_BRIDGE} · DHCP
+Servicio:       alejandria (${SERVICE_UID}:${SERVICE_GID})
 Repositorio:    ${REPO_URL}
 EOF
 }
@@ -445,7 +457,10 @@ pct exec "$CTID" -- git clone "$REPO_URL" "$APP_DIR"
 msg_ok "Repositorio clonado."
 
 step "Ejecutando instalador"
-pct exec "$CTID" -- bash "${APP_DIR}/deploy/install.sh"
+pct exec "$CTID" -- env \
+  SERVICE_UID="${SERVICE_UID}" \
+  SERVICE_GID="${SERVICE_GID}" \
+  bash "${APP_DIR}/deploy/install.sh"
 
 IP="$(pct exec "$CTID" -- hostname -I | awk '{print $1}')"
 echo
@@ -454,5 +469,6 @@ cat <<EOF
   Web:       http://${IP}/
   API:       http://${IP}/api/health
   Config:    /srv/alejandria/app/.env
+  Usuario:   alejandria (${SERVICE_UID}:${SERVICE_GID})
   Actualizar: pct exec ${CTID} -- update
 EOF
