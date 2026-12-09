@@ -15,9 +15,9 @@ Crea un LXC Debian 13 sin privilegios, instala dependencias, clona el repositori
 y ejecuta `deploy/install.sh`. Variables opcionales: `CTID`, `CT_HOSTNAME`,
 `CT_CORES` (2), `CT_RAM` (2048 MB), `CT_DISK` (8 GB), `CT_STORAGE` (`local-lvm`),
 `CT_BRIDGE` (`vmbr0`), `DEBIAN_MAJOR` (13), `SERVICE_UID` (1000),
-`SERVICE_GID` (1000) y `ALEJANDRIA_MODE`. Usa `DEBIAN_MAJOR=12` para crear el
-contenedor sobre Debian 12. La plantilla se selecciona automáticamente para la
-arquitectura del host (`amd64` o `arm64`).
+`SERVICE_GID` (1000), `ALEJANDRIA_VERSION` (`latest`) y `ALEJANDRIA_MODE`. Usa
+`DEBIAN_MAJOR=12` para crear el contenedor sobre Debian 12. La plantilla se
+selecciona automáticamente para la arquitectura del host (`amd64` o `arm64`).
 
 El script abre un menú con instalación recomendada, configuración avanzada y
 resumen. Usa `whiptail` si está disponible y cae a texto si no. Para ejecución
@@ -110,13 +110,29 @@ permisos del host.
 Dentro del LXC:
 
 ```bash
-sudo update
-# equivalente a
-sudo alejandria-update
+sudo update                              # último tag vX.Y.Z
+sudo env ALEJANDRIA_VERSION=v0.3.0 update # versión fija
+sudo env ALEJANDRIA_VERSION=main update   # desarrollo
 ```
 
-El comando hace `git pull --ff-only`, `pnpm install`, migraciones de Prisma,
-build de API y web, y reinicia `alejandria-api` y Nginx.
+`ALEJANDRIA_VERSION` acepta `latest`, `main`, `edge` o un tag `vX.Y.Z`. La
+versión elegida se guarda en `.env` y se reutiliza en siguientes actualizaciones.
+La actualización comprueba que no haya cambios locales, hace `git fetch --tags`,
+cambia al tag o a `main`, instala dependencias, aplica migraciones, compila y
+reinicia `alejandria-api` y Nginx.
+
+### Instalaciones anteriores a este flujo
+
+El comando instalado en `/usr/local/bin/alejandria-update` no se actualiza solo
+la primera vez. Después de actualizar el código, ejecuta una vez el script del
+repositorio:
+
+```bash
+sudo /srv/alejandria/app/deploy/alejandria-update.sh
+```
+
+Ese script instala su nueva versión en `/usr/local/bin` y a partir de ahí se
+puede seguir usando `sudo update`.
 
 ## Servicios
 

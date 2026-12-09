@@ -418,8 +418,13 @@ de IDs de los bind mounts de Proxmox; detalles en
 **Actualizar** desde la consola del LXC:
 
 ```bash
-sudo update        # o: sudo alejandria-update
+sudo update                              # último tag vX.Y.Z
+sudo env ALEJANDRIA_VERSION=v0.3.0 update # versión fija
+sudo env ALEJANDRIA_VERSION=main update   # desarrollo
 ```
+
+La versión elegida se guarda en `.env` y se usa en las siguientes
+actualizaciones. Los cambios locales bloquean la actualización para no pisarlos.
 
 Guía completa (rutas, servicios, backups): [`docs/deployment.md`](docs/deployment.md).
 

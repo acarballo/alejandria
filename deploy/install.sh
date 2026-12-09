@@ -4,13 +4,14 @@ set -euo pipefail
 # Instalador de Alejandría para LXC (Debian 13/12 / Ubuntu 24.04)
 # Uso: sudo env SERVICE_UID=1000 SERVICE_GID=1000 ./deploy/install.sh
 # Requiere que el repositorio esté clonado en APP_DIR (por defecto /srv/alejandria/app).
-# Variables opcionales: SERVICE_UID (1000), SERVICE_GID (1000).
+# Variables opcionales: SERVICE_UID (1000), SERVICE_GID (1000), ALEJANDRIA_VERSION (latest).
 
 APP_DIR="${APP_DIR:-/srv/alejandria/app}"
 DATA_DIR="${DATA_DIR:-/srv/alejandria}"
 SERVICE_USER="${SERVICE_USER:-alejandria}"
 SERVICE_UID="${SERVICE_UID:-1000}"
 SERVICE_GID="${SERVICE_GID:-1000}"
+ALEJANDRIA_VERSION="${ALEJANDRIA_VERSION:-latest}"
 NODE_MAJOR="${NODE_MAJOR:-22}"
 PNPM_VERSION="${PNPM_VERSION:-9.15.4}"
 STEP=0
@@ -55,6 +56,14 @@ validate_service_ids() {
 
   if ! [[ "${SERVICE_GID}" =~ ^[1-9][0-9]*$ ]] || (( SERVICE_GID > 65533 )); then
     msg_error "SERVICE_GID no válido: ${SERVICE_GID}. Usa un GID entre 1 y 65533."
+    exit 1
+  fi
+}
+
+validate_deploy_version() {
+  if ! [[ "${ALEJANDRIA_VERSION}" =~ ^(latest|main|edge|v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+    msg_error "ALEJANDRIA_VERSION no válido: ${ALEJANDRIA_VERSION}."
+    msg_error "Usa latest, main, edge o un tag vX.Y.Z."
     exit 1
   fi
 }
@@ -174,6 +183,7 @@ chown -R "${SERVICE_USER}:${SERVICE_USER}" "${DATA_DIR}"
 msg_ok "Usuario ${SERVICE_USER} (${SERVICE_UID}:${SERVICE_GID}) y directorios preparados."
 
 step "Preparando variables de entorno"
+validate_deploy_version
 if [[ ! -f "${APP_DIR}/.env" ]]; then
   cp "${APP_DIR}/.env.example" "${APP_DIR}/.env"
   sed -i \
@@ -184,6 +194,7 @@ if [[ ! -f "${APP_DIR}/.env" ]]; then
     -e "s#^JWT_SECRET=.*#JWT_SECRET=\"$(openssl rand -hex 32)\"#" \
     -e "s#^ADMIN_PASSWORD=.*#ADMIN_PASSWORD=\"$(openssl rand -hex 8)\"#" \
     -e "s#^NODE_ENV=.*#NODE_ENV=production#" \
+    -e "s#^ALEJANDRIA_VERSION=.*#ALEJANDRIA_VERSION=\"${ALEJANDRIA_VERSION}\"#" \
     -e "s#localhost:3307#localhost:3306#" \
     "${APP_DIR}/.env"
   msg_warn "Revisa ${APP_DIR}/.env (usuario/contraseña de MariaDB)."
@@ -243,5 +254,6 @@ else
   printf '  API:        http://<ip-del-lxc>/api/health\n'
 fi
 printf '  Config:     %s/.env\n' "${APP_DIR}"
+printf '  Versión:    %s\n' "${ALEJANDRIA_VERSION}"
 printf '  Actualizar: sudo update\n'
 printf '  Logs:       journalctl -u alejandria-api -f\n'

@@ -10,7 +10,7 @@ set -euo pipefail
 # Variables opcionales:
 #   CTID, CT_HOSTNAME, CT_CORES, CT_RAM, CT_DISK, CT_STORAGE, CT_BRIDGE,
 #   CT_TEMPLATE_STORAGE, DEBIAN_MAJOR, ALEJANDRIA_MODE, ALEJANDRIA_REPO_URL,
-#   SERVICE_UID (1000), SERVICE_GID (1000)
+#   SERVICE_UID (1000), SERVICE_GID (1000), ALEJANDRIA_VERSION (latest)
 #
 # ALEJANDRIA_MODE puede ser: interactive, default, advanced o noninteractive.
 
@@ -26,6 +26,7 @@ CT_TEMPLATE_STORAGE="${CT_TEMPLATE_STORAGE:-local}"
 DEBIAN_MAJOR="${DEBIAN_MAJOR:-13}"
 SERVICE_UID="${SERVICE_UID:-1000}"
 SERVICE_GID="${SERVICE_GID:-1000}"
+ALEJANDRIA_VERSION="${ALEJANDRIA_VERSION:-latest}"
 HOST_ARCH="$(dpkg --print-architecture 2>/dev/null || true)"
 REPO_URL="${ALEJANDRIA_REPO_URL:-}"
 MODE="${ALEJANDRIA_MODE:-interactive}"
@@ -342,6 +343,42 @@ validate_config() {
     msg_error "SERVICE_GID no válido: ${SERVICE_GID}. Usa un GID entre 1 y 65533."
     exit 1
   fi
+  if ! [[ "$ALEJANDRIA_VERSION" =~ ^(latest|main|edge|v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+    msg_error "ALEJANDRIA_VERSION no válido: ${ALEJANDRIA_VERSION}."
+    msg_error "Usa latest, main, edge o un tag vX.Y.Z."
+    exit 1
+  fi
+}
+
+resolve_target_ref() {
+  local latest
+
+  case "$ALEJANDRIA_VERSION" in
+    main | edge)
+      printf 'main'
+      ;;
+    latest)
+      latest="$(pct exec "$CTID" -- git ls-remote --tags --refs "$REPO_URL" 'refs/tags/v*' |
+        awk -F/ '{print $NF}' |
+        grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' |
+        sort -V |
+        tail -n 1 || true)"
+
+      if [[ -z "$latest" ]]; then
+        msg_error "No se encontró ningún tag estable vX.Y.Z en ${REPO_URL}."
+        exit 1
+      fi
+      printf '%s' "$latest"
+      ;;
+    v*)
+      if ! pct exec "$CTID" -- git ls-remote --tags --refs "$REPO_URL" \
+        "refs/tags/${ALEJANDRIA_VERSION}" | grep -q .; then
+        msg_error "El tag ${ALEJANDRIA_VERSION} no existe en ${REPO_URL}."
+        exit 1
+      fi
+      printf '%s' "$ALEJANDRIA_VERSION"
+      ;;
+  esac
 }
 
 summary() {
@@ -352,6 +389,7 @@ Recursos:       ${CT_CORES} CPU · ${CT_RAM} MB RAM · ${CT_DISK} GB disco
 Storage:        ${CT_STORAGE} (contenedor) · ${CT_TEMPLATE_STORAGE} (plantillas)
 Red:            ${CT_BRIDGE} · DHCP
 Servicio:       alejandria (${SERVICE_UID}:${SERVICE_GID})
+Versión:        ${ALEJANDRIA_VERSION}
 Repositorio:    ${REPO_URL}
 EOF
 }
@@ -452,14 +490,16 @@ pct exec "$CTID" -- bash -c \
 msg_ok "Dependencias instaladas."
 
 step "Clonando Alejandría"
+TARGET_REF="$(resolve_target_ref)"
 pct exec "$CTID" -- mkdir -p /srv/alejandria
-pct exec "$CTID" -- git clone "$REPO_URL" "$APP_DIR"
-msg_ok "Repositorio clonado."
+pct exec "$CTID" -- git clone --branch "$TARGET_REF" "$REPO_URL" "$APP_DIR"
+msg_ok "Repositorio clonado en ${TARGET_REF}."
 
 step "Ejecutando instalador"
 pct exec "$CTID" -- env \
   SERVICE_UID="${SERVICE_UID}" \
   SERVICE_GID="${SERVICE_GID}" \
+  ALEJANDRIA_VERSION="${ALEJANDRIA_VERSION}" \
   bash "${APP_DIR}/deploy/install.sh"
 
 IP="$(pct exec "$CTID" -- hostname -I | awk '{print $1}')"
@@ -470,5 +510,6 @@ cat <<EOF
   API:       http://${IP}/api/health
   Config:    /srv/alejandria/app/.env
   Usuario:   alejandria (${SERVICE_UID}:${SERVICE_GID})
+  Versión:   ${TARGET_REF}
   Actualizar: pct exec ${CTID} -- update
 EOF

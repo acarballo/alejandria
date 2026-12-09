@@ -20,6 +20,7 @@ Edita `docker.env`:
 - `JWT_SECRET`.
 - `ADMIN_PASSWORD`.
 - `WEB_PORT` si el 8080 no está libre.
+- `ALEJANDRIA_VERSION`: `latest`, un tag `vX.Y.Z`, o `main`/`edge`.
 - `IMPORT_USE_POLLING=true` si la carpeta de importación está en un bind mount,
   NFS o SMB sin eventos fiables.
 - `PUBLIC_BASE_URL` (opcional) si publicas OPDS detrás de un dominio; por ejemplo
@@ -28,6 +29,18 @@ Edita `docker.env`:
 `COOKIE_SECURE=true` solo si publicas la aplicación mediante HTTPS.
 
 ## 2. Arrancar
+
+Con el repositorio clonado y `docker.env` configurado, usa el actualizador para
+fijar la versión antes de construir:
+
+```bash
+./deploy/docker/update.sh
+
+# O una versión concreta
+ALEJANDRIA_VERSION=v0.3.0 ./deploy/docker/update.sh
+```
+
+También se puede construir manualmente desde el checkout actual:
 
 ```bash
 docker compose --env-file docker.env up -d --build
@@ -75,10 +88,27 @@ Si prefieres carpetas del host, sustituye los volúmenes por bind mounts en
 
 ## 5. Actualizar
 
+El script de actualización resuelve la versión, cambia el checkout y reconstruye:
+
 ```bash
-git pull --ff-only
+./deploy/docker/update.sh
+
+# Versión fija
+ALEJANDRIA_VERSION=v0.3.0 ./deploy/docker/update.sh
+
+# Desarrollo
+ALEJANDRIA_VERSION=main ./deploy/docker/update.sh
+```
+
+La versión elegida se guarda en `docker.env`. Equivalente manual:
+
+```bash
+git fetch --tags --prune origin
+git checkout v0.3.0
 docker compose --env-file docker.env up -d --build
 ```
+
+La actualización falla si hay cambios locales sin commitear.
 
 ## 6. Parar
 

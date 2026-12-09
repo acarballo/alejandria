@@ -7,11 +7,20 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- Despliegues LXC y Docker guiados por `ALEJANDRIA_VERSION` (`latest`, tag fijo
+  o `main`/`edge`). Las actualizaciones comprueban cambios locales, resuelven el
+  tag, hacen checkout y reconstruyen.
+- Script `deploy/docker/update.sh` para actualizar el despliegue Docker.
+
 ### Changed
 
 - El instalador LXC crea `alejandria` con UID/GID 1000 por defecto y permite
   ajustarlo con `SERVICE_UID`/`SERVICE_GID`. Si el usuario ya existe, conserva
   sus IDs y avisa.
+- El instalador guarda la versión elegida en `.env`; el actualizador LXC instala
+  su propia versión nueva tras actualizar.
 
 ## [0.2.1] - 2026-12-06
 
