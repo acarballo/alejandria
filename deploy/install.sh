@@ -2,12 +2,15 @@
 set -euo pipefail
 
 # Instalador de Alejandría para LXC (Debian 13/12 / Ubuntu 24.04)
-# Uso: sudo ./deploy/install.sh
+# Uso: sudo env SERVICE_UID=1000 SERVICE_GID=1000 ./deploy/install.sh
 # Requiere que el repositorio esté clonado en APP_DIR (por defecto /srv/alejandria/app).
+# Variables opcionales: SERVICE_UID (1000), SERVICE_GID (1000).
 
 APP_DIR="${APP_DIR:-/srv/alejandria/app}"
 DATA_DIR="${DATA_DIR:-/srv/alejandria}"
 SERVICE_USER="${SERVICE_USER:-alejandria}"
+SERVICE_UID="${SERVICE_UID:-1000}"
+SERVICE_GID="${SERVICE_GID:-1000}"
 NODE_MAJOR="${NODE_MAJOR:-22}"
 PNPM_VERSION="${PNPM_VERSION:-9.15.4}"
 STEP=0
@@ -42,6 +45,71 @@ run_service() {
     HOME="${home:-/home/${SERVICE_USER}}" \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     "$@"
+}
+
+validate_service_ids() {
+  if ! [[ "${SERVICE_UID}" =~ ^[1-9][0-9]*$ ]] || (( SERVICE_UID > 65533 )); then
+    msg_error "SERVICE_UID no válido: ${SERVICE_UID}. Usa un UID entre 1 y 65533."
+    exit 1
+  fi
+
+  if ! [[ "${SERVICE_GID}" =~ ^[1-9][0-9]*$ ]] || (( SERVICE_GID > 65533 )); then
+    msg_error "SERVICE_GID no válido: ${SERVICE_GID}. Usa un GID entre 1 y 65533."
+    exit 1
+  fi
+}
+
+prepare_service_account() {
+  local existing_uid existing_gid existing_group_gid
+
+  if id -u "${SERVICE_USER}" >/dev/null 2>&1; then
+    existing_uid="$(id -u "${SERVICE_USER}")"
+    existing_gid="$(id -g "${SERVICE_USER}")"
+
+    if ! getent group "${SERVICE_USER}" >/dev/null 2>&1; then
+      msg_error "El usuario ${SERVICE_USER} existe, pero el grupo ${SERVICE_USER} no."
+      msg_error "Crea el grupo o elimina el usuario antes de continuar."
+      exit 1
+    fi
+
+    if [[ "${existing_uid}" != "${SERVICE_UID}" || "${existing_gid}" != "${SERVICE_GID}" ]]; then
+      msg_warn "El usuario ${SERVICE_USER} ya existe con UID/GID ${existing_uid}:${existing_gid}."
+      msg_warn "Se conserva el UID/GID actual; no se modifica automáticamente."
+    fi
+
+    SERVICE_UID="${existing_uid}"
+    SERVICE_GID="${existing_gid}"
+    return 0
+  fi
+
+  if getent group "${SERVICE_USER}" >/dev/null 2>&1; then
+    existing_group_gid="$(getent group "${SERVICE_USER}" | cut -d: -f3)"
+    if [[ "${existing_group_gid}" != "${SERVICE_GID}" ]]; then
+      msg_error "El grupo ${SERVICE_USER} ya existe con GID ${existing_group_gid}, distinto de ${SERVICE_GID}."
+      msg_error "Define SERVICE_GID=${existing_group_gid} o elimina el grupo antes de continuar."
+      exit 1
+    fi
+  else
+    if getent group "${SERVICE_GID}" >/dev/null 2>&1; then
+      msg_error "El GID ${SERVICE_GID} ya está ocupado por el grupo $(getent group "${SERVICE_GID}" | cut -d: -f1)."
+      msg_error "Define SERVICE_GID con otro valor."
+      exit 1
+    fi
+    groupadd --gid "${SERVICE_GID}" "${SERVICE_USER}"
+  fi
+
+  if getent passwd "${SERVICE_UID}" >/dev/null 2>&1; then
+    msg_error "El UID ${SERVICE_UID} ya está ocupado por el usuario $(getent passwd "${SERVICE_UID}" | cut -d: -f1)."
+    msg_error "Define SERVICE_UID con otro valor."
+    exit 1
+  fi
+
+  useradd \
+    --uid "${SERVICE_UID}" \
+    --gid "${SERVICE_GID}" \
+    --create-home \
+    --shell /usr/sbin/nologin \
+    "${SERVICE_USER}"
 }
 
 header() {
@@ -99,12 +167,11 @@ COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack prepare "pnpm@${PNPM_VERSION}" --acti
 msg_ok "pnpm ${PNPM_VERSION} activo."
 
 step "Creando usuario y directorios"
-if ! id -u "${SERVICE_USER}" >/dev/null 2>&1; then
-  useradd --system --create-home --shell /usr/sbin/nologin "${SERVICE_USER}"
-fi
+validate_service_ids
+prepare_service_account
 mkdir -p "${DATA_DIR}/library" "${DATA_DIR}/import" "${DATA_DIR}/media" "${DATA_DIR}/config"
 chown -R "${SERVICE_USER}:${SERVICE_USER}" "${DATA_DIR}"
-msg_ok "Usuario y directorios preparados."
+msg_ok "Usuario ${SERVICE_USER} (${SERVICE_UID}:${SERVICE_GID}) y directorios preparados."
 
 step "Preparando variables de entorno"
 if [[ ! -f "${APP_DIR}/.env" ]]; then
