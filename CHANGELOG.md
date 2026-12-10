@@ -7,6 +7,8 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
 ### Added
 
 - Despliegues LXC y Docker guiados por `ALEJANDRIA_VERSION` (`latest`, tag fijo
