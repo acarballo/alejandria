@@ -1,4 +1,10 @@
-import { HttpException, Injectable, NotFoundException, OnModuleDestroy } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  Injectable,
+  NotFoundException,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import type {
   IsbnCandidate,
   IsbnCandidateSource,
@@ -127,6 +133,24 @@ export class MetadataService implements OnModuleDestroy {
     return this.providerInfo(provider);
   }
 
+  async testProvider(id: string): Promise<{ ok: true }> {
+    const provider = this.registry.get(id);
+    if (!provider) {
+      throw new NotFoundException('Proveedor de metadatos no encontrado');
+    }
+
+    const config = this.metadataSettings.getConfig(provider.id, provider.defaultEnabled);
+    if (!provider.isConfigured(config)) {
+      throw new BadRequestException('El proveedor no está configurado.');
+    }
+    if (!provider.test) {
+      throw new BadRequestException('Este proveedor no permite probar la conexión.');
+    }
+
+    await provider.test(config);
+    return { ok: true };
+  }
+
   private async runProvider(
     provider: MetadataProvider,
     query: MetadataQuery,
@@ -210,6 +234,7 @@ export class MetadataService implements OnModuleDestroy {
       configured,
       hasToken: Boolean(config.apiToken),
       available: config.enabled && configured,
+      testable: Boolean(provider.test),
     };
   }
 }

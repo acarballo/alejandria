@@ -9,6 +9,7 @@
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
   let savingId = $state<string | null>(null);
+  let testingId = $state<string | null>(null);
 
   onMount(() => {
     void load();
@@ -46,6 +47,21 @@
       error = cause instanceof Error ? cause.message : 'No se pudo guardar el proveedor';
     } finally {
       savingId = null;
+    }
+  }
+
+  async function testProvider(provider: MetadataProviderInfo): Promise<void> {
+    testingId = provider.id;
+    error = null;
+    success = null;
+
+    try {
+      await metadataApi.testProvider(provider.id);
+      success = `Conexión con ${provider.label} correcta.`;
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'No se pudo probar la conexión';
+    } finally {
+      testingId = null;
     }
   }
 
@@ -116,7 +132,11 @@
           </div>
 
           <label class="checkbox-row">
-            <input type="checkbox" bind:checked={provider.enabled} disabled={savingId !== null} />
+            <input
+              type="checkbox"
+              bind:checked={provider.enabled}
+              disabled={savingId !== null || testingId !== null}
+            />
             Usar este proveedor
           </label>
 
@@ -129,7 +149,7 @@
                 placeholder={provider.hasToken
                   ? 'Configurado; escribe para reemplazarlo'
                   : field.placeholder}
-                disabled={savingId !== null}
+                disabled={savingId !== null || testingId !== null}
               />
             </label>
           {/each}
@@ -141,15 +161,25 @@
           {/if}
 
           <div class="actions">
-            <button class="btn" type="submit" disabled={savingId !== null}>
+            <button class="btn" type="submit" disabled={savingId !== null || testingId !== null}>
               {savingId === provider.id ? 'Guardando…' : 'Guardar'}
             </button>
+            {#if provider.testable}
+              <button
+                class="btn btn-ghost"
+                type="button"
+                onclick={() => void testProvider(provider)}
+                disabled={!provider.configured || savingId !== null || testingId !== null}
+              >
+                {testingId === provider.id ? 'Probando…' : 'Probar conexión'}
+              </button>
+            {/if}
             {#if provider.hasToken}
               <button
                 class="btn btn-ghost"
                 type="button"
                 onclick={() => void clearToken(provider)}
-                disabled={savingId !== null}
+                disabled={savingId !== null || testingId !== null}
               >
                 Borrar token
               </button>

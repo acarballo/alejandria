@@ -15,4 +15,8 @@ export const metadataApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
+  testProvider: (id: string) =>
+    apiFetch<{ ok: true }>(`/admin/metadata/providers/${id}/test`, {
+      method: 'POST',
+    }),
 };

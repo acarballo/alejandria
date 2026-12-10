@@ -27,4 +27,5 @@ export interface MetadataProvider {
     query: MetadataQuery,
     config: ProviderRuntimeConfig,
   ): Promise<MetadataCandidate[]>;
+  test?(config: ProviderRuntimeConfig): Promise<void>;
 }

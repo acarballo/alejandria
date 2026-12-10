@@ -336,6 +336,7 @@ export interface MetadataProviderInfo {
   configured: boolean;
   hasToken: boolean;
   available: boolean;
+  testable: boolean;
 }
 
 export interface FailedImportItem {
