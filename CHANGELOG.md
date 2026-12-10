@@ -19,6 +19,8 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 - Proveedor **Hardcover** para búsqueda de ISBN mediante GraphQL, con token
   `read:catalog`, manejo de errores de autenticación/rate limit y enlaces a su
   catálogo.
+- Paso de página en el lector con clic/tap en los laterales y swipe horizontal,
+  respetando enlaces, controles y selección de texto.
 
 ### Changed
 

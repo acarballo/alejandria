@@ -2,7 +2,13 @@
   import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import ePub, { type Book, type Location, type NavItem, type Rendition } from 'epubjs';
+  import ePub, {
+    type Book,
+    type Contents,
+    type Location,
+    type NavItem,
+    type Rendition,
+  } from 'epubjs';
   import type { ReadingProgress } from '@alejandria/shared';
   import { apiFetch } from '$lib/api/client';
   import ReaderIcon from '$lib/components/ReaderIcon.svelte';
@@ -26,6 +32,12 @@
 
   const PREFS_KEY = 'alejandria:reader-prefs';
   const MIN_SPREAD_WIDTH = 1000;
+  const PAGE_TURN_ZONE_RATIO = 0.2;
+  const SWIPE_THRESHOLD_PX = 48;
+  const TAP_MAX_DISTANCE_PX = 12;
+  const TAP_MAX_DURATION_MS = 450;
+  const INTERACTIVE_SELECTOR =
+    'a, button, input, textarea, select, option, label, [contenteditable="true"], [role="button"]';
   const DEFAULT_PREFS: ReaderPrefs = { theme: 'light', fontSize: 100, font: 'original' };
   const PALETTES: Record<ReaderTheme, { bg: string; fg: string; link: string; divider: string }> = {
     light: { bg: '#ffffff', fg: '#1f2937', link: '#1d4ed8', divider: 'rgba(15, 23, 42, 0.14)' },
@@ -49,6 +61,7 @@
   let locationsReady = false;
   let currentCfi: string | null = null;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  const gestureCleanups = new Map<Document, () => void>();
 
   let toc = $state<TocEntry[]>([]);
   let tocOpen = $state(false);
@@ -90,6 +103,7 @@
     document.removeEventListener('fullscreenchange', handleFullscreenChange);
     if (saveTimer) clearTimeout(saveTimer);
     saveProgressOnClose();
+    cleanupGestures();
     rendition?.destroy();
     book?.destroy();
   });
@@ -112,6 +126,8 @@
       });
       rendition.on('relocated', handleRelocated);
       rendition.on('keydown', handleKeydown);
+      rendition.on('rendered', handleRendered);
+      rendition.on('removed', handleRemoved);
 
       applyPreferences();
 
@@ -146,6 +162,132 @@
       error = cause instanceof Error ? cause.message : 'No se pudo abrir el libro';
       loading = false;
     }
+  }
+
+  function handleRendered(_section: unknown, view: { contents?: Contents }): void {
+    if (view.contents) {
+      attachContentGestures(view.contents);
+    }
+  }
+
+  function handleRemoved(_section: unknown, view: { contents?: Contents }): void {
+    if (view.contents) {
+      cleanupContent(view.contents);
+    }
+  }
+
+  function attachContentGestures(contents: Contents): void {
+    const doc = contents.document;
+    const win = contents.window;
+    if (gestureCleanups.has(doc)) return;
+
+    let start: {
+      id: number;
+      x: number;
+      y: number;
+      time: number;
+      target: EventTarget | null;
+    } | null = null;
+
+    const reset = (): void => {
+      start = null;
+    };
+
+    const handlePointerDown = (event: PointerEvent): void => {
+      if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) {
+        return;
+      }
+      if (isInteractiveTarget(event.target)) {
+        start = null;
+        return;
+      }
+
+      start = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        time: Date.now(),
+        target: event.target,
+      };
+    };
+
+    const handlePointerUp = (event: PointerEvent): void => {
+      if (!start || start.id !== event.pointerId) return;
+
+      const initial = start;
+      start = null;
+      const dx = event.clientX - initial.x;
+      const dy = event.clientY - initial.y;
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
+      const duration = Date.now() - initial.time;
+
+      if (
+        isInteractiveTarget(initial.target) ||
+        isInteractiveTarget(event.target) ||
+        !isSelectionCollapsed(win)
+      ) {
+        return;
+      }
+
+      if (absX >= SWIPE_THRESHOLD_PX && absX > absY * 1.25 && duration <= 1200) {
+        if (dx < 0) next();
+        else prev();
+        return;
+      }
+
+      if (
+        absX <= TAP_MAX_DISTANCE_PX &&
+        absY <= TAP_MAX_DISTANCE_PX &&
+        duration <= TAP_MAX_DURATION_MS
+      ) {
+        const width = win.innerWidth || doc.documentElement.clientWidth;
+        if (event.clientX <= width * PAGE_TURN_ZONE_RATIO) {
+          prev();
+        } else if (event.clientX >= width * (1 - PAGE_TURN_ZONE_RATIO)) {
+          next();
+        }
+      }
+    };
+
+    doc.addEventListener('pointerdown', handlePointerDown, true);
+    doc.addEventListener('pointerup', handlePointerUp, true);
+    doc.addEventListener('pointercancel', reset, true);
+    doc.addEventListener('pointerleave', reset, true);
+
+    gestureCleanups.set(doc, () => {
+      doc.removeEventListener('pointerdown', handlePointerDown, true);
+      doc.removeEventListener('pointerup', handlePointerUp, true);
+      doc.removeEventListener('pointercancel', reset, true);
+      doc.removeEventListener('pointerleave', reset, true);
+    });
+  }
+
+  function cleanupContent(contents: Contents): void {
+    const cleanup = gestureCleanups.get(contents.document);
+    cleanup?.();
+    gestureCleanups.delete(contents.document);
+  }
+
+  function cleanupGestures(): void {
+    for (const cleanup of gestureCleanups.values()) {
+      cleanup();
+    }
+    gestureCleanups.clear();
+  }
+
+  function isInteractiveTarget(target: EventTarget | null): boolean {
+    const node = target as Node | null;
+    if (!node) return false;
+
+    const element =
+      node.nodeType === 1 ? (node as Element) : (node.parentElement as Element | null);
+    return Boolean(element?.closest(INTERACTIVE_SELECTOR));
+  }
+
+  function isSelectionCollapsed(win: Window): boolean {
+    const selection = win.getSelection();
+    return !selection || selection.isCollapsed || selection.toString().trim() === '';
   }
 
   function handleRelocated(location: Location): void {
