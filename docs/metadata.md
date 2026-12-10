@@ -7,8 +7,9 @@ todos los proveedores disponibles.
 ## Proveedores incluidos
 
 - **Open Library**: activo por defecto. No requiere configuración.
-- **Hardcover**: previsto en la issue #7. Requiere un token y estará desactivado
-  hasta configurarlo.
+- **Hardcover**: desactivado hasta configurar un Personal Access Token con el
+  scope `read:catalog`. El token se crea en
+  <https://hardcover.app/account/api/keys/new>.
 
 ## Configuración
 
@@ -22,14 +23,20 @@ Los tokens se guardan en el servidor, en `metadata-providers.json`, junto a
 `settings.json`, con permisos `0600` cuando el sistema de archivos lo permite.
 Nunca se devuelven al navegador: la API solo expone `hasToken`.
 
+Hardcover usa el plan gratuito con un límite orientativo de 5.000 peticiones al
+día, 60 por minuto y un burst de 10. La API está en beta y los tokens pueden
+expirar o resetearse; si deja de funcionar, revisa el estado en Metadatos.
+
 ## API administrativa
 
 ```text
 GET /api/admin/metadata/providers
 PUT /api/admin/metadata/providers/:id
+POST /api/admin/metadata/providers/:id/test
 ```
 
 `PUT` acepta `enabled`, `apiToken` y `clearToken`. Nunca devuelve el token.
+`POST .../test` permite comprobar la conexión con el proveedor configurado.
 
 ## Búsqueda
 

@@ -16,6 +16,9 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 - Arquitectura de proveedores de metadatos con configuración desde
   **Configuración → Metadatos**, proveedores activables, tokens en el servidor y
   resultados parciales/deduplicados por ISBN.
+- Proveedor **Hardcover** para búsqueda de ISBN mediante GraphQL, con token
+  `read:catalog`, manejo de errores de autenticación/rate limit y enlaces a su
+  catálogo.
 
 ### Changed
 
