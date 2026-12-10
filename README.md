@@ -316,8 +316,9 @@ exponen estáticamente. La descarga anónima y la administración están bloquea
 
 ## Lectura online (M6)
 
-- `/books/[id]/read` · visor con **epub.js**: paginado, botones anterior/siguiente
-  y flechas del teclado.
+- `/books/[id]/read` · visor con **epub.js**: paginado, botones
+  anterior/siguiente, flechas del teclado, clic/tap en los laterales y swipe
+  horizontal. Los enlaces y la selección de texto no activan el paso de página.
 - “Leer online” abre el lector en **pestaña nueva**. El lector ocupa toda la
   pantalla, sin los menús de la app, y tiene botón de **cerrar pestaña**.
 - **Doble página automática** cuando el ancho supera 1000 px, con **separador
