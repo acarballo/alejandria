@@ -7,6 +7,11 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- Comprobación de la última release/tag desde Administración, con caché,
+  enlace a la release y refresco manual.
+
 ### Fixed
 
 - Navegación del lector por clic lateral: dirección estable, listeners reenganchados

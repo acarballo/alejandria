@@ -119,8 +119,10 @@ por defecto desde `.env.example`; en instalaciones existentes hay que añadir
 `API_HOST` y reiniciar `alejandria-api`. Esto deja de permitir el acceso directo
 al puerto `3000` desde la LAN.
 
-Desde **Configuración → Sistema** se puede consultar el host/puerto configurado y
-lanzar una comprobación básica de acceso. Si hay un consumidor externo usando el
+Desde **Configuración → Sistema** se puede consultar el host/puerto configurado,
+lanzar una comprobación básica de acceso y comprobar si hay una release nueva.
+`APP_REPOSITORY` define el repositorio público consultado (por defecto
+`acarballo/alejandria`). Si hay un consumidor externo usando el
 `3000`, coordinad el cambio antes de aplicarlo.
 
 ## Actualización

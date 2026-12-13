@@ -339,6 +339,16 @@ export interface MetadataProviderInfo {
   testable: boolean;
 }
 
+export interface UpdateInfo {
+  currentVersion: string;
+  latestVersion: string | null;
+  updateAvailable: boolean;
+  releaseUrl: string | null;
+  publishedAt: string | null;
+  checkedAt: string;
+  error: string | null;
+}
+
 export interface ApiAccessInfo {
   configuredHost: string;
   port: number;

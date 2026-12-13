@@ -39,6 +39,7 @@ services:
       SETTINGS_FILE: /data/config/settings.json
       IMPORT_USE_POLLING: ${IMPORT_USE_POLLING:-false}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      APP_REPOSITORY: ${APP_REPOSITORY:-acarballo/alejandria}
     expose:
       - '3000'
     volumes:
