@@ -16,6 +16,7 @@
   import { askConfirm } from '$lib/stores/confirm.svelte';
   import MetadataProvidersPanel from '$lib/components/MetadataProvidersPanel.svelte';
   import ApiAccessPanel from '$lib/components/ApiAccessPanel.svelte';
+  import UpdatePanel from '$lib/components/UpdatePanel.svelte';
 
   type ConfigTab = 'rutas' | 'mantenimiento' | 'metadatos' | 'sistema';
 
@@ -592,5 +593,8 @@
 {:else if activeTab === 'metadatos'}
   <MetadataProvidersPanel />
 {:else}
-  <ApiAccessPanel />
+  <div>
+    <ApiAccessPanel />
+    <UpdatePanel />
+  </div>
 {/if}
