@@ -22,10 +22,11 @@ async function bootstrap() {
   app.useStaticAssets(storage.mediaDir, { prefix: '/media/' });
 
   const config = app.get(ConfigService);
-  const port = config.get<number>('API_PORT', 3000);
+  const port = Number(config.get<string>('API_PORT') ?? 3000);
+  const host = config.get<string>('API_HOST') ?? '0.0.0.0';
 
-  await app.listen(port);
-  console.log(`Alejandría API escuchando en http://localhost:${port}/api`);
+  await app.listen(port, host);
+  console.log(`Alejandría API escuchando en http://${host}:${port}/api`);
 }
 
 void bootstrap();

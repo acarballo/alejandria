@@ -15,8 +15,9 @@
   import { settingsApi } from '$lib/api/settings';
   import { askConfirm } from '$lib/stores/confirm.svelte';
   import MetadataProvidersPanel from '$lib/components/MetadataProvidersPanel.svelte';
+  import ApiAccessPanel from '$lib/components/ApiAccessPanel.svelte';
 
-  type ConfigTab = 'rutas' | 'mantenimiento' | 'metadatos';
+  type ConfigTab = 'rutas' | 'mantenimiento' | 'metadatos' | 'sistema';
 
   const IMPORT_STATUS_LABELS: Record<ImportJobSummary['status'], string> = {
     PENDING: 'Pendiente',
@@ -32,7 +33,9 @@
       ? 'mantenimiento'
       : requestedTab === 'metadatos'
         ? 'metadatos'
-        : 'rutas',
+        : requestedTab === 'sistema'
+          ? 'sistema'
+          : 'rutas',
   );
 
   let settings = $state<AppSettings | null>(null);
@@ -307,6 +310,14 @@
   >
     Metadatos
   </button>
+  <button
+    class="chip"
+    class:active={activeTab === 'sistema'}
+    type="button"
+    onclick={() => setTab('sistema')}
+  >
+    Sistema
+  </button>
 </div>
 
 {#if loading}
@@ -578,6 +589,8 @@
       </div>
     {/if}
   </section>
-{:else}
+{:else if activeTab === 'metadatos'}
   <MetadataProvidersPanel />
+{:else}
+  <ApiAccessPanel />
 {/if}

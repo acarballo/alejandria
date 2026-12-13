@@ -105,6 +105,24 @@ propietario del mount, el mapeo del contenedor o los `SERVICE_UID`/`SERVICE_GID`
 de la instalación. No cambies solo el usuario del contenedor sin revisar los
 permisos del host.
 
+## Acceso a la API
+
+En LXC, la API debe escuchar solo en loopback:
+
+```dotenv
+API_HOST=127.0.0.1
+API_PORT=3000
+```
+
+Nginx sigue siendo el único punto de entrada. Las instalaciones nuevas lo usan
+por defecto desde `.env.example`; en instalaciones existentes hay que añadir
+`API_HOST` y reiniciar `alejandria-api`. Esto deja de permitir el acceso directo
+al puerto `3000` desde la LAN.
+
+Desde **Configuración → Sistema** se puede consultar el host/puerto configurado y
+lanzar una comprobación básica de acceso. Si hay un consumidor externo usando el
+`3000`, coordinad el cambio antes de aplicarlo.
+
 ## Actualización
 
 Dentro del LXC:

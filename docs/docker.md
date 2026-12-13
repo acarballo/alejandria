@@ -52,7 +52,9 @@ La web queda en:
 http://<ip-del-host>:8080/
 ```
 
-La API no publica el puerto 3000; Nginx lo consume por la red interna de Compose.
+La API no publica el puerto 3000; escucha en `0.0.0.0` dentro de la red interna
+de Compose y Nginx lo consume por ahí. Desde **Configuración → Sistema** puedes
+comprobar el estado de acceso.
 
 ## 3. Comprobar
 
