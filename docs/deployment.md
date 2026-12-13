@@ -118,8 +118,10 @@ sudo env ALEJANDRIA_VERSION=main update   # desarrollo
 `ALEJANDRIA_VERSION` acepta `latest`, `main`, `edge` o un tag `vX.Y.Z`. La
 versión elegida se guarda en `.env` y se reutiliza en siguientes actualizaciones.
 La actualización comprueba que no haya cambios locales, hace `git fetch --tags`,
-cambia al tag o a `main`, instala dependencias, aplica migraciones, compila y
-reinicia `alejandria-api` y Nginx.
+cambia al tag o a `main`, para `alejandria-api` y Nginx, instala dependencias,
+aplica migraciones, compila, valida Nginx, arranca la API, espera
+`/api/health` y vuelve a arrancar Nginx. Si algo falla, intenta restaurar los
+servicios y muestra el estado de `alejandria-api`.
 
 ### Instalaciones anteriores a este flujo
 

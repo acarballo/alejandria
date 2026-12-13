@@ -11,6 +11,8 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 - Navegación del lector por clic lateral: dirección estable, listeners reenganchados
   tras cada cambio de sección y pulsaciones encoladas en vez de descartadas.
+- La actualización LXC para API y Nginx antes de reconstruir, valida Nginx, espera
+  `/api/health` y restaura los servicios si el proceso falla.
 
 ## [0.3.0] - 2026-12-10
 
