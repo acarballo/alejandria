@@ -7,6 +7,8 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-13
+
 ### Added
 
 - Comprobación de la última release/tag desde Administración, con caché,
