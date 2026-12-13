@@ -61,6 +61,7 @@
   let locationsReady = false;
   let currentCfi: string | null = null;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let navigationQueue: Promise<void> = Promise.resolve();
   const gestureCleanups = new Map<Document, () => void>();
 
   let toc = $state<TocEntry[]>([]);
@@ -170,6 +171,16 @@
     }
   }
 
+  function attachCurrentContents(): void {
+    if (!rendition) return;
+
+    const contents = rendition.getContents();
+    const list = Array.isArray(contents) ? contents : contents ? [contents] : [];
+    for (const item of list) {
+      attachContentGestures(item);
+    }
+  }
+
   function handleRemoved(_section: unknown, view: { contents?: Contents }): void {
     if (view.contents) {
       cleanupContent(view.contents);
@@ -241,10 +252,10 @@
         absY <= TAP_MAX_DISTANCE_PX &&
         duration <= TAP_MAX_DURATION_MS
       ) {
-        const width = win.innerWidth || doc.documentElement.clientWidth;
-        if (event.clientX <= width * PAGE_TURN_ZONE_RATIO) {
+        const { x, width } = viewportPosition(win, event.clientX);
+        if (x <= width * PAGE_TURN_ZONE_RATIO) {
           prev();
-        } else if (event.clientX >= width * (1 - PAGE_TURN_ZONE_RATIO)) {
+        } else if (x >= width * (1 - PAGE_TURN_ZONE_RATIO)) {
           next();
         }
       }
@@ -290,7 +301,21 @@
     return !selection || selection.isCollapsed || selection.toString().trim() === '';
   }
 
+  function viewportPosition(win: Window, clientX: number): { x: number; width: number } {
+    const frame = win.frameElement as HTMLIFrameElement | null;
+    const frameRect = frame?.getBoundingClientRect();
+    const parent = win.parent;
+    const width =
+      frameRect && parent && parent !== win
+        ? parent.innerWidth
+        : (frameRect?.width ?? win.innerWidth);
+    const x = frameRect ? frameRect.left + clientX : clientX;
+
+    return { x, width };
+  }
+
   function handleRelocated(location: Location): void {
+    attachCurrentContents();
     const start = location.start;
     currentCfi = start.cfi ?? currentCfi;
     currentHref = start.href;
@@ -456,12 +481,22 @@
     if (settingsOpen) tocOpen = false;
   }
 
+  function enqueueNavigation(direction: 'prev' | 'next'): void {
+    navigationQueue = navigationQueue
+      .then(async () => {
+        if (!rendition) return;
+        if (direction === 'prev') await rendition.prev();
+        else await rendition.next();
+      })
+      .catch(() => {});
+  }
+
   function prev(): void {
-    void rendition?.prev();
+    enqueueNavigation('prev');
   }
 
   function next(): void {
-    void rendition?.next();
+    enqueueNavigation('next');
   }
 
   function handleKeydown(event: KeyboardEvent): void {

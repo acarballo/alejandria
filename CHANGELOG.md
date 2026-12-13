@@ -7,6 +7,11 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Navegación del lector por clic lateral: dirección estable, listeners reenganchados
+  tras cada cambio de sección y pulsaciones encoladas en vez de descartadas.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added
