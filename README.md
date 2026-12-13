@@ -94,7 +94,8 @@ página se elige la **apariencia** (Claro u Oscuro), que se guarda en la cuenta.
   rápidas; usa `GET /api/admin/overview`.
 - `/admin/users`: altas, roles, restablecimiento de contraseña y eliminación de usuarios.
 - `/admin/config`: rutas de biblioteca/importación, **Mantenimiento** (reescan y
-  normalización) y **Metadatos** (proveedores de ISBN y tokens).
+  normalización), **Metadatos** (proveedores de ISBN y tokens) y **Sistema**
+  (comprobación de acceso a la API).
 - `/admin/calidad`: panel de calidad de datos con pestañas de autores, libros e
   importaciones, y subfiltros por tipo de incidencia.
 - `/admin/categorias`: pestañas de categorías, etiquetas clasificadas y etiquetas

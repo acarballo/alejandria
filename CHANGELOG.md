@@ -14,6 +14,12 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 - La actualización LXC para API y Nginx antes de reconstruir, valida Nginx, espera
   `/api/health` y restaura los servicios si el proceso falla.
 
+### Security
+
+- La API puede escuchar solo en loopback en LXC mediante `API_HOST`; Docker la
+  mantiene en la red privada. Configuración → Sistema incluye una comprobación
+  básica de acceso al puerto.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

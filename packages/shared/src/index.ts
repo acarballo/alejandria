@@ -339,6 +339,24 @@ export interface MetadataProviderInfo {
   testable: boolean;
 }
 
+export interface ApiAccessInfo {
+  configuredHost: string;
+  port: number;
+  loopbackOnly: boolean;
+}
+
+export interface ApiAccessAddress {
+  address: string;
+  reachable: boolean;
+}
+
+export interface ApiAccessCheck {
+  checkedAt: string;
+  exposedOnNetwork: boolean | null;
+  addresses: ApiAccessAddress[];
+  error: string | null;
+}
+
 export interface FailedImportItem {
   id: string;
   path: string;
