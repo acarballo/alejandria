@@ -19,6 +19,9 @@
       (prefix) => page.url.pathname === prefix || page.url.pathname.startsWith(`${prefix}/`),
     ),
   );
+  const canUpload = $derived(
+    Boolean(auth.user && (auth.user.role === 'ADMIN' || auth.user.canUpload)),
+  );
   let navOpen = $state(false);
   let navEl = $state<HTMLElement>();
   let navToggle = $state<HTMLButtonElement>();
@@ -98,6 +101,14 @@
         >
           Mi Biblioteca
         </a>
+        {#if canUpload}
+          <a
+            href="/importar"
+            aria-current={page.url.pathname.startsWith('/importar') ? 'page' : undefined}
+          >
+            Importar
+          </a>
+        {/if}
         <a
           href="/acerca-de"
           aria-current={page.url.pathname.startsWith('/acerca-de') ? 'page' : undefined}

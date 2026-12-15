@@ -17,7 +17,7 @@ import {
   type Tag,
 } from '@prisma/client';
 import { watch, type FSWatcher } from 'chokidar';
-import { readFile, readdir, unlink } from 'node:fs/promises';
+import { readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ImportScanResult, ImportWatcherState, RescanState } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -121,6 +121,28 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
       sha256,
       addedById,
     });
+  }
+
+  async saveUploadToImportDir(buffer: Buffer, originalName: string): Promise<string> {
+    await this.storage.ensureDirs();
+
+    const base = sanitizeUploadFileName(originalName);
+    const stem = base.replace(/\.epub$/i, '') || 'libro';
+    let fileName = `${stem}.epub`;
+    let destination = path.join(this.storage.importDir, fileName);
+
+    for (let attempt = 1; await this.storage.pathExists(destination); attempt += 1) {
+      if (attempt > 100) {
+        throw new Error('No se pudo reservar un nombre para el EPUB subido');
+      }
+      fileName = `${stem} (${attempt}).epub`;
+      destination = path.join(this.storage.importDir, fileName);
+    }
+
+    const temporary = `${destination}.part`;
+    await writeFile(temporary, buffer);
+    await rename(temporary, destination);
+    return fileName;
   }
 
   listJobs(limit = 50): Promise<ImportJob[]> {
@@ -725,4 +747,15 @@ class Semaphore {
     if (next) next();
     else this.available += 1;
   }
+}
+
+function sanitizeUploadFileName(value: string): string {
+  const base = path.basename(value).normalize('NFC');
+  const safe = base
+    .replace(/[/\\:*?"<>|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!safe) return 'libro.epub';
+  return /\.epub$/i.test(safe) ? safe : `${safe}.epub`;
 }

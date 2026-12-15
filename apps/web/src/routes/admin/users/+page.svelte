@@ -17,7 +17,9 @@
   let username = $state('');
   let password = $state('');
   let role = $state<UserRole>('READER');
+  let canUpload = $state(false);
   let creating = $state(false);
+  let updatingUploadId = $state<string | null>(null);
 
   let passwordUser = $state<SessionUser | null>(null);
   let newPassword = $state('');
@@ -119,12 +121,13 @@
       const created = await apiFetch<SessionUser>('/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, username, password, role }),
+        body: JSON.stringify({ email, username, password, role, canUpload }),
       });
       email = '';
       username = '';
       password = '';
       role = 'READER';
+      canUpload = false;
       closeNewUser();
       await refresh();
       success = `Usuario ${created.username} creado.`;
@@ -132,6 +135,33 @@
       error = e instanceof Error ? e.message : 'Error al crear usuario';
     } finally {
       creating = false;
+    }
+  }
+
+  async function toggleUpload(user: SessionUser, value: boolean): Promise<void> {
+    if (user.role === 'ADMIN') return;
+
+    const previous = user.canUpload;
+    users = users.map((entry) => (entry.id === user.id ? { ...entry, canUpload: value } : entry));
+    updatingUploadId = user.id;
+    error = null;
+    success = null;
+
+    try {
+      const updated = await apiFetch<SessionUser>(`/users/${user.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ canUpload: value }),
+      });
+      users = users.map((entry) => (entry.id === updated.id ? updated : entry));
+      success = `Permiso de subida ${value ? 'activado' : 'desactivado'} para ${user.username}.`;
+    } catch (e) {
+      users = users.map((entry) =>
+        entry.id === user.id ? { ...entry, canUpload: previous } : entry,
+      );
+      error = e instanceof Error ? e.message : 'Error al actualizar el permiso de subida';
+    } finally {
+      updatingUploadId = null;
     }
   }
 
@@ -195,6 +225,10 @@
         <option value="ADMIN">Administrador</option>
       </select>
     </label>
+    <label class="checkbox-row">
+      <input type="checkbox" bind:checked={canUpload} disabled={role === 'ADMIN'} />
+      Puede subir EPUB
+    </label>
     <div class="actions">
       <button class="btn" type="submit" disabled={creating}>
         {creating ? 'Creando…' : 'Crear usuario'}
@@ -242,7 +276,7 @@
 {:else}
   <table class="table">
     <thead>
-      <tr><th>Usuario</th><th>Email</th><th>Rol</th><th></th></tr>
+      <tr><th>Usuario</th><th>Email</th><th>Rol</th><th>Subida</th><th></th></tr>
     </thead>
     <tbody>
       {#each users as user (user.id)}
@@ -250,6 +284,18 @@
           <td>{user.username}</td>
           <td>{user.email}</td>
           <td>{user.role === 'ADMIN' ? 'Administrador' : 'Lector'}</td>
+          <td>
+            <label class="switch-control">
+              <input
+                type="checkbox"
+                checked={user.role === 'ADMIN' || user.canUpload}
+                disabled={user.role === 'ADMIN' || updatingUploadId === user.id}
+                onchange={(event) => void toggleUpload(user, event.currentTarget.checked)}
+              />
+              <span class="switch-track" aria-hidden="true"></span>
+              <span>{user.role === 'ADMIN' || user.canUpload ? 'Sí' : 'No'}</span>
+            </label>
+          </td>
           <td>
             <div class="row-actions">
               <button class="btn btn-ghost" onclick={() => openPassword(user)}>Contraseña</button>
