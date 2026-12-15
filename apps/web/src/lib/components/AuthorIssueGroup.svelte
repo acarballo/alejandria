@@ -6,10 +6,12 @@
     group,
     onmerge,
     onrename,
+    onedit,
   }: {
     group: AuthorIssueGroup;
     onmerge: (targetId: string, sourceIds: string[]) => Promise<void>;
     onrename: (id: string, name: string) => Promise<void>;
+    onedit: (id: string) => void;
   } = $props();
 
   let targetId = $state('');
@@ -97,6 +99,14 @@
       <button class="btn" onclick={merge} disabled={busy || group.authors.length < 2}>
         {busy ? 'Fusionando…' : `Fusionar en «${targetName}»`}
       </button>
+      <button
+        class="btn btn-ghost"
+        type="button"
+        onclick={() => onedit(targetId)}
+        disabled={!targetId || busy}
+      >
+        Editar autor seleccionado
+      </button>
     </div>
 
     {#if error}
@@ -122,6 +132,17 @@
         {busy ? 'Guardando…' : 'Renombrar'}
       </button>
     </form>
+
+    <div class="actions">
+      <button
+        class="btn btn-ghost"
+        type="button"
+        onclick={() => onedit(group.authors[0].id)}
+        disabled={busy}
+      >
+        Editar autor
+      </button>
+    </div>
 
     <p class="muted">
       Para separar en varios autores, reasigna los autores desde la ficha del libro.

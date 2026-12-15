@@ -803,6 +803,38 @@ textarea {
   border-radius: 8px;
 }
 
+.author-list-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.author-bio-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.author-list-side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.author-external-link {
+  font-size: 0.8rem;
+}
+
 .issue-book-row {
   align-items: center;
 }
@@ -2842,5 +2874,15 @@ textarea {
   .isbn-current-cover {
     flex-basis: 56px;
     width: 56px;
+  }
+
+  .author-list-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .author-list-side {
+    align-items: flex-start;
+    text-align: left;
   }
 }

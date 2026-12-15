@@ -37,7 +37,15 @@ export const curationApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sourceAuthorIds }),
     }),
-  updateAuthor: (id: string, body: { name?: string; sortName?: string }) =>
+  updateAuthor: (
+    id: string,
+    body: {
+      name?: string;
+      sortName?: string;
+      bio?: string | null;
+      externalUrl?: string | null;
+    },
+  ) =>
     apiFetch<AuthorSummaryWithCount>(`/admin/authors/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

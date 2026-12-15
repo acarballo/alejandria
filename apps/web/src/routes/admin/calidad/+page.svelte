@@ -8,6 +8,7 @@
     IsbnCandidate,
   } from '@alejandria/shared';
   import { curationApi } from '$lib/api/curation';
+  import AuthorEditModal from '$lib/components/AuthorEditModal.svelte';
   import AuthorIssueGroup from '$lib/components/AuthorIssueGroup.svelte';
   import Icon from '$lib/components/Icon.svelte';
   import IsbnLookupModal from '$lib/components/IsbnLookupModal.svelte';
@@ -24,6 +25,7 @@
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
   let isbnTarget = $state<BookIssueItem | null>(null);
+  let authorEditId = $state<string | null>(null);
 
   const authorCount = $derived(
     (authorIssues?.variants.length ?? 0) + (authorIssues?.combined.length ?? 0),
@@ -209,7 +211,12 @@
         </p>
       {/if}
       {#each visibleAuthorGroups as group (group.key)}
-        <AuthorIssueGroup {group} onmerge={merge} onrename={rename} />
+        <AuthorIssueGroup
+          {group}
+          onmerge={merge}
+          onrename={rename}
+          onedit={(id) => (authorEditId = id)}
+        />
       {/each}
     </section>
   {:else if tab === 'books' && bookIssues}
@@ -296,3 +303,13 @@
     onapplied={handleIsbnApplied}
   />
 {/if}
+
+<AuthorEditModal
+  authorId={authorEditId}
+  onclose={() => (authorEditId = null)}
+  onsaved={() => {
+    authorEditId = null;
+    success = 'Autor actualizado.';
+    void load();
+  }}
+/>

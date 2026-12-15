@@ -78,12 +78,29 @@
 {:else if authors}
   <ul class="entity-list">
     {#each authors.items as author (author.id)}
-      <li>
-        <a href={`/authors/${author.id}`}>{author.name}</a>
-        <span class="muted">
-          {author.bookCount}
-          {author.bookCount === 1 ? 'libro' : 'libros'}
-        </span>
+      <li class="author-list-item">
+        <div class="author-list-main">
+          <a href={`/authors/${author.id}`}>{author.name}</a>
+          {#if author.bioSnippet}
+            <span class="author-bio-snippet">{author.bioSnippet}</span>
+          {/if}
+        </div>
+        <div class="author-list-side">
+          <span class="muted">
+            {author.bookCount}
+            {author.bookCount === 1 ? 'libro' : 'libros'}
+          </span>
+          {#if author.externalUrl}
+            <a
+              class="author-external-link"
+              href={author.externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Más información
+            </a>
+          {/if}
+        </div>
       </li>
     {/each}
   </ul>

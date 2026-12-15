@@ -221,6 +221,8 @@ export class CurationService {
       data: {
         name: name || undefined,
         sortName: sortName || undefined,
+        ...(dto.bio !== undefined ? { bio: dto.bio?.trim() || null } : {}),
+        ...(dto.externalUrl !== undefined ? { externalUrl: dto.externalUrl?.trim() || null } : {}),
       },
     });
 
