@@ -186,7 +186,7 @@ Guarda:
 - Para enlaces absolutos de OPDS detrás de un dominio, define `PUBLIC_BASE_URL`
   con el origen público, sin barra final ni `/api`.
 - Si `IMPORT_DIR` está en un bind mount/NFS/SMB y el watcher no recibe eventos,
-  activa `IMPORT_USE_POLLING="true"` o usa **Forzar importación** en
+  activa `IMPORT_USE_POLLING="true"` o usa **Escanear carpeta ahora** en
   **Configuración → Mantenimiento**.
 - `MEDIA_DIR` (portadas) se configura en `.env`; el resto de rutas también se
   puede ajustar desde la UI.

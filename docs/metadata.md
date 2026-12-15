@@ -15,13 +15,15 @@ todos los proveedores disponibles.
 
 En **Administración → Configuración → Metadatos** se puede:
 
-- activar o desactivar cada proveedor;
-- guardar o borrar el token de los proveedores que lo necesiten;
-- consultar si un proveedor está listo o le falta configuración.
+- activar o desactivar cada proveedor con un switch que guarda al cambiar;
+- editar o borrar el token de los proveedores que lo necesiten;
+- consultar si un proveedor está listo o le falta configuración;
+- ver una vista previa segura del token configurado.
 
 Los tokens se guardan en el servidor, en `metadata-providers.json`, junto a
 `settings.json`, con permisos `0600` cuando el sistema de archivos lo permite.
-Nunca se devuelven al navegador: la API solo expone `hasToken`.
+Nunca se devuelve el token completo al navegador: la API solo expone `hasToken`
+y una vista previa corta (`tokenPreview`).
 
 Hardcover usa el plan gratuito con un límite orientativo de 5.000 peticiones al
 día, 60 por minuto y un burst de 10. La API está en beta y los tokens pueden
@@ -35,8 +37,9 @@ PUT /api/admin/metadata/providers/:id
 POST /api/admin/metadata/providers/:id/test
 ```
 
-`PUT` acepta `enabled`, `apiToken` y `clearToken`. Nunca devuelve el token.
-`POST .../test` permite comprobar la conexión con el proveedor configurado.
+`PUT` acepta `enabled`, `apiToken` y `clearToken`. Nunca devuelve el token
+completo. `POST .../test` permite comprobar la conexión con el proveedor
+configurado.
 
 ## Búsqueda
 

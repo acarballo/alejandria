@@ -90,14 +90,17 @@ página se elige la **apariencia** (Claro u Oscuro), que se guarda en la cuenta.
 
 ## Administración
 
-- `/admin`: resumen con usuarios, biblioteca, incidencias pendientes y acciones
-  rápidas; usa `GET /api/admin/overview`.
-- `/admin/users`: altas, roles, restablecimiento de contraseña y eliminación de usuarios.
-- `/admin/config`: rutas de biblioteca/importación, **Mantenimiento** (reescan y
-  normalización), **Metadatos** (proveedores de ISBN y tokens) y **Sistema**
-  (acceso a la API y comprobación de actualizaciones).
+- `/admin`: resumen con cuatro tarjetas (Usuarios, Configuración, Calidad de
+  datos y Categorías) e incidencias de libros enlazadas; usa
+  `GET /api/admin/overview`.
+- `/admin/users`: altas, roles, permiso de subida de EPUB, restablecimiento de
+  contraseña y eliminación de usuarios.
+- `/admin/config`: pestañas de **Rutas**, **Mantenimiento**, **Metadatos** y
+  **Sistema**. Mantenimiento usa tarjetas con estadísticas; Metadatos permite
+  activar proveedores, editar/borrar tokens y ver una vista previa segura; Sistema
+  incluye acceso a la API, actualizaciones y comprobación de OPDS.
 - `/admin/calidad`: panel de calidad de datos con pestañas de autores, libros e
-  importaciones, y subfiltros por tipo de incidencia.
+  importaciones; la edición de libros se abre en modal.
 - `/admin/categorias`: pestañas de categorías, etiquetas clasificadas y etiquetas
   pendientes; creación de categorías mediante modal y reclasificación de la
   biblioteca.
@@ -119,9 +122,10 @@ marcar además una casilla de confirmación.
   cada 60 s y estado consultable en `GET /api/import/watcher`.
 - **Subida:** `POST /api/import/upload` (admin o usuarios con permiso de subida,
   multipart, campo `file`, máx. 200 MB). La web la expone en `/importar`; el
-  archivo se guarda en `IMPORT_DIR` y sigue el flujo normal del watcher.
+  archivo se guarda en `IMPORT_DIR` con escritura atómica y sigue el flujo normal
+  del watcher.
 - **Reescaneo:** `POST /api/import/scan` (admin) sobre la carpeta de importación.
-  También disponible como **Forzar importación** en
+  También disponible como **Escanear carpeta ahora** en
   **Configuración → Mantenimiento**, con contadores y últimos trabajos.
 - **Polling opcional:** `IMPORT_USE_POLLING=true` si `IMPORT_DIR` está en un bind
   mount, NFS o SMB sin eventos fiables.
@@ -174,7 +178,10 @@ Calidad de datos** y tiene tres pestañas:
 - **Nombres combinados:** autores con `y`, `&` o `and` (p. ej. `Arturo y
 Carlota Perez-Reverte`).
 - Acciones: **fusionar** en un autor canónico (el origen queda como alias y las
-  importaciones futuras usan el canónico) y **renombrar**.
+  importaciones futuras usan el canónico), **renombrar** y editar biografía o
+  enlace externo.
+- El listado público muestra una biografía corta y el enlace «Más información» si
+  están disponibles.
 
 API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
 `PATCH /api/admin/authors/:id`.
@@ -183,8 +190,10 @@ API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
 
 - Detecta: sin portada, sin ISBN, sin descripción, varios autores, autor combinado
   y ruta no canónica.
-- Cada libro enlaza a un **editor completo**: título, subtítulo, ISBN, idioma,
-  editorial, fecha, páginas, serie/número y descripción.
+- Cada libro abre un **modal de edición** con metadatos, autores y regeneración
+  de sidecars, sin salir de la lista.
+- La ficha permite editar título, subtítulo, ISBN, idioma, editorial, fecha,
+  páginas, serie/número y descripción.
 - **Búsqueda de ISBN:** en los libros sin ISBN, **Buscar ISBN** consulta los
   proveedores de metadatos activos por título y autor; el modal muestra las
   ediciones candidatas con editorial, fecha, idioma e ISBN-13 para elegir y
