@@ -7,6 +7,49 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
+### Added
+
+- Lector EPUB: interlineado configurable desde los ajustes de lectura, con opción
+  de mantener el valor original del libro.
+- Buscar ISBN: portada actual del libro en la cabecera para comparar con los
+  resultados de los proveedores.
+- Administración: sidebar con submenú de Configuración, cuatro tarjetas alineadas
+  en Resumen e incidencias de libros enlazadas a Calidad de datos.
+- Configuración: pestañas subrayadas, breadcrumb, títulos por sección y
+  Mantenimiento reorganizado en tarjetas con estadísticas y acción crítica.
+- Metadatos: vista previa del token, switch de activación con guardado automático,
+  edición y borrado del token sin botón global de guardado.
+- Sistema: comprobación de OPDS 1.2, OPDS 2.0 y descarga protegida.
+- Calidad de datos: navegación simplificada y edición de libros en modal con
+  metadatos y autores.
+- Autores: biografía corta en el listado, enlace externo «Más información»,
+  biografía completa en la ficha y edición desde administración.
+- Importación web: página `/importar` para administradores y usuarios con permiso
+  `canUpload`, con subida múltiple y zona de arrastre.
+- Usuarios: permiso por usuario para subir EPUB.
+- Migraciones: `external_url` en autores y `can_upload` en usuarios.
+
+### Changed
+
+- La subida web guarda el EPUB en `IMPORT_DIR` con escritura atómica y deja que el
+  watcher lo procese por el flujo normal, en lugar de importarlo directamente.
+- Las rutas de reescan y normalización se muestran como solo lectura y usan la
+  biblioteca configurada.
+- Los enlaces externos de autores se abren en pestaña nueva.
+- Calidad de datos usa un único nivel de pestañas y sincroniza pestaña e
+  incidencia con la URL.
+- La búsqueda de ISBN muestra la portada actual y mantiene las portadas de los
+  candidatos.
+
+### Security
+
+- La API solo expone una vista previa del token de metadatos, nunca el token
+  completo.
+- El endpoint de subida comprueba el permiso `canUpload` además del rol de
+  administrador.
+
 ## [0.3.1] - 2026-12-13
 
 ### Added

@@ -98,3 +98,14 @@ Un cliente OPDS puede configurarse así:
 
 Si el cliente solo admite feeds de adquisición, usa directamente
 `.../api/opds/v1.2/books`.
+
+## Comprobación desde administración
+
+En **Configuración → Sistema → OPDS** se puede lanzar una comprobación básica:
+
+- OPDS 1.2 responde con `application/atom+xml` y un feed Atom válido.
+- OPDS 2.0 responde con `application/opds+json` y un feed JSON válido.
+- La descarga de un EPUB sin credenciales devuelve `401`.
+
+La comprobación no sustituye a probar el catálogo en un lector OPDS real, pero
+sirve para detectar errores de configuración, proxy o autenticación.
