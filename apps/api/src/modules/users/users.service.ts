@@ -80,6 +80,7 @@ export class UsersService implements OnApplicationBootstrap {
           username: dto.username,
           passwordHash,
           role: dto.role ?? UserRole.READER,
+          canUpload: dto.canUpload ?? false,
         },
       });
       return toSessionUser(user);
@@ -99,6 +100,7 @@ export class UsersService implements OnApplicationBootstrap {
     if (dto.email !== undefined) data.email = dto.email.toLowerCase();
     if (dto.username !== undefined) data.username = dto.username;
     if (dto.role !== undefined) data.role = dto.role;
+    if (dto.canUpload !== undefined) data.canUpload = dto.canUpload;
     if (dto.password !== undefined) data.passwordHash = await hash(dto.password);
 
     try {

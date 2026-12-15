@@ -154,6 +154,7 @@ export interface SessionUser {
   email: string;
   username: string;
   role: UserRole;
+  canUpload: boolean;
   theme: ThemeId;
 }
 

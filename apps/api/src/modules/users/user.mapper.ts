@@ -7,6 +7,7 @@ export function toSessionUser(user: User): SessionUser {
     email: user.email,
     username: user.username,
     role: user.role as SessionUser['role'],
+    canUpload: user.canUpload,
     theme: user.theme === 'dark' ? 'dark' : 'light',
   };
 }
