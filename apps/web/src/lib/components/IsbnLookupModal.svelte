@@ -2,6 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import type { BookIssueItem, IsbnCandidate, IsbnCandidatesResponse } from '@alejandria/shared';
   import { curationApi } from '$lib/api/curation';
+  import CoverImage from './CoverImage.svelte';
   import Icon from './Icon.svelte';
 
   let {
@@ -176,25 +177,31 @@
 >
   <div class="tag-dialog-bar">
     <div class="isbn-dialog-heading">
-      <h2 id="isbn-dialog-title">Buscar ISBN</h2>
-      <dl class="isbn-book-meta">
-        <div>
-          <dt>Título</dt>
-          <dd>{book.title}</dd>
-        </div>
-        <div>
-          <dt>Autor</dt>
-          <dd>{authorsLabel}</dd>
-        </div>
-        <div>
-          <dt>Idioma</dt>
-          <dd>{languageLabel(book.language ?? null) ?? 'No indicado'}</dd>
-        </div>
-        <div>
-          <dt>Año</dt>
-          <dd>{bookYear ?? 'No indicado'}</dd>
-        </div>
-      </dl>
+      <div class="isbn-current-cover">
+        <CoverImage src={book.coverUrl} alt={`Portada actual de ${book.title}`} />
+        <span class="isbn-current-caption">Actual</span>
+      </div>
+      <div class="isbn-dialog-copy">
+        <h2 id="isbn-dialog-title">Buscar ISBN</h2>
+        <dl class="isbn-book-meta">
+          <div>
+            <dt>Título</dt>
+            <dd>{book.title}</dd>
+          </div>
+          <div>
+            <dt>Autor</dt>
+            <dd>{authorsLabel}</dd>
+          </div>
+          <div>
+            <dt>Idioma</dt>
+            <dd>{languageLabel(book.language ?? null) ?? 'No indicado'}</dd>
+          </div>
+          <div>
+            <dt>Año</dt>
+            <dd>{bookYear ?? 'No indicado'}</dd>
+          </div>
+        </dl>
+      </div>
     </div>
     <button class="icon-button" type="button" aria-label="Cerrar" onclick={close}>
       <Icon name="close" size={18} />
