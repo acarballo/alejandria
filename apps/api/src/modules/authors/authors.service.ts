@@ -45,6 +45,8 @@ export class AuthorsService {
         id: author.id,
         name: author.name,
         sortName: author.sortName,
+        bioSnippet: bioSnippet(author.bio),
+        externalUrl: author.externalUrl,
         bookCount: author._count.books,
       })),
       total,
@@ -94,6 +96,7 @@ export class AuthorsService {
       name: canonical.name,
       sortName: canonical.sortName,
       bio: canonical.bio,
+      externalUrl: canonical.externalUrl,
       bookCount: canonical._count.books,
       books: {
         items: books.map((book) => toBookSummary(book, this.coverUrl)),
@@ -103,4 +106,11 @@ export class AuthorsService {
       },
     };
   }
+}
+
+function bioSnippet(bio: string | null): string | null {
+  if (!bio) return null;
+
+  const clean = bio.replace(/\s+/g, ' ').trim();
+  return clean.length > 180 ? `${clean.slice(0, 177).trimEnd()}…` : clean;
 }

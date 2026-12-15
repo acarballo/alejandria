@@ -49,6 +49,8 @@ export interface TagSummary {
 
 export interface AuthorSummaryWithCount extends AuthorSummary {
   sortName?: string | null;
+  bioSnippet?: string | null;
+  externalUrl?: string | null;
   bookCount: number;
 }
 
