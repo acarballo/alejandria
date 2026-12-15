@@ -2,14 +2,16 @@
   import { onMount } from 'svelte';
   import type { MetadataProviderInfo } from '@alejandria/shared';
   import { metadataApi } from '$lib/api/metadata';
+  import { askConfirm } from '$lib/stores/confirm.svelte';
 
   let providers = $state<MetadataProviderInfo[]>([]);
-  let tokens = $state<Record<string, string>>({});
   let loading = $state(true);
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
   let savingId = $state<string | null>(null);
   let testingId = $state<string | null>(null);
+  let editingId = $state<string | null>(null);
+  let tokenInput = $state('');
 
   onMount(() => {
     void load();
@@ -28,23 +30,92 @@
     }
   }
 
-  async function save(provider: MetadataProviderInfo): Promise<void> {
+  function updateProvider(updated: MetadataProviderInfo): void {
+    providers = providers.map((provider) => (provider.id === updated.id ? updated : provider));
+  }
+
+  async function toggle(provider: MetadataProviderInfo, enabled: boolean): Promise<void> {
+    const previous = provider.enabled;
+    providers = providers.map((entry) =>
+      entry.id === provider.id ? { ...entry, enabled } : entry,
+    );
     savingId = provider.id;
     error = null;
     success = null;
 
-    const token = tokens[provider.id]?.trim();
+    try {
+      const updated = await metadataApi.updateProvider(provider.id, { enabled });
+      updateProvider(updated);
+      success = `${provider.label} ${enabled ? 'activado' : 'desactivado'}.`;
+    } catch (cause) {
+      providers = providers.map((entry) =>
+        entry.id === provider.id ? { ...entry, enabled: previous } : entry,
+      );
+      error = cause instanceof Error ? cause.message : 'No se pudo guardar el proveedor';
+    } finally {
+      savingId = null;
+    }
+  }
+
+  function startEdit(provider: MetadataProviderInfo): void {
+    editingId = provider.id;
+    tokenInput = '';
+    error = null;
+    success = null;
+  }
+
+  function cancelEdit(): void {
+    editingId = null;
+    tokenInput = '';
+  }
+
+  async function saveToken(event: SubmitEvent, provider: MetadataProviderInfo): Promise<void> {
+    event.preventDefault();
+    const token = tokenInput.trim();
+    if (!token) {
+      error = 'El token no puede estar vacío.';
+      return;
+    }
+
+    savingId = provider.id;
+    error = null;
+    success = null;
 
     try {
-      await metadataApi.updateProvider(provider.id, {
-        enabled: provider.enabled,
-        ...(token ? { apiToken: token } : {}),
-      });
-      tokens = { ...tokens, [provider.id]: '' };
-      await load();
-      success = `${provider.label} actualizado.`;
+      const updated = await metadataApi.updateProvider(provider.id, { apiToken: token });
+      updateProvider(updated);
+      editingId = null;
+      tokenInput = '';
+      success = `Token de ${provider.label} actualizado.`;
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : 'No se pudo guardar el proveedor';
+      error = cause instanceof Error ? cause.message : 'No se pudo guardar el token';
+    } finally {
+      savingId = null;
+    }
+  }
+
+  async function clearToken(provider: MetadataProviderInfo): Promise<void> {
+    if (
+      !(await askConfirm({
+        title: `Borrar token de ${provider.label}`,
+        message: 'El proveedor dejará de estar configurado hasta que añadas otro token.',
+        confirmLabel: 'Borrar token',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
+
+    savingId = provider.id;
+    error = null;
+    success = null;
+
+    try {
+      const updated = await metadataApi.updateProvider(provider.id, { clearToken: true });
+      updateProvider(updated);
+      success = `Token de ${provider.label} eliminado.`;
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'No se pudo eliminar el token';
     } finally {
       savingId = null;
     }
@@ -62,25 +133,6 @@
       error = cause instanceof Error ? cause.message : 'No se pudo probar la conexión';
     } finally {
       testingId = null;
-    }
-  }
-
-  async function clearToken(provider: MetadataProviderInfo): Promise<void> {
-    savingId = provider.id;
-    error = null;
-    success = null;
-
-    try {
-      await metadataApi.updateProvider(provider.id, {
-        enabled: provider.enabled,
-        clearToken: true,
-      });
-      await load();
-      success = `Token de ${provider.label} eliminado.`;
-    } catch (cause) {
-      error = cause instanceof Error ? cause.message : 'No se pudo eliminar el token';
-    } finally {
-      savingId = null;
     }
   }
 
@@ -116,14 +168,8 @@
 
     <div class="admin-grid">
       {#each providers as provider (provider.id)}
-        <form
-          class="form panel"
-          onsubmit={(event) => {
-            event.preventDefault();
-            void save(provider);
-          }}
-        >
-          <div class="isbn-dialog-heading">
+        <article class="panel metadata-provider-card">
+          <div class="metadata-provider-head">
             <div>
               <h3>{provider.label}</h3>
               <p class="muted">{provider.description}</p>
@@ -131,39 +177,73 @@
             <span class="badge {statusClass(provider)}">{statusLabel(provider)}</span>
           </div>
 
-          <label class="checkbox-row">
+          <label class="switch-control">
             <input
               type="checkbox"
-              bind:checked={provider.enabled}
+              checked={provider.enabled}
               disabled={savingId !== null || testingId !== null}
+              onchange={(event) => void toggle(provider, event.currentTarget.checked)}
             />
-            Usar este proveedor
+            <span class="switch-track" aria-hidden="true"></span>
+            <span>Activo</span>
           </label>
 
-          {#each provider.configFields as field (field.key)}
-            <label>
-              {field.label}
-              <input
-                type={field.type}
-                bind:value={tokens[provider.id]}
-                placeholder={provider.hasToken
-                  ? 'Configurado; escribe para reemplazarlo'
-                  : field.placeholder}
-                disabled={savingId !== null || testingId !== null}
-              />
-            </label>
-          {/each}
-
           {#if provider.configFields.length > 0}
-            <p class="muted">
-              {provider.hasToken ? 'Token configurado.' : 'Todavía no hay token configurado.'}
-            </p>
+            {@const field = provider.configFields[0]}
+            <div class="metadata-token">
+              <span class="metadata-token-label">{field.label}</span>
+
+              {#if editingId === provider.id}
+                <form
+                  class="metadata-token-form"
+                  onsubmit={(event) => void saveToken(event, provider)}
+                >
+                  <input
+                    type={field.type}
+                    bind:value={tokenInput}
+                    placeholder={field.placeholder}
+                    autocomplete="off"
+                    disabled={savingId !== null}
+                  />
+                  <button class="btn" type="submit" disabled={savingId !== null}>
+                    {savingId === provider.id ? 'Guardando…' : 'Guardar token'}
+                  </button>
+                  <button
+                    class="btn btn-ghost"
+                    type="button"
+                    onclick={cancelEdit}
+                    disabled={savingId !== null}
+                  >
+                    Cancelar
+                  </button>
+                </form>
+              {:else if provider.hasToken}
+                <div class="metadata-token-summary">
+                  <code>{provider.tokenPreview ?? '••••••'}</code>
+                  <button class="btn btn-ghost" type="button" onclick={() => startEdit(provider)}>
+                    Editar
+                  </button>
+                  <button
+                    class="btn btn-ghost"
+                    type="button"
+                    onclick={() => void clearToken(provider)}
+                    disabled={savingId !== null}
+                  >
+                    Borrar
+                  </button>
+                </div>
+              {:else}
+                <div class="metadata-token-summary">
+                  <span class="muted">Sin token configurado.</span>
+                  <button class="btn btn-ghost" type="button" onclick={() => startEdit(provider)}>
+                    Añadir token
+                  </button>
+                </div>
+              {/if}
+            </div>
           {/if}
 
           <div class="actions">
-            <button class="btn" type="submit" disabled={savingId !== null || testingId !== null}>
-              {savingId === provider.id ? 'Guardando…' : 'Guardar'}
-            </button>
             {#if provider.testable}
               <button
                 class="btn btn-ghost"
@@ -174,18 +254,8 @@
                 {testingId === provider.id ? 'Probando…' : 'Probar conexión'}
               </button>
             {/if}
-            {#if provider.hasToken}
-              <button
-                class="btn btn-ghost"
-                type="button"
-                onclick={() => void clearToken(provider)}
-                disabled={savingId !== null || testingId !== null}
-              >
-                Borrar token
-              </button>
-            {/if}
           </div>
-        </form>
+        </article>
       {/each}
     </div>
   {/if}

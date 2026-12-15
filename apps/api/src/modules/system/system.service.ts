@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { XMLParser } from 'fast-xml-parser';
 import { existsSync, readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import path from 'node:path';
@@ -7,8 +8,12 @@ import type {
   ApiAccessAddress,
   ApiAccessCheck,
   ApiAccessInfo,
+  OpdsAuthCheck,
+  OpdsCheck,
+  OpdsFeedCheck,
   UpdateInfo,
 } from '@alejandria/shared';
+import { PrismaService } from '../../prisma/prisma.service';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 const UPDATE_CACHE_MS = 15 * 60 * 1000;
@@ -17,7 +22,10 @@ const UPDATE_CACHE_MS = 15 * 60 * 1000;
 export class SystemService {
   private updateCache: { expiresAt: number; value: UpdateInfo } | null = null;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   info(): ApiAccessInfo {
     const configuredHost = this.config.get<string>('API_HOST') ?? '0.0.0.0';
@@ -146,6 +154,130 @@ export class SystemService {
       addresses: results,
       error: null,
     };
+  }
+
+  async checkOpds(): Promise<OpdsCheck> {
+    const port = Number(this.config.get<string>('API_PORT') ?? 3000);
+    const base = `http://127.0.0.1:${port}`;
+
+    const [v1, v2] = await Promise.all([
+      this.checkOpdsFeed(
+        'v1.2',
+        'OPDS 1.2 (Atom)',
+        `${base}/api/opds/v1.2`,
+        'application/atom+xml',
+        'application/atom+xml',
+        'xml',
+      ),
+      this.checkOpdsFeed(
+        'v2',
+        'OPDS 2.0 (JSON)',
+        `${base}/api/opds/v2`,
+        'application/opds+json',
+        'application/opds+json',
+        'json',
+      ),
+    ]);
+
+    const book = await this.prisma.book.findFirst({ select: { id: true } });
+    const protectedDownload = book
+      ? await this.checkOpdsProtectedDownload(`${base}/api/opds/v1.2/books/${book.id}/file`)
+      : null;
+
+    return {
+      checkedAt: new Date().toISOString(),
+      publicBaseUrl: this.config.get<string>('PUBLIC_BASE_URL')?.trim() || null,
+      feeds: [v1, v2],
+      protectedDownload,
+    };
+  }
+
+  private async checkOpdsFeed(
+    id: OpdsFeedCheck['id'],
+    label: string,
+    url: string,
+    accept: string,
+    expectedContentType: string,
+    format: 'xml' | 'json',
+  ): Promise<OpdsFeedCheck> {
+    const startedAt = Date.now();
+
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: accept },
+        signal: AbortSignal.timeout(5_000),
+      });
+      const contentType = response.headers.get('content-type');
+      const body = await response.text();
+
+      let itemCount: number | null = null;
+      let validBody = false;
+
+      if (format === 'xml') {
+        const parsed = new XMLParser({ ignoreAttributes: true }).parse(body) as {
+          feed?: { entry?: unknown };
+        };
+        const entries = parsed.feed?.entry;
+        itemCount = Array.isArray(entries) ? entries.length : entries ? 1 : 0;
+        validBody = Boolean(parsed.feed);
+      } else {
+        const parsed = JSON.parse(body) as {
+          links?: unknown;
+          navigation?: unknown;
+          publications?: unknown;
+        };
+        const navigation = Array.isArray(parsed.navigation) ? parsed.navigation.length : 0;
+        const publications = Array.isArray(parsed.publications) ? parsed.publications.length : 0;
+        itemCount = navigation + publications;
+        validBody = Array.isArray(parsed.links);
+      }
+
+      const contentTypeOk = Boolean(contentType?.includes(expectedContentType));
+      return {
+        id,
+        label,
+        ok: response.ok && contentTypeOk && validBody,
+        status: response.status,
+        contentType,
+        latencyMs: Date.now() - startedAt,
+        itemCount,
+        error:
+          response.ok && contentTypeOk && validBody
+            ? null
+            : `Respuesta no válida${response.ok ? '' : ` (${response.status})`}.`,
+      };
+    } catch (error) {
+      return {
+        id,
+        label,
+        ok: false,
+        status: null,
+        contentType: null,
+        latencyMs: Date.now() - startedAt,
+        itemCount: null,
+        error: error instanceof Error ? error.message : 'No se pudo comprobar OPDS.',
+      };
+    }
+  }
+
+  private async checkOpdsProtectedDownload(url: string): Promise<OpdsAuthCheck> {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
+      return {
+        ok: response.status === 401,
+        status: response.status,
+        error:
+          response.status === 401
+            ? null
+            : `La descarga sin credenciales devolvió ${response.status}.`,
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        status: null,
+        error: error instanceof Error ? error.message : 'No se pudo comprobar la descarga.',
+      };
+    }
   }
 
   private localAddresses(): string[] {

@@ -1876,6 +1876,140 @@ textarea {
   margin-top: 0.85rem;
 }
 
+.metadata-provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.metadata-provider-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.metadata-provider-head h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1rem;
+}
+
+.metadata-provider-head p {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.switch-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: fit-content;
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.switch-control input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.switch-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  transition: background-color 0.15s ease;
+}
+
+.switch-track::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  content: '';
+  transition: transform 0.15s ease;
+}
+
+.switch-control input:checked + .switch-track {
+  background: var(--primary);
+}
+
+.switch-control input:checked + .switch-track::after {
+  transform: translateX(16px);
+}
+
+.switch-control input:focus-visible + .switch-track {
+  outline: 2px solid color-mix(in srgb, var(--primary) 60%, transparent);
+  outline-offset: 2px;
+}
+
+.switch-control input:disabled + .switch-track {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.metadata-token {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.metadata-token-label {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.metadata-token-summary,
+.metadata-token-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.metadata-token-summary code {
+  padding: 0.2rem 0.35rem;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-size: 0.8rem;
+}
+
+.metadata-token-form {
+  width: 100%;
+}
+
+.metadata-token-form input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.opds-check-row {
+  align-items: flex-start;
+}
+
+.opds-check-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.opds-check-main .error {
+  font-size: 0.82rem;
+}
+
 .admin-stat {
   font-size: 2rem;
   font-weight: 700;

@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode, Post } from '@nestjs/common';
-import type { ApiAccessCheck, ApiAccessInfo, UpdateInfo } from '@alejandria/shared';
+import type { ApiAccessCheck, ApiAccessInfo, OpdsCheck, UpdateInfo } from '@alejandria/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { SystemService } from './system.service';
 
@@ -28,5 +28,11 @@ export class SystemController {
   @HttpCode(200)
   checkForUpdates(): Promise<UpdateInfo> {
     return this.systemService.checkForUpdates();
+  }
+
+  @Post('opds/check')
+  @HttpCode(200)
+  checkOpds(): Promise<OpdsCheck> {
+    return this.systemService.checkOpds();
   }
 }

@@ -337,8 +337,33 @@ export interface MetadataProviderInfo {
   enabled: boolean;
   configured: boolean;
   hasToken: boolean;
+  tokenPreview: string | null;
   available: boolean;
   testable: boolean;
+}
+
+export interface OpdsFeedCheck {
+  id: 'v1.2' | 'v2';
+  label: string;
+  ok: boolean;
+  status: number | null;
+  contentType: string | null;
+  latencyMs: number;
+  itemCount: number | null;
+  error: string | null;
+}
+
+export interface OpdsAuthCheck {
+  ok: boolean;
+  status: number | null;
+  error: string | null;
+}
+
+export interface OpdsCheck {
+  checkedAt: string;
+  publicBaseUrl: string | null;
+  feeds: OpdsFeedCheck[];
+  protectedDownload: OpdsAuthCheck | null;
 }
 
 export interface UpdateInfo {
