@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type {
     AuthorIssuesResponse,
@@ -11,11 +12,11 @@
   import { curationApi } from '$lib/api/curation';
   import AuthorEditModal from '$lib/components/AuthorEditModal.svelte';
   import AuthorIssueGroup from '$lib/components/AuthorIssueGroup.svelte';
+  import BookEditModal from '$lib/components/BookEditModal.svelte';
   import Icon from '$lib/components/Icon.svelte';
   import IsbnLookupModal from '$lib/components/IsbnLookupModal.svelte';
 
   type Tab = 'authors' | 'books' | 'imports';
-  type AuthorSection = 'variants' | 'combined';
 
   const BOOK_ISSUE_KINDS: BookIssueKind[] = [
     'missing-cover',
@@ -28,7 +29,6 @@
 
   let tab = $state<Tab>('authors');
   let requestedBookKind = $state<BookIssueKind | null>(null);
-  let authorSection = $state<AuthorSection>('variants');
   let bookKind = $state<BookIssueKind | null>(null);
   let authorIssues = $state<AuthorIssuesResponse | null>(null);
   let bookIssues = $state<BookIssuesResponse | null>(null);
@@ -37,6 +37,7 @@
   let success = $state<string | null>(null);
   let isbnTarget = $state<BookIssueItem | null>(null);
   let authorEditId = $state<string | null>(null);
+  let bookEditId = $state<string | null>(null);
 
   const authorCount = $derived(
     (authorIssues?.variants.length ?? 0) + (authorIssues?.combined.length ?? 0),
@@ -46,9 +47,6 @@
   const importCount = $derived(bookIssues?.failedImports.length ?? 0);
   const activeBookGroup = $derived(
     bookGroups.find((group) => group.kind === bookKind) ?? bookGroups[0] ?? null,
-  );
-  const visibleAuthorGroups = $derived(
-    authorSection === 'variants' ? (authorIssues?.variants ?? []) : (authorIssues?.combined ?? []),
   );
   const allClear = $derived(
     Boolean(authorIssues || bookIssues) &&
@@ -67,27 +65,13 @@
     }
   });
 
-  $effect(() => {
-    const variants = authorIssues?.variants.length ?? 0;
-    const combined = authorIssues?.combined.length ?? 0;
-    if (authorSection === 'variants' && variants === 0 && combined > 0) {
-      authorSection = 'combined';
-    } else if (authorSection === 'combined' && combined === 0 && variants > 0) {
-      authorSection = 'variants';
-    }
-  });
-
   onMount(() => {
     const params = page.url.searchParams;
     const requestedTab = params.get('tab');
-    const requestedSection = params.get('section');
     const requestedIssue = params.get('issue');
 
     if (requestedTab === 'authors' || requestedTab === 'books' || requestedTab === 'imports') {
       tab = requestedTab;
-    }
-    if (requestedSection === 'variants' || requestedSection === 'combined') {
-      authorSection = requestedSection;
     }
     if (requestedIssue && BOOK_ISSUE_KINDS.includes(requestedIssue as BookIssueKind)) {
       tab = 'books';
@@ -96,6 +80,45 @@
 
     void load();
   });
+
+  function updateUrl(nextTab: Tab, nextBookKind: BookIssueKind | null): void {
+    const params = new URLSearchParams();
+    if (nextTab !== 'authors') {
+      params.set('tab', nextTab);
+    }
+    if (nextTab === 'books' && nextBookKind) {
+      params.set('issue', nextBookKind);
+    }
+
+    const query = params.toString();
+    void goto(query ? `/admin/calidad?${query}` : '/admin/calidad', {
+      replaceState: true,
+      keepFocus: true,
+      noScroll: true,
+    });
+  }
+
+  function setTab(nextTab: Tab): void {
+    tab = nextTab;
+    if (nextTab !== 'books') {
+      bookKind = null;
+    }
+    updateUrl(nextTab, bookKind);
+  }
+
+  function setBookKind(nextKind: BookIssueKind): void {
+    bookKind = nextKind;
+    updateUrl('books', nextKind);
+  }
+
+  function openBookEdit(event: MouseEvent, id: string): void {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+
+    event.preventDefault();
+    bookEditId = id;
+  }
 
   async function load(): Promise<void> {
     loading = true;
@@ -176,7 +199,7 @@
       class="admin-card admin-tab"
       type="button"
       aria-pressed={tab === 'authors'}
-      onclick={() => (tab = 'authors')}
+      onclick={() => setTab('authors')}
     >
       <span class="admin-tab-title">Autores</span>
       <span class="admin-stat">{authorCount}</span>
@@ -186,7 +209,7 @@
       class="admin-card admin-tab"
       type="button"
       aria-pressed={tab === 'books'}
-      onclick={() => (tab = 'books')}
+      onclick={() => setTab('books')}
     >
       <span class="admin-tab-title">Libros</span>
       <span class="admin-stat">{bookCount}</span>
@@ -196,7 +219,7 @@
       class="admin-card admin-tab"
       type="button"
       aria-pressed={tab === 'imports'}
-      onclick={() => (tab = 'imports')}
+      onclick={() => setTab('imports')}
     >
       <span class="admin-tab-title">Importaciones</span>
       <span class="admin-stat">{importCount}</span>
@@ -209,40 +232,27 @@
   {/if}
 
   {#if tab === 'authors' && authorIssues}
-    <div class="filters admin-subfilters" role="group" aria-label="Tipo de incidencia de autor">
-      <button
-        class="chip"
-        class:active={authorSection === 'variants'}
-        type="button"
-        aria-pressed={authorSection === 'variants'}
-        onclick={() => (authorSection = 'variants')}
-      >
-        Variantes ({authorIssues.variants.length})
-      </button>
-      <button
-        class="chip"
-        class:active={authorSection === 'combined'}
-        type="button"
-        aria-pressed={authorSection === 'combined'}
-        onclick={() => (authorSection = 'combined')}
-      >
-        Nombres combinados ({authorIssues.combined.length})
-      </button>
-    </div>
+    <section class="section">
+      <h2>Variantes de autor ({authorIssues.variants.length})</h2>
+      {#if authorIssues.variants.length === 0}
+        <p class="muted">Sin variantes detectadas.</p>
+      {/if}
+      {#each authorIssues.variants as group (group.key)}
+        <AuthorIssueGroup
+          {group}
+          onmerge={merge}
+          onrename={rename}
+          onedit={(id) => (authorEditId = id)}
+        />
+      {/each}
+    </section>
 
     <section class="section">
-      <h2>
-        {authorSection === 'variants' ? 'Variantes de autor' : 'Nombres combinados'}
-        ({visibleAuthorGroups.length})
-      </h2>
-      {#if visibleAuthorGroups.length === 0}
-        <p class="muted">
-          {authorSection === 'variants'
-            ? 'Sin variantes detectadas.'
-            : 'Sin nombres combinados detectados.'}
-        </p>
+      <h2>Nombres combinados ({authorIssues.combined.length})</h2>
+      {#if authorIssues.combined.length === 0}
+        <p class="muted">Sin nombres combinados detectados.</p>
       {/if}
-      {#each visibleAuthorGroups as group (group.key)}
+      {#each authorIssues.combined as group (group.key)}
         <AuthorIssueGroup
           {group}
           onmerge={merge}
@@ -255,19 +265,23 @@
     {#if bookGroups.length === 0}
       <p class="empty">Sin incidencias de libros.</p>
     {:else}
-      <div class="filters admin-subfilters" role="group" aria-label="Tipo de incidencia de libro">
+      <ul class="admin-issue-list" aria-label="Tipos de incidencia de libro">
         {#each bookGroups as group (group.kind)}
-          <button
-            class="chip"
-            class:active={activeBookGroup?.kind === group.kind}
-            type="button"
-            aria-pressed={activeBookGroup?.kind === group.kind}
-            onclick={() => (bookKind = group.kind)}
-          >
-            {group.label} ({group.count})
-          </button>
+          <li>
+            <button
+              class="admin-issue-link"
+              class:active={activeBookGroup?.kind === group.kind}
+              type="button"
+              aria-pressed={activeBookGroup?.kind === group.kind}
+              onclick={() => setBookKind(group.kind)}
+            >
+              <span>{group.label}</span>
+              <span class="admin-issue-count">{group.count}</span>
+              <Icon name="arrow-right" size={15} />
+            </button>
+          </li>
         {/each}
-      </div>
+      </ul>
 
       {#if activeBookGroup}
         <section class="section">
@@ -276,7 +290,12 @@
             {#each activeBookGroup.items as item (item.id)}
               <li class="issue-book-row">
                 <div class="issue-book-main">
-                  <a href={`/admin/calidad/libros/${item.id}`}>{item.title}</a>
+                  <a
+                    href={`/admin/calidad/libros/${item.id}`}
+                    onclick={(event) => openBookEdit(event, item.id)}
+                  >
+                    {item.title}
+                  </a>
                   <span class="muted">
                     {item.authors.map((author) => author.name).join(', ')}{#if item.detail}
                       · {item.detail}{/if}
@@ -342,6 +361,16 @@
   onsaved={() => {
     authorEditId = null;
     success = 'Autor actualizado.';
+    void load();
+  }}
+/>
+
+<BookEditModal
+  bookId={bookEditId}
+  onclose={() => (bookEditId = null)}
+  onsaved={() => {
+    bookEditId = null;
+    success = 'Libro actualizado.';
     void load();
   }}
 />
