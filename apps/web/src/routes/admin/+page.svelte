@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import type { AdminOverview, BookIssueKind } from '@alejandria/shared';
   import { adminApi } from '$lib/api/admin';
+  import Icon from '$lib/components/Icon.svelte';
 
   const ISSUE_LABELS: Record<BookIssueKind, string> = {
     'missing-cover': 'Sin portada',
@@ -11,6 +12,14 @@
     'combined-author': 'Autor combinado',
     'non-canonical-path': 'Ruta no canónica',
   };
+  const ISSUE_KINDS: BookIssueKind[] = [
+    'missing-cover',
+    'missing-isbn',
+    'missing-description',
+    'multiple-authors',
+    'combined-author',
+    'non-canonical-path',
+  ];
 
   let overview = $state<AdminOverview | null>(null);
   let loading = $state(true);
@@ -61,7 +70,7 @@
     </article>
 
     <article class="admin-card">
-      <h2>Biblioteca</h2>
+      <h2>Configuración</h2>
       <p class="admin-stat">{overview.books}</p>
       <p class="muted">
         {overview.authors} autores · {overview.series} series · {overview.categories} categorías
@@ -80,27 +89,34 @@
       </div>
       <a class="btn btn-ghost" href="/admin/calidad">Revisar</a>
     </article>
+
+    <article class="admin-card">
+      <h2>Categorías</h2>
+      <p class="admin-stat">{overview.categories}</p>
+      <p class="muted">categorías disponibles.</p>
+      <a class="btn btn-ghost" href="/admin/categorias">Gestionar</a>
+    </article>
   </div>
 
   <section class="section">
-    <h2>Acciones rápidas</h2>
-    <div class="admin-actions">
-      <a class="btn" href="/admin/users?new=1">Nuevo usuario</a>
-      <a class="btn btn-ghost" href="/admin/config?tab=mantenimiento"> Reescanear / Normalizar </a>
-    </div>
-  </section>
-
-  <section class="section">
     <h2>Incidencias de libros</h2>
-    <div class="admin-substat">
-      {#each Object.entries(overview.bookIssues.byKind) as [kind, count] (kind)}
-        {#if count > 0}
-          <span>{ISSUE_LABELS[kind as BookIssueKind]}: {count}</span>
-        {/if}
-      {/each}
-      {#if overview.bookIssues.total === 0}
-        <span>Sin incidencias de libros.</span>
-      {/if}
-    </div>
+    {#if overview.bookIssues.total === 0}
+      <p class="empty">Sin incidencias de libros.</p>
+    {:else}
+      <ul class="admin-issue-list">
+        {#each ISSUE_KINDS as kind (kind)}
+          {@const count = overview.bookIssues.byKind[kind]}
+          {#if count > 0}
+            <li>
+              <a class="admin-issue-link" href={`/admin/calidad?tab=books&issue=${kind}`}>
+                <span>{ISSUE_LABELS[kind]}</span>
+                <span class="admin-issue-count">{count}</span>
+                <Icon name="arrow-right" size={15} />
+              </a>
+            </li>
+          {/if}
+        {/each}
+      </ul>
+    {/if}
   </section>
 {/if}
