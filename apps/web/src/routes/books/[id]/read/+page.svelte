@@ -16,11 +16,13 @@
 
   type ReaderTheme = 'light' | 'sepia' | 'dark';
   type ReaderFont = 'original' | 'serif' | 'sans';
+  type ReaderLineHeight = 'original' | '1.2' | '1.4' | '1.6' | '1.8' | '2' | '2.2';
 
   interface ReaderPrefs {
     theme: ReaderTheme;
     fontSize: number;
     font: ReaderFont;
+    lineHeight: ReaderLineHeight;
   }
 
   interface TocEntry {
@@ -38,7 +40,21 @@
   const TAP_MAX_DURATION_MS = 450;
   const INTERACTIVE_SELECTOR =
     'a, button, input, textarea, select, option, label, [contenteditable="true"], [role="button"]';
-  const DEFAULT_PREFS: ReaderPrefs = { theme: 'light', fontSize: 100, font: 'original' };
+  const DEFAULT_PREFS: ReaderPrefs = {
+    theme: 'light',
+    fontSize: 100,
+    font: 'original',
+    lineHeight: 'original',
+  };
+  const LINE_HEIGHT_OPTIONS: Array<{ value: ReaderLineHeight; label: string }> = [
+    { value: 'original', label: 'Original del libro' },
+    { value: '1.2', label: 'Compacto · 1,2' },
+    { value: '1.4', label: '1,4' },
+    { value: '1.6', label: '1,6' },
+    { value: '1.8', label: '1,8' },
+    { value: '2', label: '2,0' },
+    { value: '2.2', label: 'Amplio · 2,2' },
+  ];
   const PALETTES: Record<ReaderTheme, { bg: string; fg: string; link: string; divider: string }> = {
     light: { bg: '#ffffff', fg: '#1f2937', link: '#1d4ed8', divider: 'rgba(15, 23, 42, 0.14)' },
     sepia: { bg: '#f4ecd8', fg: '#433422', link: '#8a5a2b', divider: 'rgba(67, 52, 34, 0.2)' },
@@ -390,6 +406,12 @@
       styles['html, body']['font-family'] = `${FONT_STACKS[prefs.font]} !important`;
     }
 
+    if (prefs.lineHeight !== 'original') {
+      const lineHeight = `${prefs.lineHeight} !important`;
+      styles['html, body']['line-height'] = lineHeight;
+      styles['p, div, li, blockquote'] = { 'line-height': lineHeight };
+    }
+
     rendition.themes.default(styles);
     const fontSize = Math.min(160, Math.max(80, Number(prefs.fontSize) || 100));
     rendition.themes.fontSize(`${fontSize}%`);
@@ -432,8 +454,11 @@
       const fontSize = Number.isFinite(rawSize)
         ? Math.min(160, Math.max(80, Math.round(rawSize / 10) * 10))
         : DEFAULT_PREFS.fontSize;
+      const lineHeight = LINE_HEIGHT_OPTIONS.some((option) => option.value === parsed.lineHeight)
+        ? (parsed.lineHeight as ReaderLineHeight)
+        : DEFAULT_PREFS.lineHeight;
 
-      return { theme, font, fontSize };
+      return { theme, font, fontSize, lineHeight };
     } catch {
       return { ...DEFAULT_PREFS };
     }
@@ -685,6 +710,15 @@
           <option value="original">Original del libro</option>
           <option value="serif">Serif</option>
           <option value="sans">Sans</option>
+        </select>
+      </label>
+
+      <label class="settings-group">
+        <span class="settings-label">Interlineado</span>
+        <select bind:value={prefs.lineHeight} onchange={onPrefsChange}>
+          {#each LINE_HEIGHT_OPTIONS as option (option.value)}
+            <option value={option.value}>{option.label}</option>
+          {/each}
         </select>
       </label>
 
