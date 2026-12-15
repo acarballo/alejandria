@@ -1580,6 +1580,67 @@ textarea {
   color: var(--text);
 }
 
+.admin-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.admin-nav-parent {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  border-radius: 8px;
+}
+
+.admin-nav-parent.active {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.admin-nav-parent > a[aria-current='page'] {
+  background: transparent;
+}
+
+.admin-nav-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.admin-nav-toggle:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.admin-nav-toggle svg {
+  transition: transform 0.15s ease;
+}
+
+.admin-nav-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.admin-nav-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin-left: 0.5rem;
+  padding-left: 0.55rem;
+  border-left: 1px solid var(--surface-2);
+}
+
+.admin-nav-sub a {
+  padding: 0.35rem 0.5rem;
+  font-size: 0.9rem;
+}
+
 .admin-content {
   min-width: 0;
 }
@@ -1647,6 +1708,40 @@ textarea {
 .admin-tab-title {
   font-size: 1rem;
   font-weight: 650;
+}
+
+.admin-issue-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-issue-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--surface-2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.admin-issue-link:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--surface-2));
+  text-decoration: none;
+}
+
+.admin-issue-link > span:first-child {
+  flex: 1;
+}
+
+.admin-issue-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 .admin-stat {
@@ -2223,6 +2318,18 @@ textarea {
 
   .admin-nav a {
     white-space: nowrap;
+  }
+
+  .admin-nav-parent {
+    flex: 0 0 auto;
+  }
+
+  .admin-nav-sub {
+    flex-direction: row;
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+    overflow-x: auto;
   }
 }
 

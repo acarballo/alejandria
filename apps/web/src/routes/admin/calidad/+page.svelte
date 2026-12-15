@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { page } from '$app/state';
   import type {
     AuthorIssuesResponse,
     BookIssueItem,
@@ -16,7 +17,17 @@
   type Tab = 'authors' | 'books' | 'imports';
   type AuthorSection = 'variants' | 'combined';
 
+  const BOOK_ISSUE_KINDS: BookIssueKind[] = [
+    'missing-cover',
+    'missing-isbn',
+    'missing-description',
+    'multiple-authors',
+    'combined-author',
+    'non-canonical-path',
+  ];
+
   let tab = $state<Tab>('authors');
+  let requestedBookKind = $state<BookIssueKind | null>(null);
   let authorSection = $state<AuthorSection>('variants');
   let bookKind = $state<BookIssueKind | null>(null);
   let authorIssues = $state<AuthorIssuesResponse | null>(null);
@@ -67,6 +78,22 @@
   });
 
   onMount(() => {
+    const params = page.url.searchParams;
+    const requestedTab = params.get('tab');
+    const requestedSection = params.get('section');
+    const requestedIssue = params.get('issue');
+
+    if (requestedTab === 'authors' || requestedTab === 'books' || requestedTab === 'imports') {
+      tab = requestedTab;
+    }
+    if (requestedSection === 'variants' || requestedSection === 'combined') {
+      authorSection = requestedSection;
+    }
+    if (requestedIssue && BOOK_ISSUE_KINDS.includes(requestedIssue as BookIssueKind)) {
+      tab = 'books';
+      requestedBookKind = requestedIssue as BookIssueKind;
+    }
+
     void load();
   });
 
@@ -81,6 +108,11 @@
       ]);
       authorIssues = authors;
       bookIssues = books;
+
+      if (requestedBookKind && books.groups.some((group) => group.kind === requestedBookKind)) {
+        bookKind = requestedBookKind;
+      }
+      requestedBookKind = null;
     } catch (cause) {
       error = cause instanceof Error ? cause.message : 'No se pudieron cargar las incidencias';
     } finally {
