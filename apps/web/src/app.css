@@ -1722,16 +1722,25 @@ textarea {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  width: 100%;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--surface-2);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .admin-issue-link:hover {
   border-color: color-mix(in srgb, var(--primary) 45%, var(--surface-2));
   text-decoration: none;
+}
+
+.admin-issue-link.active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
 }
 
 .admin-issue-link > span:first-child {
@@ -3276,4 +3285,17 @@ textarea {
   .config-stat-grid-wide {
     grid-template-columns: 1fr;
   }
+}
+
+.book-edit-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(860px, calc(100vw - 2rem));
+  max-height: min(90vh, 900px);
+}
+
+.book-edit-dialog .tag-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
 }
