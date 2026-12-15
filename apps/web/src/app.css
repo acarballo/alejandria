@@ -1744,6 +1744,138 @@ textarea {
   font-weight: 600;
 }
 
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.45rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.breadcrumb a {
+  color: var(--muted);
+}
+
+.breadcrumb span:last-child {
+  color: var(--text);
+}
+
+.admin-section-tabs {
+  display: flex;
+  gap: 1.25rem;
+  margin: 1rem 0 1.25rem;
+  border-bottom: 1px solid var(--surface-2);
+  overflow-x: auto;
+}
+
+.admin-section-tabs a {
+  padding: 0.55rem 0 0.6rem;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.admin-section-tabs a:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.admin-section-tabs a.active {
+  border-bottom-color: var(--primary);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.config-section-card {
+  margin-bottom: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.config-section-card-critical {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--surface-2));
+  background: color-mix(in srgb, var(--warn) 6%, var(--surface));
+}
+
+.config-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.config-section-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.config-section-title h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.05rem;
+}
+
+.config-section-title p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.config-route,
+.config-inline-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.config-route code {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.config-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0.85rem 0;
+}
+
+.config-stat-grid-wide {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.config-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--surface-2);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-2) 35%, var(--surface));
+}
+
+.config-stat span {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.config-stat strong {
+  font-size: 1.05rem;
+}
+
+.config-section-card .actions {
+  margin-top: 0.85rem;
+}
+
 .admin-stat {
   font-size: 2rem;
   font-weight: 700;
@@ -2991,5 +3123,23 @@ textarea {
   .author-list-side {
     align-items: flex-start;
     text-align: left;
+  }
+}
+
+@media (max-width: 720px) {
+  .config-section-head {
+    flex-direction: column;
+  }
+
+  .config-stat-grid,
+  .config-stat-grid-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .config-stat-grid,
+  .config-stat-grid-wide {
+    grid-template-columns: 1fr;
   }
 }

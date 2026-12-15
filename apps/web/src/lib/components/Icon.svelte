@@ -115,5 +115,12 @@
   {:else if name === 'calendar'}
     <rect x="3" y="5" width="18" height="16" rx="2" />
     <path d="M8 3v4M16 3v4M3 10h18" />
+  {:else if name === 'folder'}
+    <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+  {:else if name === 'alert-triangle'}
+    <path
+      d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"
+    />
+    <path d="M12 9v4M12 17h.01" />
   {/if}
 </svg>
