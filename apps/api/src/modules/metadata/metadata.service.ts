@@ -233,10 +233,16 @@ export class MetadataService implements OnModuleDestroy {
       enabled: config.enabled,
       configured,
       hasToken: Boolean(config.apiToken),
+      tokenPreview: tokenPreview(config.apiToken),
       available: config.enabled && configured,
       testable: Boolean(provider.test),
     };
   }
+}
+
+function tokenPreview(token: string | null): string | null {
+  if (!token) return null;
+  return token.length <= 6 ? '••••••' : `${token.slice(0, 6)}…`;
 }
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {

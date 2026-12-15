@@ -16,6 +16,7 @@
   import Icon from '$lib/components/Icon.svelte';
   import MetadataProvidersPanel from '$lib/components/MetadataProvidersPanel.svelte';
   import ApiAccessPanel from '$lib/components/ApiAccessPanel.svelte';
+  import OpdsCheckPanel from '$lib/components/OpdsCheckPanel.svelte';
   import UpdatePanel from '$lib/components/UpdatePanel.svelte';
 
   type ConfigTab = 'rutas' | 'mantenimiento' | 'metadatos' | 'sistema';
@@ -666,6 +667,7 @@
 {:else}
   <div>
     <ApiAccessPanel />
+    <OpdsCheckPanel />
     <UpdatePanel />
   </div>
 {/if}
