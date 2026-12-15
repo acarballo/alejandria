@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type {
     AppSettings,
@@ -14,11 +13,45 @@
   import { importApi } from '$lib/api/import';
   import { settingsApi } from '$lib/api/settings';
   import { askConfirm } from '$lib/stores/confirm.svelte';
+  import Icon from '$lib/components/Icon.svelte';
   import MetadataProvidersPanel from '$lib/components/MetadataProvidersPanel.svelte';
   import ApiAccessPanel from '$lib/components/ApiAccessPanel.svelte';
   import UpdatePanel from '$lib/components/UpdatePanel.svelte';
 
   type ConfigTab = 'rutas' | 'mantenimiento' | 'metadatos' | 'sistema';
+
+  const CONFIG_TABS: Array<{
+    id: ConfigTab;
+    label: string;
+    title: string;
+    description: string;
+  }> = [
+    {
+      id: 'rutas',
+      label: 'Rutas',
+      title: 'Rutas de almacenamiento',
+      description: 'Carpetas de biblioteca, importación y portadas.',
+    },
+    {
+      id: 'mantenimiento',
+      label: 'Mantenimiento',
+      title: 'Mantenimiento de la biblioteca',
+      description:
+        'Procesos de importación, mantenimiento de archivos y salud de la base de datos.',
+    },
+    {
+      id: 'metadatos',
+      label: 'Metadatos',
+      title: 'Proveedores de metadatos',
+      description: 'Motores de búsqueda de ISBN, tokens y estado de los proveedores.',
+    },
+    {
+      id: 'sistema',
+      label: 'Sistema',
+      title: 'Sistema',
+      description: 'Acceso a la API, actualizaciones y comprobaciones del servidor.',
+    },
+  ];
 
   const IMPORT_STATUS_LABELS: Record<ImportJobSummary['status'], string> = {
     PENDING: 'Pendiente',
@@ -30,14 +63,9 @@
 
   const requestedTab = $derived(page.url.searchParams.get('tab'));
   const activeTab = $derived<ConfigTab>(
-    requestedTab === 'mantenimiento'
-      ? 'mantenimiento'
-      : requestedTab === 'metadatos'
-        ? 'metadatos'
-        : requestedTab === 'sistema'
-          ? 'sistema'
-          : 'rutas',
+    CONFIG_TABS.some((tab) => tab.id === requestedTab) ? (requestedTab as ConfigTab) : 'rutas',
   );
+  const activeTabInfo = $derived(CONFIG_TABS.find((tab) => tab.id === activeTab) ?? CONFIG_TABS[0]);
 
   let settings = $state<AppSettings | null>(null);
   let libraryDir = $state('');
@@ -47,12 +75,10 @@
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
 
-  let rescanPath = $state('');
   let rescan = $state<RescanState | null>(null);
   let rescanError = $state<string | null>(null);
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
 
-  let normalizePath = $state('');
   let normalizePlan = $state<NormalizePlan | null>(null);
   let normalize = $state<NormalizeState | null>(null);
   let normalizeError = $state<string | null>(null);
@@ -83,11 +109,6 @@
     if (importPollTimer) clearTimeout(importPollTimer);
   });
 
-  function setTab(tab: ConfigTab): void {
-    const url = tab === 'rutas' ? '/admin/config' : `/admin/config?tab=${encodeURIComponent(tab)}`;
-    void goto(url, { replaceState: true, keepFocus: true, noScroll: true });
-  }
-
   async function load(): Promise<void> {
     loading = true;
     error = null;
@@ -97,9 +118,6 @@
       settings = value;
       libraryDir = value.libraryDir;
       importDir = value.importDir;
-      if (!rescanPath) {
-        rescanPath = value.libraryDir;
-      }
     } catch (cause) {
       error = cause instanceof Error ? cause.message : 'No se pudo cargar la configuración';
     } finally {
@@ -152,7 +170,7 @@
     rescanError = null;
 
     try {
-      rescan = await importApi.rescan(rescanPath.trim() || undefined);
+      rescan = await importApi.rescan();
       schedulePoll();
     } catch (cause) {
       rescanError = cause instanceof Error ? cause.message : 'No se pudo iniciar el reescan';
@@ -233,7 +251,7 @@
     normalizeError = null;
 
     try {
-      normalizePlan = await importApi.normalizePreview(normalizePath.trim() || undefined);
+      normalizePlan = await importApi.normalizePreview();
     } catch (cause) {
       normalizeError = cause instanceof Error ? cause.message : 'No se pudo previsualizar';
     }
@@ -265,7 +283,7 @@
     normalizeError = null;
 
     try {
-      normalize = await importApi.normalizeApply(normalizePath.trim() || undefined);
+      normalize = await importApi.normalizeApply();
       normalizePlan = null;
       scheduleNormalizePoll();
     } catch (cause) {
@@ -279,47 +297,32 @@
   <title>Configuración · Alejandría</title>
 </svelte:head>
 
+<nav class="breadcrumb" aria-label="Migas de pan">
+  <a href="/admin">Administración</a>
+  <span aria-hidden="true">/</span>
+  <a href="/admin/config">Configuración</a>
+  <span aria-hidden="true">/</span>
+  <span>{activeTabInfo.label}</span>
+</nav>
+
 <section class="page-head">
   <div>
-    <h1>Configuración</h1>
-    <p class="muted">Rutas de almacenamiento, importación, mantenimiento y metadatos.</p>
+    <h1>{activeTabInfo.title}</h1>
+    <p class="muted">{activeTabInfo.description}</p>
   </div>
 </section>
 
-<div class="filters">
-  <button
-    class="chip"
-    class:active={activeTab === 'rutas'}
-    type="button"
-    onclick={() => setTab('rutas')}
-  >
-    Rutas
-  </button>
-  <button
-    class="chip"
-    class:active={activeTab === 'mantenimiento'}
-    type="button"
-    onclick={() => setTab('mantenimiento')}
-  >
-    Mantenimiento
-  </button>
-  <button
-    class="chip"
-    class:active={activeTab === 'metadatos'}
-    type="button"
-    onclick={() => setTab('metadatos')}
-  >
-    Metadatos
-  </button>
-  <button
-    class="chip"
-    class:active={activeTab === 'sistema'}
-    type="button"
-    onclick={() => setTab('sistema')}
-  >
-    Sistema
-  </button>
-</div>
+<nav class="admin-section-tabs" aria-label="Secciones de configuración">
+  {#each CONFIG_TABS as tab (tab.id)}
+    <a
+      href={tab.id === 'rutas' ? '/admin/config' : `/admin/config?tab=${tab.id}`}
+      class:active={activeTab === tab.id}
+      aria-current={activeTab === tab.id ? 'page' : undefined}
+    >
+      {tab.label}
+    </a>
+  {/each}
+</nav>
 
 {#if loading}
   <p class="muted">Cargando…</p>
@@ -361,17 +364,56 @@
     </p>
   </form>
 {:else if activeTab === 'mantenimiento'}
-  <section class="section">
-    <h2>Importación pendiente</h2>
+  <section class="config-section-card">
+    <div class="config-section-head">
+      <div class="config-section-title">
+        <Icon name="folder" size={18} />
+        <div>
+          <h2>Importación automática</h2>
+          <p class="muted">
+            Procesa los EPUB que estén en la carpeta de importación y los mueve a la biblioteca.
+          </p>
+        </div>
+      </div>
+      <span class="badge {watcher?.lastError ? 'warn' : watcher ? 'ok' : 'muted'}">
+        {watcher?.lastError
+          ? 'Watcher con error'
+          : watcher
+            ? 'Watcher activo'
+            : 'Watcher sin datos'}
+      </span>
+    </div>
 
-    <p class="muted">
-      Procesa los EPUB que estén en la carpeta de importación y los mueve a la biblioteca. Es
-      distinto del reescan de biblioteca, que importa en sitio libros que ya están en la biblioteca.
+    <p class="config-route">
+      <Icon name="folder" size={14} />
+      <span>Carpeta: <code>{watcher?.importDir ?? settings?.importDir ?? '—'}</code></span>
     </p>
+    <p class="config-inline-meta">
+      <Icon name="clock" size={14} />
+      <span>
+        Último evento: {formatDateTime(watcher?.lastEventAt ?? null)} · Último barrido:
+        {formatDateTime(watcher?.lastScanAt ?? null)}
+      </span>
+    </p>
+
+    <div class="config-stat-grid">
+      <div class="config-stat">
+        <span>Encontrados</span>
+        <strong>{lastImportScan?.total ?? 0}</strong>
+      </div>
+      <div class="config-stat">
+        <span>En curso</span>
+        <strong>{lastImportScan?.queued ?? 0}</strong>
+      </div>
+      <div class="config-stat">
+        <span>Ya en curso</span>
+        <strong>{lastImportScan?.inFlight ?? 0}</strong>
+      </div>
+    </div>
 
     <div class="actions">
       <button class="btn" type="button" onclick={forceImport} disabled={importScanning}>
-        {importScanning ? 'Importando…' : 'Forzar importación'}
+        {importScanning ? 'Importando…' : 'Escanear carpeta ahora'}
       </button>
       <button
         class="btn btn-ghost"
@@ -379,46 +421,22 @@
         onclick={() => void refreshImportStatus()}
         disabled={importScanning}
       >
-        Actualizar estado
+        Refrescar estado
       </button>
     </div>
 
     {#if importScanError}
       <p class="error">{importScanError}</p>
     {/if}
-
-    {#if watcher}
-      <div class="rescan-status">
-        <p class="muted">Carpeta: {watcher.importDir}</p>
-        <p>
-          Watcher: {watcher.usePolling ? 'polling' : 'eventos'} · Importaciones en curso:
-          {watcher.activeImports}
-        </p>
-        <p class="muted">
-          Último evento: {formatDateTime(watcher.lastEventAt)} · Último barrido:
-          {formatDateTime(watcher.lastScanAt)}
-        </p>
-        {#if watcher.lastError}
-          <p class="error">
-            Último error del watcher: {watcher.lastError} ({formatDateTime(watcher.lastErrorAt)})
-          </p>
-        {/if}
-      </div>
+    {#if watcher?.lastError}
+      <p class="error">
+        Último error del watcher: {watcher.lastError} ({formatDateTime(watcher.lastErrorAt)})
+      </p>
     {/if}
-
-    {#if lastImportScan}
-      <div class="rescan-status">
-        <p>
-          Encontrados: {lastImportScan.total} · Nuevos encolados: {lastImportScan.queued} · Ya en curso:
-          {lastImportScan.inFlight}
-        </p>
-        <p class="muted">Último barrido: {formatDateTime(lastImportScan.scannedAt)}</p>
-        {#if lastImportScan.total === 0}
-          <p class="empty">No hay EPUB en la carpeta de importación.</p>
-        {:else if lastImportScan.queued === 0}
-          <p class="muted">No había archivos nuevos que encolar.</p>
-        {/if}
-      </div>
+    {#if lastImportScan?.total === 0}
+      <p class="empty">No hay EPUB en la carpeta de importación.</p>
+    {:else if lastImportScan && lastImportScan.queued === 0}
+      <p class="muted">No había archivos nuevos que encolar.</p>
     {/if}
 
     {#if importJobsError}
@@ -444,28 +462,35 @@
     {/if}
   </section>
 
-  <section class="section">
-    <h2>Reescanear biblioteca</h2>
+  <section class="config-section-card">
+    <div class="config-section-head">
+      <div class="config-section-title">
+        <Icon name="refresh" size={18} />
+        <div>
+          <h2>Reescanear biblioteca</h2>
+          <p class="muted">
+            Importa en sitio los EPUB que ya están en la biblioteca, sin moverlos.
+          </p>
+        </div>
+      </div>
+    </div>
 
-    <form
-      class="form inline"
-      onsubmit={(event) => {
-        event.preventDefault();
-        void startRescan();
-      }}
-    >
-      <label>
-        Reescanear carpeta
-        <input bind:value={rescanPath} placeholder={settings?.libraryDir ?? ''} />
-      </label>
-      <button class="btn" type="submit" disabled={rescan?.running}>
-        {rescan?.running ? 'Reescaneando…' : 'Reescan biblioteca'}
+    <p class="config-route">
+      <Icon name="folder" size={14} />
+      <span>
+        Ruta de la biblioteca:
+        <code>{settings?.libraryDir ?? rescan?.path ?? '—'}</code>
+      </span>
+    </p>
+
+    <div class="actions">
+      <button class="btn" type="button" onclick={startRescan} disabled={rescan?.running}>
+        {rescan?.running ? 'Reescaneando…' : 'Reescanear biblioteca'}
       </button>
-    </form>
+    </div>
 
     <p class="muted">
-      Importa en sitio los EPUB que ya están en esa carpeta, sin moverlos. Usa
-      <code>metadata.opf</code> y <code>cover.jpg</code> si existen; si no, lee el EPUB.
+      Usa <code>metadata.opf</code> y <code>cover.jpg</code> si existen; si no, lee el EPUB.
     </p>
 
     {#if rescanError}
@@ -473,53 +498,80 @@
     {/if}
 
     {#if rescan}
-      <div class="rescan-status">
-        <p class="muted">Ruta: {rescan.path ?? '—'}</p>
-        <p>
-          Total: {rescan.total} · Procesados: {rescan.processed} · Importados: {rescan.imported} · Omitidos:
-          {rescan.skipped} · Fallidos: {rescan.failed}
-        </p>
-        {#if rescan.running}
-          <p class="badge muted">En curso…</p>
-        {:else if rescan.finishedAt}
-          <p class="badge ok">Finalizado</p>
-        {/if}
-        {#if rescan.lastError}
-          <p class="error">{rescan.lastError}</p>
-        {/if}
-        {#if rescan.failures.length > 0}
-          <details class="moves">
-            <summary>Ver fallos ({rescan.failures.length})</summary>
-            <ul class="move-list">
-              {#each rescan.failures as failure (failure.path)}
-                <li>
-                  <strong>{failure.path}</strong>
-                  <br />
-                  {failure.message}
-                </li>
-              {/each}
-            </ul>
-          </details>
-        {/if}
+      <div class="config-stat-grid config-stat-grid-wide">
+        <div class="config-stat">
+          <span>Total</span>
+          <strong>{rescan.total}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Procesados</span>
+          <strong>{rescan.processed}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Importados</span>
+          <strong>{rescan.imported}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Omitidos</span>
+          <strong>{rescan.skipped}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Fallidos</span>
+          <strong>{rescan.failed}</strong>
+        </div>
       </div>
+
+      {#if rescan.running}
+        <p class="badge muted">En curso…</p>
+      {:else if rescan.finishedAt}
+        <p class="badge ok">Finalizado</p>
+      {/if}
+      {#if rescan.lastError}
+        <p class="error">{rescan.lastError}</p>
+      {/if}
+      {#if rescan.failures.length > 0}
+        <details class="moves">
+          <summary>Ver fallos ({rescan.failures.length})</summary>
+          <ul class="move-list">
+            {#each rescan.failures as failure (failure.path)}
+              <li>
+                <strong>{failure.path}</strong>
+                <br />
+                {failure.message}
+              </li>
+            {/each}
+          </ul>
+        </details>
+      {/if}
     {/if}
   </section>
 
-  <section class="section">
-    <h2>Normalizar estructura</h2>
+  <section class="config-section-card config-section-card-critical">
+    <div class="config-section-head">
+      <div class="config-section-title">
+        <Icon name="alert-triangle" size={18} />
+        <div>
+          <h2>Normalizar estructura</h2>
+          <p class="muted">
+            Mueve EPUB y sidecars a <code>Autor/Título</code> y actualiza la base de datos.
+          </p>
+        </div>
+      </div>
+      <span class="badge warn">Acción crítica</span>
+    </div>
 
-    <form
-      class="form inline"
-      onsubmit={(event) => {
-        event.preventDefault();
-        void previewNormalize();
-      }}
-    >
-      <label>
-        Ruta a normalizar (opcional)
-        <input bind:value={normalizePath} placeholder="Todas las rutas de la base de datos" />
-      </label>
-      <button class="btn btn-ghost" type="submit" disabled={normalize?.running}>
+    <p class="config-route">
+      <Icon name="folder" size={14} />
+      <span>Alcance: toda la biblioteca configurada.</span>
+    </p>
+
+    <div class="actions">
+      <button
+        class="btn btn-ghost"
+        type="button"
+        onclick={previewNormalize}
+        disabled={normalize?.running}
+      >
         Previsualizar
       </button>
       <button
@@ -530,29 +582,35 @@
       >
         Aplicar
       </button>
-    </form>
+    </div>
 
-    <p class="muted">
-      Mueve EPUB y sidecars a <code>Autor/Título</code> y actualiza la base de datos. Haz una copia de
-      seguridad antes de aplicar.
-    </p>
+    <p class="muted">Haz una copia de seguridad antes de aplicar.</p>
 
     {#if normalizeError}
       <p class="error">{normalizeError}</p>
     {/if}
 
     {#if normalizePlan}
-      <div class="rescan-status">
-        <p>
-          Libros: {normalizePlan.total} · A mover: {normalizePlan.moves.length} · Sin cambios:
-          {normalizePlan.unchanged}
-        </p>
-        {#if normalizePlan.errors.length > 0}
-          {#each normalizePlan.errors as message (message)}
-            <p class="error">{message}</p>
-          {/each}
-        {/if}
+      <div class="config-stat-grid config-stat-grid-wide">
+        <div class="config-stat">
+          <span>Libros</span>
+          <strong>{normalizePlan.total}</strong>
+        </div>
+        <div class="config-stat">
+          <span>A mover</span>
+          <strong>{normalizePlan.moves.length}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Sin cambios</span>
+          <strong>{normalizePlan.unchanged}</strong>
+        </div>
       </div>
+
+      {#if normalizePlan.errors.length > 0}
+        {#each normalizePlan.errors as message (message)}
+          <p class="error">{message}</p>
+        {/each}
+      {/if}
 
       {#if normalizePlan.moves.length > 0}
         <details class="moves">
@@ -574,20 +632,33 @@
     {/if}
 
     {#if normalize}
-      <div class="rescan-status">
-        <p>
-          Total: {normalize.total} · Procesados: {normalize.processed} · Movidos: {normalize.moved} ·
-          Sin cambios: {normalize.unchanged} · Fallidos: {normalize.failed}
-        </p>
-        {#if normalize.running}
-          <p class="badge muted">En curso…</p>
-        {:else if normalize.finishedAt}
-          <p class="badge ok">Finalizado</p>
-        {/if}
-        {#if normalize.lastError}
-          <p class="error">{normalize.lastError}</p>
-        {/if}
+      <div class="config-stat-grid config-stat-grid-wide">
+        <div class="config-stat">
+          <span>Total</span>
+          <strong>{normalize.total}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Procesados</span>
+          <strong>{normalize.processed}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Movidos</span>
+          <strong>{normalize.moved}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Fallidos</span>
+          <strong>{normalize.failed}</strong>
+        </div>
       </div>
+
+      {#if normalize.running}
+        <p class="badge muted">En curso…</p>
+      {:else if normalize.finishedAt}
+        <p class="badge ok">Finalizado</p>
+      {/if}
+      {#if normalize.lastError}
+        <p class="error">{normalize.lastError}</p>
+      {/if}
     {/if}
   </section>
 {:else if activeTab === 'metadatos'}

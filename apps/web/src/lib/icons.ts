@@ -31,4 +31,6 @@ export type IconName =
   | 'check'
   | 'plus'
   | 'refresh'
-  | 'calendar';
+  | 'calendar'
+  | 'folder'
+  | 'alert-triangle';
