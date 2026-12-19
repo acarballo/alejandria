@@ -291,10 +291,10 @@
                   </span>
                 {/if}
                 <span class="isbn-candidate-info">
-                  <strong>{candidate.title}</strong>
+                  <strong>{candidate.editionTitle ?? candidate.title}</strong>
                   <span class="badge">{candidate.providerLabel}</span>
                   {#if candidate.editionTitle}
-                    <span class="muted">Edición: {candidate.editionTitle}</span>
+                    <span class="muted">Obra: {candidate.title}</span>
                   {/if}
                   {#if candidate.authors.length > 0}
                     <span class="muted">{candidate.authors.join(', ')}</span>
