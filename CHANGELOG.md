@@ -7,6 +7,19 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-19
+
+### Fixed
+
+- Buscar ISBN: Hardcover filtra los candidatos por el idioma del libro, igual
+  que Open Library.
+- Buscar ISBN: el título de la edición se muestra como principal y el título de
+  la obra queda como dato secundario cuando difiere.
+- Buscar ISBN: las ediciones de Hardcover ya no usan la fecha del libro como
+  fecha de edición cuando la edición no tiene fecha propia.
+- Buscar ISBN: la cabecera del modal aprovecha todo el ancho disponible y
+  distribuye los metadatos en una cuadrícula horizontal.
+
 ## [0.4.0] - 2026-12-15
 
 ### Added
