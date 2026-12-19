@@ -198,7 +198,7 @@ export class HardcoverProvider implements MetadataProvider {
             editionTitle,
             authors: authorNames,
             firstPublishYear: book.release_year ?? null,
-            publishDate: edition.release_date ?? book.release_date ?? null,
+            publishDate: edition.release_date ?? null,
             publishers: edition.publisher?.name ? [edition.publisher.name] : [],
             language: normalizeLanguage(language),
             coverUrl: edition.image?.url ?? book.image?.url ?? null,
@@ -210,15 +210,18 @@ export class HardcoverProvider implements MetadataProvider {
       }
     }
 
+    const targetLanguage = normalizeLanguage(query.language);
+
     return candidates
+      .filter(
+        (candidate) =>
+          !targetLanguage ||
+          !candidate.language ||
+          normalizeLanguage(candidate.language) === targetLanguage,
+      )
       .map((candidate) => ({
         candidate,
-        score: candidateScore(
-          candidate,
-          query.title,
-          normalizeLanguage(query.language),
-          query.year,
-        ),
+        score: candidateScore(candidate, query.title, targetLanguage, query.year),
       }))
       .sort((a, b) => b.score - a.score)
       .slice(0, MAX_CANDIDATES)
