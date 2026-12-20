@@ -223,6 +223,9 @@
     {#if book.subtitle}
       <p class="lead">{book.subtitle}</p>
     {/if}
+    {#if book.originalTitle}
+      <p class="original-title">Título original: {book.originalTitle}</p>
+    {/if}
 
     <p class="book-authors">
       {#each book.authors as entry, index (entry.author.id + entry.role)}
@@ -369,9 +372,9 @@
           <dd>
             <div class="filters">
               {#each book.tags as entry (entry.id)}
-                <a class="chip" href={`/explorar?search=${encodeURIComponent(entry.name)}`}
-                  >{entry.name}</a
-                >
+                <a class="chip" href={`/explorar?search=${encodeURIComponent(entry.name)}`}>
+                  {entry.name}
+                </a>
               {/each}
             </div>
           </dd>

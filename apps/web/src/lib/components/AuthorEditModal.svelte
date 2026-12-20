@@ -155,8 +155,7 @@
             bind:value={bio}
             rows="6"
             maxlength="10000"
-            placeholder="Información biográfica del autor"
-          ></textarea>
+            placeholder="Información biográfica del autor"></textarea>
         </label>
 
         <label>

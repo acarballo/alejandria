@@ -48,6 +48,7 @@ export function toBookDetail(
 ): BookDetail {
   return {
     ...toBookSummary(book, coverUrl),
+    originalTitle: book.originalTitle,
     isbn13: book.isbn13,
     language: book.language,
     publisher: book.publisher,

@@ -89,6 +89,7 @@ export interface SeriesDetail extends SeriesSummaryWithCount {
 }
 
 export interface BookDetail extends BookSummary {
+  originalTitle?: string | null;
   isbn13?: string | null;
   language?: string | null;
   publisher?: string | null;
