@@ -7,6 +7,38 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
+### Added
+
+- Ficha y edición de libros: campo opcional **Título original** (`originalTitle`)
+  para conservar el título de la obra, con migración `original_title` en `books`.
+- Configuración → Rutas: comprobación de disponibilidad de biblioteca,
+  importación y portadas mediante `GET /api/settings/storage-status`, con estado,
+  permisos de lectura/escritura, sistema de archivos, espacio libre, latencia y
+  errores legibles con código (`ENOENT`, `ENOTDIR`, `ESTALE`, etc.).
+- Configuración → Rutas: estado visible por ruta, comprobación automática al
+  entrar en la pestaña y botón **Volver a comprobar**.
+
+### Changed
+
+- Plataforma: Node 24 LTS por defecto en Docker y en el instalador LXC, pnpm
+  12.30.1 y requisito mínimo Node 22.18.
+- Prisma 7.10.1 con adaptador MariaDB, `prisma.config.ts` y cliente generado en
+  `apps/api/src/generated/prisma`.
+- NestJS 12 y TypeScript 6.0.3 en todo el monorepo.
+- Frontend: SvelteKit 3.5.3, Vite 8.4.4 y adapter-static 4.0.1, con imports
+  `#lib`, `$app/env` y opciones actualizadas de `goto`.
+- Herramientas: ESLint 10, Prettier 3.10.3, prettier-plugin-svelte 4.2.0, tsup 9,
+  chokidar 6.0.1, dotenv-cli 11.1.0 y `@types/node` 24.
+- Calidad de datos: ajuste en la comprobación de acceso a la API para la nueva
+  regla `no-useless-assignment` de ESLint 10.
+
+### Security
+
+- Overrides de seguridad para `@xmldom/xmldom`, `cross-spawn`, `effect` y
+  `minimatch`; la auditoría de dependencias queda sin vulnerabilidades conocidas.
+
 ## [0.4.1] - 2026-12-19
 
 ### Fixed
