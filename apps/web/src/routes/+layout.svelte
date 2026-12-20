@@ -1,14 +1,14 @@
 <script lang="ts">
   import '../app.css';
   import { onMount } from 'svelte';
-  import { browser } from '$app/environment';
+  import { browser } from '$app/env';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import UserMenu from '$lib/components/UserMenu.svelte';
-  import { auth } from '$lib/stores/auth.svelte';
-  import { theme } from '$lib/stores/theme.svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import UserMenu from '#lib/components/UserMenu.svelte';
+  import { auth } from '#lib/stores/auth.svelte.js';
+  import { theme } from '#lib/stores/theme.svelte.js';
 
   let { children } = $props();
 

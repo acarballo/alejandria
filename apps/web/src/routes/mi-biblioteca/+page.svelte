@@ -2,10 +2,10 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import type { Paginated, ReadingBook, ReadingStatus, ShelfSummary } from '@alejandria/shared';
-  import { libraryApi } from '$lib/api/library';
-  import BookGrid from '$lib/components/BookGrid.svelte';
-  import Pagination from '$lib/components/Pagination.svelte';
-  import { auth } from '$lib/stores/auth.svelte';
+  import { libraryApi } from '#lib/api/library.js';
+  import BookGrid from '#lib/components/BookGrid.svelte';
+  import Pagination from '#lib/components/Pagination.svelte';
+  import { auth } from '#lib/stores/auth.svelte.js';
 
   const LIMIT = 36;
   type LibraryTab = 'FAVORITES' | ReadingStatus;

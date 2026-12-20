@@ -1,5 +1,5 @@
 import type { SessionUser } from '@alejandria/shared';
-import { apiFetch } from '$lib/api/client';
+import { apiFetch } from '#lib/api/client.js';
 
 class AuthStore {
   user = $state<SessionUser | null>(null);

@@ -3,12 +3,12 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { ShelfDetail } from '@alejandria/shared';
-  import { libraryApi } from '$lib/api/library';
-  import BookCard from '$lib/components/BookCard.svelte';
-  import BookDetailModal from '$lib/components/BookDetailModal.svelte';
-  import Pagination from '$lib/components/Pagination.svelte';
-  import { auth } from '$lib/stores/auth.svelte';
-  import { askConfirm } from '$lib/stores/confirm.svelte';
+  import { libraryApi } from '#lib/api/library.js';
+  import BookCard from '#lib/components/BookCard.svelte';
+  import BookDetailModal from '#lib/components/BookDetailModal.svelte';
+  import Pagination from '#lib/components/Pagination.svelte';
+  import { auth } from '#lib/stores/auth.svelte.js';
+  import { askConfirm } from '#lib/stores/confirm.svelte.js';
 
   const LIMIT = 36;
 

@@ -9,13 +9,13 @@
     ThemeCategoryAdmin,
     ThemesAdminResponse,
   } from '@alejandria/shared';
-  import { themesApi } from '$lib/api/themes';
-  import CategoryDetailModal from '$lib/components/CategoryDetailModal.svelte';
-  import CreateCategoryModal from '$lib/components/CreateCategoryModal.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import TagBooksModal from '$lib/components/TagBooksModal.svelte';
-  import { askConfirm } from '$lib/stores/confirm.svelte';
-  import { themeIcon } from '$lib/themes';
+  import { themesApi } from '#lib/api/themes.js';
+  import CategoryDetailModal from '#lib/components/CategoryDetailModal.svelte';
+  import CreateCategoryModal from '#lib/components/CreateCategoryModal.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import TagBooksModal from '#lib/components/TagBooksModal.svelte';
+  import { askConfirm } from '#lib/stores/confirm.svelte.js';
+  import { themeIcon } from '#lib/themes.js';
 
   type AdminTab = 'categories' | 'classified' | 'pending';
 

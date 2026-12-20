@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { AdminOverview, BookIssueKind } from '@alejandria/shared';
-  import { adminApi } from '$lib/api/admin';
-  import Icon from '$lib/components/Icon.svelte';
+  import { adminApi } from '#lib/api/admin.js';
+  import Icon from '#lib/components/Icon.svelte';
 
   const ISSUE_LABELS: Record<BookIssueKind, string> = {
     'missing-cover': 'Sin portada',

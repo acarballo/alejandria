@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { CategorySummaryWithCount } from '@alejandria/shared';
-  import { themeIcon } from '$lib/themes';
+  import { themeIcon } from '#lib/themes.js';
   import Icon from './Icon.svelte';
 
   let { category }: { category: CategorySummaryWithCount } = $props();

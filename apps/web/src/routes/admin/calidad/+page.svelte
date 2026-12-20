@@ -9,12 +9,12 @@
     BookIssuesResponse,
     IsbnCandidate,
   } from '@alejandria/shared';
-  import { curationApi } from '$lib/api/curation';
-  import AuthorEditModal from '$lib/components/AuthorEditModal.svelte';
-  import AuthorIssueGroup from '$lib/components/AuthorIssueGroup.svelte';
-  import BookEditModal from '$lib/components/BookEditModal.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import IsbnLookupModal from '$lib/components/IsbnLookupModal.svelte';
+  import { curationApi } from '#lib/api/curation.js';
+  import AuthorEditModal from '#lib/components/AuthorEditModal.svelte';
+  import AuthorIssueGroup from '#lib/components/AuthorIssueGroup.svelte';
+  import BookEditModal from '#lib/components/BookEditModal.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import IsbnLookupModal from '#lib/components/IsbnLookupModal.svelte';
 
   type Tab = 'authors' | 'books' | 'imports';
 
@@ -92,9 +92,8 @@
 
     const query = params.toString();
     void goto(query ? `/admin/calidad?${query}` : '/admin/calidad', {
-      replaceState: true,
-      keepFocus: true,
-      noScroll: true,
+      replace: true,
+      reset: false,
     });
   }
 

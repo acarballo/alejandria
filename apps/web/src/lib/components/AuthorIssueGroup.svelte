@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { AuthorIssueGroup } from '@alejandria/shared';
-  import { askConfirm } from '$lib/stores/confirm.svelte';
+  import { askConfirm } from '#lib/stores/confirm.svelte.js';
 
   let {
     group,

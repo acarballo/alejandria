@@ -10,9 +10,9 @@
     type Rendition,
   } from 'epubjs';
   import type { ReadingProgress } from '@alejandria/shared';
-  import { apiFetch } from '$lib/api/client';
-  import ReaderIcon from '$lib/components/ReaderIcon.svelte';
-  import { auth } from '$lib/stores/auth.svelte';
+  import { apiFetch } from '#lib/api/client.js';
+  import ReaderIcon from '#lib/components/ReaderIcon.svelte';
+  import { auth } from '#lib/stores/auth.svelte.js';
 
   type ReaderTheme = 'light' | 'sepia' | 'dark';
   type ReaderFont = 'original' | 'serif' | 'sans';

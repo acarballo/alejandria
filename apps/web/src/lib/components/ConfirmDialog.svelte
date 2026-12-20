@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmDialog } from '$lib/stores/confirm.svelte';
+  import { confirmDialog } from '#lib/stores/confirm.svelte.js';
 
   let dialog: HTMLDialogElement;
 

@@ -7,9 +7,9 @@
     ShelfSummary,
   } from '@alejandria/shared';
   import DOMPurify from 'dompurify';
-  import { libraryApi } from '$lib/api/library';
-  import { safeInternalPath } from '$lib/navigation';
-  import { auth } from '$lib/stores/auth.svelte';
+  import { libraryApi } from '#lib/api/library.js';
+  import { safeInternalPath } from '#lib/navigation.js';
+  import { auth } from '#lib/stores/auth.svelte.js';
   import CoverImage from './CoverImage.svelte';
   import StarIcon from './StarIcon.svelte';
 

@@ -3,10 +3,10 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { BookSummary, CategorySummaryWithCount, LibraryStats } from '@alejandria/shared';
-  import { catalogApi } from '$lib/api/catalog';
-  import BookGrid from '$lib/components/BookGrid.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import ThemeCard from '$lib/components/ThemeCard.svelte';
+  import { catalogApi } from '#lib/api/catalog.js';
+  import BookGrid from '#lib/components/BookGrid.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import ThemeCard from '#lib/components/ThemeCard.svelte';
 
   const LEGACY_FILTERS = ['search', 'tag', 'category', 'language', 'decade', 'sort', 'page'];
 
@@ -20,7 +20,7 @@
     void (async () => {
       const params = page.url.searchParams;
       if (LEGACY_FILTERS.some((key) => params.has(key))) {
-        await goto(`/explorar?${params.toString()}`, { replaceState: true });
+        await goto(`/explorar?${params.toString()}`, { replace: true });
         return;
       }
 

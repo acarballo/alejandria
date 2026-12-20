@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { CategorySummaryWithCount } from '@alejandria/shared';
-  import { catalogApi } from '$lib/api/catalog';
-  import ThemeCard from '$lib/components/ThemeCard.svelte';
+  import { catalogApi } from '#lib/api/catalog.js';
+  import ThemeCard from '#lib/components/ThemeCard.svelte';
 
   let categories = $state<CategorySummaryWithCount[]>([]);
   let loading = $state(true);

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { LibraryStats } from '@alejandria/shared';
-  import { catalogApi } from '$lib/api/catalog';
-  import Icon from '$lib/components/Icon.svelte';
+  import { catalogApi } from '#lib/api/catalog.js';
+  import Icon from '#lib/components/Icon.svelte';
 
   const appVersion = __APP_VERSION__;
   let stats = $state<LibraryStats | null>(null);

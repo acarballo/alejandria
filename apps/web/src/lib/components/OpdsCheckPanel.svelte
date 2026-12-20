@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { OpdsCheck } from '@alejandria/shared';
-  import { systemApi } from '$lib/api/system';
+  import { systemApi } from '#lib/api/system.js';
 
   let result = $state<OpdsCheck | null>(null);
   let checking = $state(false);

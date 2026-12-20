@@ -1,8 +1,8 @@
 <script lang="ts">
   import { page } from '$app/state';
   import type { BookDetail } from '@alejandria/shared';
-  import { catalogApi } from '$lib/api/catalog';
-  import BookDetailContent from '$lib/components/BookDetailContent.svelte';
+  import { catalogApi } from '#lib/api/catalog.js';
+  import BookDetailContent from '#lib/components/BookDetailContent.svelte';
 
   let book = $state<BookDetail | null>(null);
   let loading = $state(true);

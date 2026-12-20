@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import BookEditForm from '$lib/components/BookEditForm.svelte';
+  import BookEditForm from '#lib/components/BookEditForm.svelte';
 </script>
 
 <svelte:head>

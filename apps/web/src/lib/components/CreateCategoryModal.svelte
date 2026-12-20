@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import type { TagSummaryWithCount, ThemesAdminResponse } from '@alejandria/shared';
-  import { themesApi } from '$lib/api/themes';
+  import { themesApi } from '#lib/api/themes.js';
   import Icon from './Icon.svelte';
 
   let {
