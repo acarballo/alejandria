@@ -10,7 +10,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { ImportJob } from '@prisma/client';
+import type { ImportJob } from '../../generated/prisma/client';
 import type {
   ImportScanResult,
   ImportWatcherState,

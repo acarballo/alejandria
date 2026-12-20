@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import type { AuthorDetail, AuthorSummaryWithCount, Paginated } from '@alejandria/shared';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { SearchPaginationQueryDto } from '../../common/dto/search-pagination-query.dto';

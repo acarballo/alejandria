@@ -6,7 +6,7 @@ import {
   OnApplicationBootstrap,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Prisma, User, UserRole } from '@prisma/client';
+import { Prisma, User, UserRole } from '../../generated/prisma/client';
 import { hash } from 'argon2';
 import type { SessionUser, ThemeId } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';

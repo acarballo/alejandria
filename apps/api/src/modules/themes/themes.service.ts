@@ -4,7 +4,7 @@ import {
   NotFoundException,
   OnApplicationBootstrap,
 } from '@nestjs/common';
-import { CategoryStandard, type Prisma } from '@prisma/client';
+import { CategoryStandard, type Prisma } from '../../generated/prisma/client';
 import type {
   AdminCategoryDetail,
   AdminClassifiedTag,

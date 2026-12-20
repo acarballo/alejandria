@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, ReadingState, ReadingStatus } from '@prisma/client';
+import { Prisma, ReadingState, ReadingStatus } from '../../generated/prisma/client';
 import type { Paginated, ReadingBook, ReadingProgress } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toBookSummary } from '../books/book.mapper';

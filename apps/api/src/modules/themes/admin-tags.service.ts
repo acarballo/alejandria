@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '../../generated/prisma/client';
 import type { AdminTagDetail, TagDeletionFailure, TagDeletionResult } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toBookSummary } from '../books/book.mapper';
