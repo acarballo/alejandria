@@ -1891,6 +1891,61 @@ textarea {
   margin-top: 0.85rem;
 }
 
+.storage-status-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.storage-status-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--surface-2);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-2) 35%, var(--surface));
+}
+
+.storage-status-item.unavailable {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--surface-2));
+}
+
+.storage-status-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.storage-status-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.storage-status-head code {
+  color: var(--muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.storage-status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.storage-status-item .error {
+  margin: 0;
+}
+
 .metadata-provider-card {
   display: flex;
   flex-direction: column;

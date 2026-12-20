@@ -165,6 +165,30 @@ export interface AppSettings {
   mediaDir: string;
 }
 
+export type StoragePathKey = 'library' | 'import' | 'media';
+
+export interface StoragePathStatus {
+  key: StoragePathKey;
+  path: string;
+  ok: boolean;
+  exists: boolean;
+  isDirectory: boolean;
+  readable: boolean;
+  writable: boolean;
+  filesystem: string | null;
+  freeBytes: number | null;
+  totalBytes: number | null;
+  latencyMs: number;
+  error: string | null;
+  errorCode: string | null;
+  checkedAt: string;
+}
+
+export interface StorageStatusResponse {
+  checkedAt: string;
+  paths: StoragePathStatus[];
+}
+
 export interface ImportScanResult {
   total: number;
   queued: number;
