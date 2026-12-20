@@ -10,3 +10,7 @@ allowBuilds:
   es5-ext: false
   esbuild: true
   prisma: true
+
+overrides:
+  '@xmldom/xmldom': 0.8.15
+  cross-spawn: 7.1.2
