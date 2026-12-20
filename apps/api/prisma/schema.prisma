@@ -122,6 +122,7 @@ model Book {
   title         String
   sortTitle     String?   @map("sort_title")
   subtitle      String?
+  originalTitle String?   @map("original_title") @db.VarChar(500)
   seriesId      String?   @map("series_id")
   seriesIndex   Decimal?  @map("series_index") @db.Decimal(6, 2)
   isbn13        String?   @map("isbn13")

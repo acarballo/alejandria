@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsNumber, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
 
 export class UpdateBookDto {
   @IsOptional()
@@ -10,6 +10,11 @@ export class UpdateBookDto {
   @IsOptional()
   @IsString()
   subtitle?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  originalTitle?: string | null;
 
   @IsOptional()
   @IsString()

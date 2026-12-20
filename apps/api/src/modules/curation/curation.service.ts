@@ -345,6 +345,7 @@ export class CurationService {
       data.sortTitle = titleSort(title);
     }
     if (dto.subtitle !== undefined) data.subtitle = clean(dto.subtitle);
+    if (dto.originalTitle !== undefined) data.originalTitle = clean(dto.originalTitle);
     if (dto.isbn13 !== undefined) data.isbn13 = clean(dto.isbn13);
     if (dto.language !== undefined) data.language = clean(dto.language);
     if (dto.publisher !== undefined) data.publisher = clean(dto.publisher);

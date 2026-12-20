@@ -9,6 +9,7 @@ import { apiFetch } from './client';
 export interface BookUpdatePayload {
   title?: string;
   subtitle?: string | null;
+  originalTitle?: string | null;
   isbn13?: string | null;
   language?: string | null;
   publisher?: string | null;

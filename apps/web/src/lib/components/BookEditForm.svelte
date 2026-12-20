@@ -32,6 +32,7 @@
 
   let title = $state('');
   let subtitle = $state('');
+  let originalTitle = $state('');
   let isbn13 = $state('');
   let language = $state('');
   let publisher = $state('');
@@ -63,6 +64,7 @@
       book = detail;
       title = detail.title;
       subtitle = detail.subtitle ?? '';
+      originalTitle = detail.originalTitle ?? '';
       isbn13 = detail.isbn13 ?? '';
       language = detail.language ?? '';
       publisher = detail.publisher ?? '';
@@ -122,6 +124,7 @@
       await curationApi.updateBook(bookId, {
         title: title.trim(),
         subtitle: subtitle.trim() || null,
+        originalTitle: originalTitle.trim() || null,
         isbn13: isbn13.trim() || null,
         language: language.trim() || null,
         publisher: publisher.trim() || null,
@@ -253,6 +256,7 @@
     <div class="form-grid">
       <label class="full">Título <input bind:value={title} required /></label>
       <label class="full">Subtítulo <input bind:value={subtitle} /></label>
+      <label class="full">Título original <input bind:value={originalTitle} /></label>
       <label>ISBN <input bind:value={isbn13} /></label>
       <label>Idioma <input bind:value={language} /></label>
       <label>Editorial <input bind:value={publisher} /></label>
@@ -260,8 +264,9 @@
       <label>Páginas <input type="number" min="0" bind:value={pageCount} /></label>
       <label>Serie <input bind:value={seriesName} /></label>
       <label>Nº serie <input type="number" step="0.01" bind:value={seriesIndex} /></label>
-      <label class="full">Descripción <textarea bind:value={description} rows="5"></textarea></label
-      >
+      <label class="full">
+        Descripción <textarea bind:value={description} rows="5"></textarea>
+      </label>
     </div>
 
     <div class="actions">
@@ -326,8 +331,9 @@
           addNew();
         }}
       >
-        <label>Nuevo autor <input bind:value={newAuthorName} placeholder="Nombre completo" /></label
-        >
+        <label>
+          Nuevo autor <input bind:value={newAuthorName} placeholder="Nombre completo" />
+        </label>
         <button class="btn btn-ghost" type="submit">Añadir nuevo</button>
       </form>
     </div>
