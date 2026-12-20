@@ -15,16 +15,16 @@
   },
   "dependencies": {
     "@alejandria/shared": "workspace:*",
-    "@nestjs/common": "^11.0.1",
-    "@nestjs/config": "^4.0.0",
-    "@nestjs/core": "^11.0.1",
+    "@nestjs/common": "12.7.3",
+    "@nestjs/config": "12.1.1",
+    "@nestjs/core": "12.7.3",
     "@nestjs/jwt": "^12.0.5",
     "@nestjs/passport": "^12.0.2",
-    "@nestjs/platform-express": "^11.0.1",
+    "@nestjs/platform-express": "12.7.3",
     "@prisma/adapter-mariadb": "7.10.1",
     "@prisma/client": "7.10.1",
     "argon2": "^0.45.3",
-    "chokidar": "^4.0.3",
+    "chokidar": "^5.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
@@ -37,8 +37,8 @@
     "sharp": "^0.35.6"
   },
   "devDependencies": {
-    "@nestjs/cli": "^11.0.0",
-    "@nestjs/schematics": "^11.0.0",
+    "@nestjs/cli": "12.0.15",
+    "@nestjs/schematics": "12.0.17",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",
     "@types/multer": "^2.3.0",
@@ -47,6 +47,6 @@
     "@types/passport-jwt": "^4.0.2",
     "dotenv-cli": "^8.0.0",
     "prisma": "7.10.1",
-    "typescript": "^5.7.2"
+    "typescript": "^6.0.3"
   }
 }
