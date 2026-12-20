@@ -47,6 +47,31 @@ systemd `alejandria-api`, publica Nginx e instala los comandos de actualización
 Revisa `/srv/alejandria/app/.env` antes de usarlo en producción (usuario y
 contraseña de MariaDB, `JWT_SECRET`, `ADMIN_PASSWORD`).
 
+## Requisitos de Node y pnpm
+
+Las instalaciones nuevas usan Node 24 LTS y pnpm 12.30.1 por defecto. Las
+instalaciones LXC existentes pueden seguir funcionando con Node 22.18 o superior,
+pero conviene actualizar a Node 24 LTS.
+
+El instalador solo instala Node si no existe; no actualiza una versión anterior.
+Para actualizar un LXC existente:
+
+```bash
+node --version
+pnpm --version
+
+# Si Node es anterior a 22.18, actualizar a Node 24 LTS
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+# Actualizar pnpm
+sudo corepack enable
+sudo corepack prepare pnpm@12.30.1 --activate
+pnpm --version
+```
+
+Después se puede ejecutar `sudo update` normalmente.
+
 ## Rutas de datos
 
 | Ruta                                   | Contenido                        |
