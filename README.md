@@ -25,7 +25,7 @@ alejandria/
 
 ## Requisitos
 
-- Node.js >= 20 y pnpm 9 (`corepack enable`)
+- Node.js >= 22.18 (recomendado Node 24 LTS) y pnpm 12 (`corepack enable`)
 - Docker (solo para MariaDB en desarrollo)
 - Opcional: MariaDB local
 
