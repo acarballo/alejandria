@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Paginated, SeriesSummaryWithCount } from '@alejandria/shared';
-  import { catalogApi } from '$lib/api/catalog';
-  import Pagination from '$lib/components/Pagination.svelte';
+  import { catalogApi } from '#lib/api/catalog.js';
+  import Pagination from '#lib/components/Pagination.svelte';
 
   const LIMIT = 40;
 

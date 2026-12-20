@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import type { BookIssueItem, IsbnCandidate, IsbnCandidatesResponse } from '@alejandria/shared';
-  import { curationApi } from '$lib/api/curation';
+  import { curationApi } from '#lib/api/curation.js';
   import CoverImage from './CoverImage.svelte';
   import Icon from './Icon.svelte';
 

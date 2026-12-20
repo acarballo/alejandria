@@ -1,6 +1,6 @@
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { THEME_IDS, type ThemeId } from '@alejandria/shared';
-import { DEFAULT_THEME, themeById, type AppTheme } from '$lib/app-themes';
+import { DEFAULT_THEME, themeById, type AppTheme } from '#lib/app-themes.js';
 
 const STORAGE_KEY = 'alejandria-theme';
 

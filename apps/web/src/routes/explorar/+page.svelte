@@ -10,11 +10,11 @@
     LanguageOption,
     Paginated,
   } from '@alejandria/shared';
-  import { catalogApi } from '$lib/api/catalog';
-  import BookGrid from '$lib/components/BookGrid.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import Pagination from '$lib/components/Pagination.svelte';
-  import { themeIcon } from '$lib/themes';
+  import { catalogApi } from '#lib/api/catalog.js';
+  import BookGrid from '#lib/components/BookGrid.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import Pagination from '#lib/components/Pagination.svelte';
+  import { themeIcon } from '#lib/themes.js';
 
   type Sort = 'recent' | 'title' | 'author';
 
@@ -179,7 +179,7 @@
   }
 
   function updateQuery(patch: Record<string, string | undefined>, resetPage = false): void {
-    const next = new URLSearchParams(page.url.searchParams);
+    const next = new URLSearchParams(page.url.search);
 
     for (const [key, value] of Object.entries(patch)) {
       if (value === undefined || value === '') next.delete(key);
@@ -190,9 +190,8 @@
 
     const queryString = next.toString();
     void goto(queryString ? `/explorar?${queryString}` : '/explorar', {
-      replaceState: true,
-      keepFocus: true,
-      noScroll: true,
+      replace: true,
+      reset: false,
     });
   }
 

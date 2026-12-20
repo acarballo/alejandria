@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { MetadataProviderInfo } from '@alejandria/shared';
-  import { metadataApi } from '$lib/api/metadata';
-  import { askConfirm } from '$lib/stores/confirm.svelte';
+  import { metadataApi } from '#lib/api/metadata.js';
+  import { askConfirm } from '#lib/stores/confirm.svelte.js';
 
   let providers = $state<MetadataProviderInfo[]>([]);
   let loading = $state(true);

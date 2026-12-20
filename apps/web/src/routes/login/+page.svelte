@@ -2,8 +2,8 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { auth } from '$lib/stores/auth.svelte';
-  import { safeInternalPath } from '$lib/navigation';
+  import { auth } from '#lib/stores/auth.svelte.js';
+  import { safeInternalPath } from '#lib/navigation.js';
 
   let identifier = $state('');
   let password = $state('');

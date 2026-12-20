@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import type { BookDetail } from '@alejandria/shared';
-  import { catalogApi } from '$lib/api/catalog';
+  import { catalogApi } from '#lib/api/catalog.js';
   import BookDetailContent from './BookDetailContent.svelte';
 
   let {

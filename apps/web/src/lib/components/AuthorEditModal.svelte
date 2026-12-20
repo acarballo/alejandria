@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import type { AuthorSummaryWithCount } from '@alejandria/shared';
-  import { catalogApi } from '$lib/api/catalog';
-  import { curationApi } from '$lib/api/curation';
+  import { catalogApi } from '#lib/api/catalog.js';
+  import { curationApi } from '#lib/api/curation.js';
   import Icon from './Icon.svelte';
 
   let {

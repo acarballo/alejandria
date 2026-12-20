@@ -3,11 +3,11 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { SessionUser, ThemeId } from '@alejandria/shared';
-  import { apiFetch } from '$lib/api/client';
-  import { APP_THEMES } from '$lib/app-themes';
-  import Icon from '$lib/components/Icon.svelte';
-  import { auth } from '$lib/stores/auth.svelte';
-  import { theme } from '$lib/stores/theme.svelte';
+  import { apiFetch } from '#lib/api/client.js';
+  import { APP_THEMES } from '#lib/app-themes.js';
+  import Icon from '#lib/components/Icon.svelte';
+  import { auth } from '#lib/stores/auth.svelte.js';
+  import { theme } from '#lib/stores/theme.svelte.js';
 
   let currentPassword = $state('');
   let newPassword = $state('');

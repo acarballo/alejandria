@@ -2,8 +2,8 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import Icon from '$lib/components/Icon.svelte';
-  import { auth } from '$lib/stores/auth.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import { auth } from '#lib/stores/auth.svelte.js';
 
   interface AdminNavLink {
     href: string;

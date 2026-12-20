@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { AuthorSummaryWithCount, BookDetail } from '@alejandria/shared';
-  import { catalogApi } from '$lib/api/catalog';
-  import { curationApi, type BookAuthorPayload } from '$lib/api/curation';
-  import { askConfirm } from '$lib/stores/confirm.svelte';
+  import { catalogApi } from '#lib/api/catalog.js';
+  import { curationApi, type BookAuthorPayload } from '#lib/api/curation.js';
+  import { askConfirm } from '#lib/stores/confirm.svelte.js';
 
   type AuthorRole = NonNullable<BookAuthorPayload['role']>;
 

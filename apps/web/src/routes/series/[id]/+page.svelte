@@ -1,9 +1,9 @@
 <script lang="ts">
   import { page } from '$app/state';
   import type { SeriesDetail } from '@alejandria/shared';
-  import { catalogApi } from '$lib/api/catalog';
-  import BookGrid from '$lib/components/BookGrid.svelte';
-  import Pagination from '$lib/components/Pagination.svelte';
+  import { catalogApi } from '#lib/api/catalog.js';
+  import BookGrid from '#lib/components/BookGrid.svelte';
+  import Pagination from '#lib/components/Pagination.svelte';
 
   const LIMIT = 36;
 

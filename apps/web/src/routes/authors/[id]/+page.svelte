@@ -2,11 +2,11 @@
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import type { AuthorDetail } from '@alejandria/shared';
-  import { catalogApi } from '$lib/api/catalog';
-  import AuthorEditModal from '$lib/components/AuthorEditModal.svelte';
-  import BookGrid from '$lib/components/BookGrid.svelte';
-  import Pagination from '$lib/components/Pagination.svelte';
-  import { auth } from '$lib/stores/auth.svelte';
+  import { catalogApi } from '#lib/api/catalog.js';
+  import AuthorEditModal from '#lib/components/AuthorEditModal.svelte';
+  import BookGrid from '#lib/components/BookGrid.svelte';
+  import Pagination from '#lib/components/Pagination.svelte';
+  import { auth } from '#lib/stores/auth.svelte.js';
 
   const LIMIT = 36;
 

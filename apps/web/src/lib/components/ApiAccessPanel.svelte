@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { ApiAccessCheck, ApiAccessInfo } from '@alejandria/shared';
-  import { systemApi } from '$lib/api/system';
+  import { systemApi } from '#lib/api/system.js';
 
   let info = $state<ApiAccessInfo | null>(null);
   let check = $state<ApiAccessCheck | null>(null);

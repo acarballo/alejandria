@@ -3,9 +3,9 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { SessionUser, UserRole } from '@alejandria/shared';
-  import { apiFetch } from '$lib/api/client';
-  import { auth } from '$lib/stores/auth.svelte';
-  import { askConfirm } from '$lib/stores/confirm.svelte';
+  import { apiFetch } from '#lib/api/client.js';
+  import { auth } from '#lib/stores/auth.svelte.js';
+  import { askConfirm } from '#lib/stores/confirm.svelte.js';
 
   let users = $state<SessionUser[]>([]);
   let loading = $state(true);
@@ -58,7 +58,7 @@
   function closeNewUser() {
     newUserOpen = false;
     if (page.url.searchParams.has('new')) {
-      void goto('/admin/users', { replaceState: true, keepFocus: true, noScroll: true });
+      void goto('/admin/users', { replace: true, reset: false });
     }
   }
 

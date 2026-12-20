@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { apiFetch } from '$lib/api/client';
-  import { auth } from '$lib/stores/auth.svelte';
+  import { apiFetch } from '#lib/api/client.js';
+  import { auth } from '#lib/stores/auth.svelte.js';
 
   let checking = $state(true);
   let uploading = $state(false);

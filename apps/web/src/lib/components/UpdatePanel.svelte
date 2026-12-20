@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { UpdateInfo } from '@alejandria/shared';
-  import { systemApi } from '$lib/api/system';
+  import { systemApi } from '#lib/api/system.js';
 
   let info = $state<UpdateInfo | null>(null);
   let loading = $state(true);

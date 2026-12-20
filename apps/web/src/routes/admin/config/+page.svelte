@@ -10,14 +10,14 @@
     NormalizeState,
     RescanState,
   } from '@alejandria/shared';
-  import { importApi } from '$lib/api/import';
-  import { settingsApi } from '$lib/api/settings';
-  import { askConfirm } from '$lib/stores/confirm.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import MetadataProvidersPanel from '$lib/components/MetadataProvidersPanel.svelte';
-  import ApiAccessPanel from '$lib/components/ApiAccessPanel.svelte';
-  import OpdsCheckPanel from '$lib/components/OpdsCheckPanel.svelte';
-  import UpdatePanel from '$lib/components/UpdatePanel.svelte';
+  import { importApi } from '#lib/api/import.js';
+  import { settingsApi } from '#lib/api/settings.js';
+  import { askConfirm } from '#lib/stores/confirm.svelte.js';
+  import Icon from '#lib/components/Icon.svelte';
+  import MetadataProvidersPanel from '#lib/components/MetadataProvidersPanel.svelte';
+  import ApiAccessPanel from '#lib/components/ApiAccessPanel.svelte';
+  import OpdsCheckPanel from '#lib/components/OpdsCheckPanel.svelte';
+  import UpdatePanel from '#lib/components/UpdatePanel.svelte';
 
   type ConfigTab = 'rutas' | 'mantenimiento' | 'metadatos' | 'sistema';
 
