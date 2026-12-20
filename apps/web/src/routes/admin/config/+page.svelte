@@ -9,6 +9,8 @@
     NormalizePlan,
     NormalizeState,
     RescanState,
+    StoragePathKey,
+    StorageStatusResponse,
   } from '@alejandria/shared';
   import { importApi } from '#lib/api/import.js';
   import { settingsApi } from '#lib/api/settings.js';
@@ -62,6 +64,12 @@
     SKIPPED: 'Omitido',
   };
 
+  const STORAGE_PATH_LABELS: Record<StoragePathKey, string> = {
+    library: 'Biblioteca',
+    import: 'Importación',
+    media: 'Portadas',
+  };
+
   const requestedTab = $derived(page.url.searchParams.get('tab'));
   const activeTab = $derived<ConfigTab>(
     CONFIG_TABS.some((tab) => tab.id === requestedTab) ? (requestedTab as ConfigTab) : 'rutas',
@@ -75,6 +83,10 @@
   let saving = $state(false);
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
+
+  let storageStatus = $state<StorageStatusResponse | null>(null);
+  let storageChecking = $state(false);
+  let storageError = $state<string | null>(null);
 
   let rescan = $state<RescanState | null>(null);
   let rescanError = $state<string | null>(null);
@@ -110,6 +122,12 @@
     if (importPollTimer) clearTimeout(importPollTimer);
   });
 
+  $effect(() => {
+    if (activeTab === 'rutas') {
+      void checkStorage();
+    }
+  });
+
   async function load(): Promise<void> {
     loading = true;
     error = null;
@@ -123,6 +141,20 @@
       error = cause instanceof Error ? cause.message : 'No se pudo cargar la configuración';
     } finally {
       loading = false;
+    }
+  }
+
+  async function checkStorage(): Promise<void> {
+    storageChecking = true;
+    storageError = null;
+
+    try {
+      storageStatus = await settingsApi.storageStatus();
+    } catch (cause) {
+      storageError =
+        cause instanceof Error ? cause.message : 'No se pudo comprobar el estado de las rutas';
+    } finally {
+      storageChecking = false;
     }
   }
 
@@ -141,6 +173,7 @@
       libraryDir = value.libraryDir;
       importDir = value.importDir;
       success = 'Configuración guardada. El watcher de importación se ha reiniciado.';
+      void checkStorage();
     } catch (cause) {
       error = cause instanceof Error ? cause.message : 'No se pudo guardar';
     } finally {
@@ -227,6 +260,19 @@
       dateStyle: 'short',
       timeStyle: 'short',
     });
+  }
+
+  function formatBytes(value: number): string {
+    if (!Number.isFinite(value) || value < 0) return '—';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let amount = value;
+    let unit = 0;
+    while (amount >= 1024 && unit < units.length - 1) {
+      amount /= 1024;
+      unit += 1;
+    }
+    const formatted = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(amount);
+    return `${formatted} ${units[unit]}`;
   }
 
   async function refreshNormalize(): Promise<void> {
@@ -328,6 +374,70 @@
 {#if loading}
   <p class="muted">Cargando…</p>
 {:else if activeTab === 'rutas'}
+  <section class="config-section-card">
+    <div class="config-section-head">
+      <div class="config-section-title">
+        <Icon name="folder" size={18} />
+        <div>
+          <h2>Estado de las rutas</h2>
+          <p class="muted">
+            Comprobación de solo lectura de las rutas efectivas de almacenamiento.
+          </p>
+        </div>
+      </div>
+      <button
+        class="btn btn-ghost"
+        type="button"
+        onclick={() => void checkStorage()}
+        disabled={storageChecking}
+      >
+        {storageChecking ? 'Comprobando…' : 'Volver a comprobar'}
+      </button>
+    </div>
+
+    {#if storageError}
+      <p class="error">{storageError}</p>
+    {/if}
+
+    {#if storageStatus}
+      <ul class="storage-status-list">
+        {#each storageStatus.paths as entry (entry.key)}
+          <li class="storage-status-item" class:unavailable={!entry.ok}>
+            <div class="storage-status-head">
+              <div>
+                <strong>{STORAGE_PATH_LABELS[entry.key]}</strong>
+                <code>{entry.path}</code>
+              </div>
+              <span class="badge {entry.ok ? 'ok' : 'warn'}">
+                {entry.ok ? 'Disponible' : 'No disponible'}
+              </span>
+            </div>
+            <div class="storage-status-meta">
+              <span>Lectura: {entry.readable ? 'sí' : 'no'}</span>
+              <span>Escritura: {entry.writable ? 'sí' : 'no'}</span>
+              {#if entry.filesystem}
+                <span>Sistema: {entry.filesystem}</span>
+              {/if}
+              {#if entry.freeBytes != null && entry.totalBytes != null}
+                <span>
+                  Libre: {formatBytes(entry.freeBytes)} de {formatBytes(entry.totalBytes)}
+                </span>
+              {/if}
+              <span>Última comprobación: {formatDateTime(entry.checkedAt)}</span>
+            </div>
+            {#if entry.error}
+              <p class="error">
+                {entry.errorCode ? `${entry.errorCode}: ` : ''}{entry.error}
+              </p>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {:else if storageChecking}
+      <p class="muted">Comprobando rutas…</p>
+    {/if}
+  </section>
+
   <form class="form panel" onsubmit={save}>
     <label>
       Carpeta de la biblioteca (EPUB importados)
