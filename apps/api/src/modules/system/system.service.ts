@@ -136,7 +136,7 @@ export class SystemService {
 
     const results: ApiAccessAddress[] = [];
     for (const address of addresses) {
-      let reachable = false;
+      let reachable: boolean;
       try {
         const response = await fetch(`http://${address}:${info.port}/api/health`, {
           signal: AbortSignal.timeout(2_000),
