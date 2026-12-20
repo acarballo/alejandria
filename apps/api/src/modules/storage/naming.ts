@@ -1,4 +1,4 @@
-import type { AuthorRole } from '@prisma/client';
+import type { AuthorRole } from '../../generated/prisma/client';
 import path from 'node:path';
 
 export interface NamingAuthor {

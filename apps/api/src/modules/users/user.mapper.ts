@@ -1,4 +1,4 @@
-import type { User } from '@prisma/client';
+import type { User } from '../../generated/prisma/client';
 import type { SessionUser } from '@alejandria/shared';
 
 export function toSessionUser(user: User): SessionUser {

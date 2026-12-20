@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import type { NormalizePlan, NormalizeState } from '@alejandria/shared';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';

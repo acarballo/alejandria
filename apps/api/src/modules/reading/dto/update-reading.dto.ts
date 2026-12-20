@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
-import { ReadingStatus } from '@prisma/client';
+import { ReadingStatus } from '../../../generated/prisma/client';
 
 export class UpdateReadingDto {
   @IsOptional()

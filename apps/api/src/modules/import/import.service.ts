@@ -15,7 +15,7 @@ import {
   type Book,
   type Series,
   type Tag,
-} from '@prisma/client';
+} from '../../generated/prisma/client';
 import { watch, type FSWatcher } from 'chokidar';
 import { readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';

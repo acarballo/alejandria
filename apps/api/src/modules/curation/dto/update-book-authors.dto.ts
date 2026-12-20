@@ -10,7 +10,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { AuthorRole } from '@prisma/client';
+import { AuthorRole } from '../../../generated/prisma/client';
 
 export class BookAuthorInputDto {
   @IsOptional()

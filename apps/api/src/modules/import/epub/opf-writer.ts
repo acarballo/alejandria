@@ -1,4 +1,4 @@
-import type { AuthorRole } from '@prisma/client';
+import type { AuthorRole } from '../../../generated/prisma/client';
 
 export interface OpfCreator {
   name: string;

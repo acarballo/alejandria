@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { AuthorRole, Prisma, type Author } from '@prisma/client';
+import { AuthorRole, Prisma, type Author } from '../../generated/prisma/client';
 import type {
   AdminOverview,
   AuthorIssueGroup,

@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '../../generated/prisma/client';
 import type { BookDetail, BookSummary } from '@alejandria/shared';
 
 export type BookSummaryPayload = Prisma.BookGetPayload<{
