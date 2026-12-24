@@ -102,6 +102,15 @@ export interface BookDetail extends BookSummary {
   readingPercentage?: number | null;
 }
 
+export interface BookDeletionResult {
+  bookId: string;
+  title: string;
+  removedFiles: string[];
+  removedCoverFiles: string[];
+  removedDirectory: string | null;
+  warnings: string[];
+}
+
 export interface ReadingProgress {
   bookId: string;
   cfi: string | null;

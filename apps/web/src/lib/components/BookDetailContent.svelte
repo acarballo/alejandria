@@ -17,7 +17,13 @@
     book,
     variant = 'page',
     onedit,
-  }: { book: BookDetail; variant?: 'page' | 'drawer'; onedit?: () => void } = $props();
+    ondelete,
+  }: {
+    book: BookDetail;
+    variant?: 'page' | 'drawer';
+    onedit?: () => void;
+    ondelete?: () => void;
+  } = $props();
 
   const from = $derived(safeInternalPath(page.url.searchParams.get('from')));
   const returnTo = $derived(from ?? '/explorar');
@@ -205,6 +211,9 @@
         </button>
         {#if auth.isAdmin && onedit}
           <button class="btn btn-ghost" type="button" onclick={onedit}>Editar libro</button>
+        {/if}
+        {#if auth.isAdmin && ondelete}
+          <button class="btn btn-danger" type="button" onclick={ondelete}>Eliminar libro</button>
         {/if}
       {:else}
         <a class="btn" href={`/login?redirectTo=/books/${book.id}/read`}>
