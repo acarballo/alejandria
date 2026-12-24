@@ -1,18 +1,29 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import type { BookIssueItem, IsbnCandidate, IsbnCandidatesResponse } from '@alejandria/shared';
+  import type { IsbnCandidate, IsbnCandidatesResponse } from '@alejandria/shared';
   import { curationApi } from '#lib/api/curation.js';
   import CoverImage from './CoverImage.svelte';
   import Icon from './Icon.svelte';
+
+  interface IsbnLookupBook {
+    id: string;
+    title: string;
+    authors: Array<{ name: string }>;
+    language?: string | null;
+    publishedDate?: string | null;
+    coverUrl?: string | null;
+  }
 
   let {
     book,
     onclose,
     onapplied,
+    onselect,
   }: {
-    book: BookIssueItem;
+    book: IsbnLookupBook;
     onclose: () => void;
-    onapplied: (candidate: IsbnCandidate) => void;
+    onapplied?: (candidate: IsbnCandidate) => void;
+    onselect?: (candidate: IsbnCandidate) => void;
   } = $props();
 
   let dialog: HTMLDialogElement;
@@ -100,6 +111,13 @@
 
   async function apply(): Promise<void> {
     if (!selectedCandidate) return;
+
+    if (onselect) {
+      onselect(selectedCandidate);
+      return;
+    }
+
+    if (!onapplied) return;
 
     applying = true;
     applyError = null;
@@ -328,7 +346,11 @@
         <p class="error">{applyError}</p>
       {/if}
       <p class="muted isbn-sidecar-warning">
-        Al aplicar el ISBN se actualizará metadata.opf; el EPUB no se modifica.
+        {#if onselect}
+          El ISBN se copiará al formulario; no se guardará hasta pulsar «Guardar metadatos».
+        {:else}
+          Al aplicar el ISBN se actualizará metadata.opf; el EPUB no se modifica.
+        {/if}
       </p>
       <div class="actions">
         <span class="muted isbn-selected-label">

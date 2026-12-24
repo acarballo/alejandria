@@ -13,7 +13,11 @@
   import CoverImage from './CoverImage.svelte';
   import StarIcon from './StarIcon.svelte';
 
-  let { book, variant = 'page' }: { book: BookDetail; variant?: 'page' | 'drawer' } = $props();
+  let {
+    book,
+    variant = 'page',
+    onedit,
+  }: { book: BookDetail; variant?: 'page' | 'drawer'; onedit?: () => void } = $props();
 
   const from = $derived(safeInternalPath(page.url.searchParams.get('from')));
   const returnTo = $derived(from ?? '/explorar');
@@ -199,6 +203,9 @@
           <StarIcon filled={Boolean(progress?.favorite)} size={17} />
           Favoritos
         </button>
+        {#if auth.isAdmin && onedit}
+          <button class="btn btn-ghost" type="button" onclick={onedit}>Editar libro</button>
+        {/if}
       {:else}
         <a class="btn" href={`/login?redirectTo=/books/${book.id}/read`}>
           Inicia sesión para leer o descargar
