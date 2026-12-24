@@ -188,8 +188,12 @@ API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
 
 ### Libros
 
-- Detecta: sin portada, sin ISBN, sin descripción, varios autores, autor combinado
-  y ruta no canónica.
+- Detecta: sin portada, sin ISBN, sin descripción, idioma no coincide, varios
+  autores, autor combinado y ruta no canónica.
+- **Idioma:** **Analizar idiomas** recorre los EPUB en segundo plano, compara el
+  idioma registrado con el `dc:language` interno y una muestra del contenido, y
+  cachea el resultado por libro. Los casos dudosos o sin texto suficiente no
+  generan incidencias.
 - Cada libro abre un **modal de edición** con metadatos, autores y regeneración
   de sidecars, sin salir de la lista.
 - La ficha permite editar título, subtítulo, ISBN, idioma, editorial, fecha,
@@ -201,7 +205,8 @@ API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
 - **Reasignación de autores**: añadir existentes o nuevos, cambiar rol y orden.
 - Al guardar se **regeneran** `metadata.opf` y, si hay portada, `cover.jpg`.
 
-API: `GET /api/admin/issues/books`, `GET /api/admin/books/:id/isbn-candidates`,
+API: `GET /api/admin/issues/books`, `POST /api/admin/issues/languages/scan`,
+`GET /api/admin/issues/languages/state`, `GET /api/admin/books/:id/isbn-candidates`,
 `PATCH /api/admin/books/:id`, `PUT /api/admin/books/:id/authors`,
 `GET /api/admin/metadata/providers` y `PUT /api/admin/metadata/providers/:id`.
 

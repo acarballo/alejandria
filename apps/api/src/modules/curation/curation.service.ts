@@ -28,6 +28,7 @@ import { MergeAuthorsDto } from './dto/merge-authors.dto';
 import { UpdateAuthorDto } from './dto/update-author.dto';
 import { UpdateBookAuthorsDto, type BookAuthorInputDto } from './dto/update-book-authors.dto';
 import { UpdateBookDto } from './dto/update-book.dto';
+import { describeLanguageIssue } from './language-issue';
 
 const COMBINED_PATTERN = /\s(?:y|e|and|&)\s|&/i;
 
@@ -35,6 +36,7 @@ const BOOK_ISSUE_LABELS: Record<BookIssueKind, string> = {
   'missing-cover': 'Sin portada',
   'missing-isbn': 'Sin ISBN',
   'missing-description': 'Sin descripción',
+  'language-mismatch': 'Idioma no coincide',
   'multiple-authors': 'Varios autores',
   'combined-author': 'Autor combinado',
   'non-canonical-path': 'Ruta no canónica',
@@ -44,6 +46,7 @@ const BOOK_ISSUE_ORDER: BookIssueKind[] = [
   'missing-cover',
   'missing-isbn',
   'missing-description',
+  'language-mismatch',
   'multiple-authors',
   'combined-author',
   'non-canonical-path',
@@ -276,6 +279,15 @@ export class CurationService {
       if (!book.coverHash) add('missing-cover', base);
       if (!book.isbn13) add('missing-isbn', base);
       if (!book.description) add('missing-description', base);
+
+      const languageDetail = describeLanguageIssue({
+        storedLanguage: book.language,
+        declaredLanguage: book.declaredLanguage,
+        detectedLanguage: book.detectedLanguage,
+        languageConfidence: book.languageConfidence,
+        languageCheckedAt: book.languageCheckedAt,
+      });
+      if (languageDetail) add('language-mismatch', { ...base, detail: languageDetail });
 
       const authorLinks = book.authors.filter((entry) => entry.role === 'AUTHOR');
       if (authorLinks.length > 1) {

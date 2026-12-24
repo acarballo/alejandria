@@ -274,6 +274,20 @@ export interface NormalizeState {
   lastError: string | null;
 }
 
+export interface LanguageCheckState {
+  running: boolean;
+  total: number;
+  processed: number;
+  checked: number;
+  mismatches: number;
+  inconclusive: number;
+  failed: number;
+  errors: string[];
+  startedAt: string | null;
+  finishedAt: string | null;
+  lastError: string | null;
+}
+
 export interface AuthorIssueGroup {
   key: string;
   reason: 'variant' | 'combined';
@@ -291,7 +305,8 @@ export type BookIssueKind =
   | 'missing-description'
   | 'multiple-authors'
   | 'combined-author'
-  | 'non-canonical-path';
+  | 'non-canonical-path'
+  | 'language-mismatch';
 
 export interface BookIssueItem {
   id: string;

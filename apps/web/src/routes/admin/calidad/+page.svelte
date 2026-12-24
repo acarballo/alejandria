@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type {
@@ -8,6 +8,7 @@
     BookIssueKind,
     BookIssuesResponse,
     IsbnCandidate,
+    LanguageCheckState,
   } from '@alejandria/shared';
   import { curationApi } from '#lib/api/curation.js';
   import AuthorEditModal from '#lib/components/AuthorEditModal.svelte';
@@ -22,6 +23,7 @@
     'missing-cover',
     'missing-isbn',
     'missing-description',
+    'language-mismatch',
     'multiple-authors',
     'combined-author',
     'non-canonical-path',
@@ -38,6 +40,9 @@
   let isbnTarget = $state<BookIssueItem | null>(null);
   let authorEditId = $state<string | null>(null);
   let bookEditId = $state<string | null>(null);
+  let languageCheck = $state<LanguageCheckState | null>(null);
+  let languageCheckError = $state<string | null>(null);
+  let languagePollTimer: ReturnType<typeof setTimeout> | undefined;
 
   const authorCount = $derived(
     (authorIssues?.variants.length ?? 0) + (authorIssues?.combined.length ?? 0),
@@ -84,6 +89,11 @@
     }
 
     void load();
+    void refreshLanguageCheck();
+  });
+
+  onDestroy(() => {
+    if (languagePollTimer) clearTimeout(languagePollTimer);
   });
 
   function updateUrl(nextTab: Tab, nextBookKind: BookIssueKind | null): void {
@@ -147,6 +157,46 @@
     }
   }
 
+  async function refreshLanguageCheck(loadOnFinish = false): Promise<void> {
+    const wasRunning = Boolean(languageCheck?.running);
+    try {
+      languageCheck = await curationApi.languageCheckState();
+    } catch {
+      // El estado del análisis de idiomas no es crítico para el resto de la pantalla.
+    }
+
+    if (loadOnFinish && wasRunning && languageCheck && !languageCheck.running) {
+      success = 'Análisis de idiomas completado.';
+      await load();
+    }
+    scheduleLanguagePoll();
+  }
+
+  function scheduleLanguagePoll(): void {
+    if (languagePollTimer) clearTimeout(languagePollTimer);
+    if (languageCheck?.running) {
+      languagePollTimer = setTimeout(() => {
+        void refreshLanguageCheck(true);
+      }, 1500);
+    }
+  }
+
+  async function startLanguageCheck(): Promise<void> {
+    languageCheckError = null;
+    try {
+      languageCheck = await curationApi.scanLanguages();
+      scheduleLanguagePoll();
+    } catch (cause) {
+      languageCheckError =
+        cause instanceof Error ? cause.message : 'No se pudo iniciar el análisis de idiomas';
+    }
+  }
+
+  function formatDateTime(value: string | null): string {
+    if (!value) return '—';
+    return new Date(value).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
   async function merge(targetId: string, sourceIds: string[]): Promise<void> {
     await curationApi.mergeAuthors(targetId, sourceIds);
     success = 'Autores fusionados. Las importaciones futuras usarán el autor canónico.';
@@ -180,6 +230,17 @@
     </p>
   </div>
   <div class="head-links">
+    <button
+      class="btn btn-ghost"
+      type="button"
+      onclick={() => void startLanguageCheck()}
+      disabled={languageCheck?.running}
+    >
+      <Icon name="search" size={16} />
+      {languageCheck?.running
+        ? `Analizando idiomas (${languageCheck.processed}/${languageCheck.total})…`
+        : 'Analizar idiomas'}
+    </button>
     <button class="btn btn-ghost" type="button" onclick={() => void load()} disabled={loading}>
       <Icon name="refresh" size={16} />
       {loading ? 'Recargando…' : 'Recargar'}
@@ -193,6 +254,35 @@
 
 {#if error}
   <p class="error">{error}</p>
+{/if}
+
+{#if languageCheckError}
+  <p class="error">{languageCheckError}</p>
+{/if}
+
+{#if languageCheck}
+  <p class="muted language-check-status">
+    {#if languageCheck.running}
+      Analizando idiomas: {languageCheck.processed} de {languageCheck.total} libros…
+    {:else if languageCheck.finishedAt}
+      Último análisis de idiomas: {formatDateTime(languageCheck.finishedAt)} · Comprobados:
+      {languageCheck.checked} · No concluyentes: {languageCheck.inconclusive} · Diferencias:
+      {languageCheck.mismatches}{#if languageCheck.failed}
+        · Fallidos: {languageCheck.failed}{/if}
+    {:else}
+      Sin análisis de idiomas todavía.
+    {/if}
+  </p>
+  {#if languageCheck.errors.length > 0}
+    <details class="moves">
+      <summary>Errores del análisis de idiomas ({languageCheck.errors.length})</summary>
+      <ul class="move-list">
+        {#each languageCheck.errors as message (message)}
+          <li>{message}</li>
+        {/each}
+      </ul>
+    </details>
+  {/if}
 {/if}
 
 {#if loading && !authorIssues && !bookIssues}

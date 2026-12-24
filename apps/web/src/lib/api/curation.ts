@@ -4,6 +4,7 @@ import type {
   BookDeletionResult,
   BookIssuesResponse,
   IsbnCandidatesResponse,
+  LanguageCheckState,
 } from '@alejandria/shared';
 import { apiFetch } from './client';
 
@@ -31,6 +32,11 @@ export interface BookAuthorPayload {
 export const curationApi = {
   authorIssues: () => apiFetch<AuthorIssuesResponse>('/admin/issues/authors'),
   bookIssues: () => apiFetch<BookIssuesResponse>('/admin/issues/books'),
+  languageCheckState: () => apiFetch<LanguageCheckState>('/admin/issues/languages/state'),
+  scanLanguages: () =>
+    apiFetch<LanguageCheckState>('/admin/issues/languages/scan', {
+      method: 'POST',
+    }),
   isbnCandidates: (bookId: string) =>
     apiFetch<IsbnCandidatesResponse>(`/admin/books/${bookId}/isbn-candidates`),
   mergeAuthors: (targetId: string, sourceAuthorIds: string[]) =>
