@@ -256,6 +256,7 @@ export interface NormalizePlan {
   total: number;
   moves: NormalizeMove[];
   unchanged: number;
+  emptyDirectories: string[];
   errors: string[];
 }
 
@@ -266,6 +267,8 @@ export interface NormalizeState {
   moved: number;
   unchanged: number;
   failed: number;
+  removedDirectories: number;
+  warnings: string[];
   startedAt: string | null;
   finishedAt: string | null;
   lastError: string | null;

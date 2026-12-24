@@ -308,19 +308,45 @@
     if (!normalizePlan) return;
 
     const moves = normalizePlan.moves.length;
+    const emptyDirs = normalizePlan.emptyDirectories.length;
+    const details: string[] = [];
+
+    if (moves > 0) {
+      details.push(
+        'Se moverán los EPUB y sus sidecars (metadata.opf y cover.jpg).',
+        'Se crearán carpetas nuevas y se eliminarán las carpetas que queden vacías.',
+        'Se actualizarán las rutas de los libros en la base de datos.',
+      );
+    } else {
+      details.push('No hay libros que mover.');
+    }
+    if (emptyDirs > 0) {
+      details.push(
+        `Se eliminarán ${emptyDirs} ${emptyDirs === 1 ? 'carpeta vacía' : 'carpetas vacías'} antigua${emptyDirs === 1 ? '' : 's'}.`,
+      );
+    }
+    details.push('Haz una copia de seguridad antes de continuar.');
+
+    const message =
+      moves > 0
+        ? `${moves === 1 ? 'Se moverá' : 'Se moverán'} ${moves} ${moves === 1 ? 'libro' : 'libros'} a la estructura Autor/Título.`
+        : `Se eliminarán ${emptyDirs} ${emptyDirs === 1 ? 'carpeta vacía' : 'carpetas vacías'} antiguas.`;
+    const confirmLabel =
+      moves > 0
+        ? moves === 1
+          ? 'Mover 1 libro'
+          : `Mover ${moves} libros`
+        : emptyDirs === 1
+          ? 'Eliminar 1 carpeta'
+          : `Eliminar ${emptyDirs} carpetas`;
 
     if (
       !(await askConfirm({
         title: 'Normalizar biblioteca',
-        message: `${moves === 1 ? 'Se moverá' : 'Se moverán'} ${moves} ${moves === 1 ? 'libro' : 'libros'} a la estructura Autor/Título.`,
-        details: [
-          'Se moverán los EPUB y sus sidecars (metadata.opf y cover.jpg).',
-          'Se crearán carpetas nuevas y se eliminarán las carpetas que queden vacías.',
-          'Se actualizarán las rutas de los libros en la base de datos.',
-          'Haz una copia de seguridad antes de continuar.',
-        ],
-        acknowledgement: 'Entiendo que se moverán archivos y carpetas existentes.',
-        confirmLabel: moves === 1 ? 'Mover 1 libro' : `Mover ${moves} libros`,
+        message,
+        details,
+        acknowledgement: 'Entiendo que se moverán o eliminarán archivos y carpetas existentes.',
+        confirmLabel,
         danger: true,
       }))
     ) {
@@ -689,7 +715,9 @@
         class="btn"
         type="button"
         onclick={applyNormalize}
-        disabled={normalize?.running || !normalizePlan || normalizePlan.moves.length === 0}
+        disabled={normalize?.running ||
+          !normalizePlan ||
+          (normalizePlan.moves.length === 0 && normalizePlan.emptyDirectories.length === 0)}
       >
         Aplicar
       </button>
@@ -702,7 +730,7 @@
     {/if}
 
     {#if normalizePlan}
-      <div class="config-stat-grid config-stat-grid-wide">
+      <div class="config-stat-grid config-stat-grid-four">
         <div class="config-stat">
           <span>Libros</span>
           <strong>{normalizePlan.total}</strong>
@@ -714,6 +742,10 @@
         <div class="config-stat">
           <span>Sin cambios</span>
           <strong>{normalizePlan.unchanged}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Carpetas vacías</span>
+          <strong>{normalizePlan.emptyDirectories.length}</strong>
         </div>
       </div>
 
@@ -740,6 +772,22 @@
           {/if}
         </details>
       {/if}
+
+      {#if normalizePlan.emptyDirectories.length > 0}
+        <details class="moves">
+          <summary>
+            Ver carpetas vacías que se eliminarán ({normalizePlan.emptyDirectories.length})
+          </summary>
+          <ul class="move-list">
+            {#each normalizePlan.emptyDirectories.slice(0, 200) as directory (directory)}
+              <li>{directory}</li>
+            {/each}
+          </ul>
+          {#if normalizePlan.emptyDirectories.length > 200}
+            <p class="muted">Mostrando 200 de {normalizePlan.emptyDirectories.length}.</p>
+          {/if}
+        </details>
+      {/if}
     {/if}
 
     {#if normalize}
@@ -760,6 +808,10 @@
           <span>Fallidos</span>
           <strong>{normalize.failed}</strong>
         </div>
+        <div class="config-stat">
+          <span>Carpetas eliminadas</span>
+          <strong>{normalize.removedDirectories}</strong>
+        </div>
       </div>
 
       {#if normalize.running}
@@ -769,6 +821,16 @@
       {/if}
       {#if normalize.lastError}
         <p class="error">{normalize.lastError}</p>
+      {/if}
+      {#if normalize.warnings.length > 0}
+        <details class="moves" open>
+          <summary>Avisos de limpieza ({normalize.warnings.length})</summary>
+          <ul class="move-list">
+            {#each normalize.warnings as warning (warning)}
+              <li>{warning}</li>
+            {/each}
+          </ul>
+        </details>
       {/if}
     {/if}
   </section>

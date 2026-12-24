@@ -1880,6 +1880,10 @@ textarea {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
+.config-stat-grid-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .config-stat {
   display: flex;
   flex-direction: column;
@@ -3358,14 +3362,16 @@ textarea {
   }
 
   .config-stat-grid,
-  .config-stat-grid-wide {
+  .config-stat-grid-wide,
+  .config-stat-grid-four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 520px) {
   .config-stat-grid,
-  .config-stat-grid-wide {
+  .config-stat-grid-wide,
+  .config-stat-grid-four {
     grid-template-columns: 1fr;
   }
 

@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import type { NormalizePlan, NormalizeState } from '@alejandria/shared';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readdir, rmdir } from 'node:fs/promises';
 import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
 import { buildBookSegments, collisionSuffix, type BookSegments } from '../storage/naming';
@@ -54,6 +54,8 @@ export class NormalizeService {
       moved: 0,
       unchanged: 0,
       failed: 0,
+      removedDirectories: 0,
+      warnings: [],
       startedAt: new Date().toISOString(),
       finishedAt: null,
       lastError: null,
@@ -69,25 +71,47 @@ export class NormalizeService {
   }
 
   private async run(pathPrefix?: string): Promise<void> {
+    const warnings = new Set<string>();
+
     try {
       const books = await this.fetchBooks(pathPrefix);
       const { plan, moves } = await this.buildPlan(books);
       this.state.total = moves.length;
       this.state.unchanged = plan.unchanged;
 
+      for (const warning of plan.errors) warnings.add(warning);
+
+      const preCleanup = await this.removeEmptyDirectories(plan.emptyDirectories);
+      this.state.removedDirectories += preCleanup.removed;
+      for (const warning of preCleanup.warnings) warnings.add(warning);
+
+      const movedSources: string[] = [];
       for (const move of moves) {
         try {
           await this.applyMove(move);
           this.state.moved += 1;
+          movedSources.push(move.sourceDir);
         } catch {
           this.state.failed += 1;
         } finally {
           this.state.processed += 1;
         }
       }
+
+      const remaining = await this.findEmptyDirectories(
+        path.resolve(this.storage.libraryDir),
+        this.protectedDirectories(),
+      );
+      for (const warning of remaining.warnings) warnings.add(warning);
+      const postCleanup = await this.removeEmptyDirectories(remaining.directories);
+      this.state.removedDirectories += postCleanup.removed;
+      for (const warning of postCleanup.warnings) warnings.add(warning);
+
+      await this.warnOldSourceDirectories(movedSources, warnings);
     } catch (error) {
       this.state.lastError = error instanceof Error ? error.message : String(error);
     } finally {
+      this.state.warnings = [...warnings];
       this.state.running = false;
       this.state.finishedAt = new Date().toISOString();
     }
@@ -119,11 +143,16 @@ export class NormalizeService {
   private async buildPlan(
     books: NormalizeBook[],
   ): Promise<{ plan: NormalizePlan; moves: PlannedMove[] }> {
-    const libraryDir = this.storage.libraryDir;
+    const libraryDir = path.resolve(this.storage.libraryDir);
     const reserved = new Set<string>();
     const moves: PlannedMove[] = [];
     const errors: string[] = [];
     let unchanged = 0;
+
+    const emptyScan = await this.findEmptyDirectories(libraryDir, this.protectedDirectories());
+    const emptyDirectories = emptyScan.directories;
+    const emptySet = new Set(emptyDirectories.map(comparePath));
+    errors.push(...emptyScan.warnings);
 
     for (const book of books) {
       try {
@@ -146,7 +175,7 @@ export class NormalizeService {
 
         let attempt = 0;
         while (
-          (await this.storage.pathExists(targetDir)) ||
+          ((await this.storage.pathExists(targetDir)) && !emptySet.has(comparePath(targetDir))) ||
           reserved.has(path.resolve(targetDir))
         ) {
           segments = buildBookSegments(
@@ -184,6 +213,7 @@ export class NormalizeService {
           to: move.targetFilePath,
         })),
         unchanged,
+        emptyDirectories,
         errors,
       },
       moves,
@@ -249,22 +279,122 @@ export class NormalizeService {
       where: { id: book.id },
       data: { filePath: targetFilePath },
     });
+  }
 
-    if (sourceIsDedicated && path.resolve(sourceDir) !== path.resolve(targetDir)) {
-      await this.storage.removeEmptyDirectory(sourceDir);
+  private protectedDirectories(): string[] {
+    return [this.storage.libraryDir, this.storage.importDir, this.storage.mediaDir].map((dir) =>
+      path.resolve(dir),
+    );
+  }
 
-      const parentDir = path.dirname(sourceDir);
-      const parentResolved = path.resolve(parentDir);
-      const protectedDirs = [
-        path.resolve(this.storage.libraryDir),
-        path.resolve(this.storage.importDir),
-        path.resolve(this.storage.mediaDir),
-        path.parse(parentResolved).root,
-      ];
+  private async findEmptyDirectories(
+    libraryDir: string,
+    protectedDirs: string[],
+  ): Promise<{ directories: string[]; warnings: string[] }> {
+    const directories: string[] = [];
+    const warnings: string[] = [];
+    const protectedSet = new Set(protectedDirs.map((dir) => path.resolve(dir)));
+    const root = path.resolve(libraryDir);
 
-      if (!protectedDirs.includes(parentResolved)) {
-        await this.storage.removeEmptyDirectory(parentDir);
+    const visit = async (dir: string): Promise<boolean> => {
+      let entries;
+      try {
+        entries = await readdir(dir, { withFileTypes: true });
+      } catch (error) {
+        warnings.push(`No se pudo inspeccionar la carpeta ${dir}: ${messageOf(error)}`);
+        return false;
       }
+
+      let hasPendingContent = false;
+      for (const entry of entries) {
+        const child = path.join(dir, entry.name);
+        if (entry.isSymbolicLink() || !entry.isDirectory()) {
+          hasPendingContent = true;
+          continue;
+        }
+        if (protectedSet.has(path.resolve(child))) {
+          hasPendingContent = true;
+          continue;
+        }
+
+        const childEmpty = await visit(child);
+        if (childEmpty) directories.push(child);
+        else hasPendingContent = true;
+      }
+      return !hasPendingContent;
+    };
+
+    let entries;
+    try {
+      entries = await readdir(root, { withFileTypes: true });
+    } catch (error) {
+      warnings.push(`No se pudo inspeccionar la biblioteca ${root}: ${messageOf(error)}`);
+      return { directories, warnings };
+    }
+
+    for (const entry of entries) {
+      const child = path.join(root, entry.name);
+      if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
+      if (protectedSet.has(path.resolve(child))) continue;
+
+      const childEmpty = await visit(child);
+      if (childEmpty) directories.push(child);
+    }
+
+    return { directories, warnings };
+  }
+
+  private async removeEmptyDirectories(
+    directories: string[],
+  ): Promise<{ removed: number; warnings: string[] }> {
+    let removed = 0;
+    const warnings: string[] = [];
+
+    for (const directory of directories) {
+      try {
+        await rmdir(directory);
+        removed += 1;
+      } catch (error) {
+        if (isEnoent(error)) continue;
+        const entries = await readdir(directory).catch(() => []);
+        const detail = entries.length > 0 ? listEntries(entries) : '';
+        warnings.push(
+          `No se eliminó la carpeta vacía ${directory}${detail ? ` porque todavía contiene: ${detail}` : ''}.`,
+        );
+      }
+    }
+
+    return { removed, warnings };
+  }
+
+  private async warnOldSourceDirectories(
+    sourceDirs: string[],
+    warnings: Set<string>,
+  ): Promise<void> {
+    const libraryDir = path.resolve(this.storage.libraryDir);
+    const activeBooks = await this.prisma.book.findMany({ select: { filePath: true } });
+    const activeDirs = activeBooks.map((book) => path.dirname(path.resolve(book.filePath)));
+
+    for (const sourceDir of new Set(sourceDirs.map((dir) => path.resolve(dir)))) {
+      if (sourceDir === libraryDir) continue;
+      if (activeDirs.some((activeDir) => isSameOrInside(sourceDir, activeDir))) continue;
+
+      let entries: string[];
+      try {
+        entries = await readdir(sourceDir);
+      } catch (error) {
+        if (!isEnoent(error)) {
+          warnings.add(
+            `No se pudo inspeccionar la carpeta antigua ${sourceDir}: ${messageOf(error)}`,
+          );
+        }
+        continue;
+      }
+
+      if (entries.length === 0) continue;
+      warnings.add(
+        `No se eliminó la carpeta antigua ${sourceDir} porque todavía contiene: ${listEntries(entries)}.`,
+      );
     }
   }
 
@@ -285,6 +415,8 @@ function createState(): NormalizeState {
     moved: 0,
     unchanged: 0,
     failed: 0,
+    removedDirectories: 0,
+    warnings: [],
     startedAt: null,
     finishedAt: null,
     lastError: null,
@@ -294,4 +426,25 @@ function createState(): NormalizeState {
 function comparePath(value: string): string {
   const resolved = path.resolve(value);
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function isSameOrInside(parent: string, child: string): boolean {
+  const relative = path.relative(parent, child);
+  return (
+    relative === '' ||
+    (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+  );
+}
+
+function isEnoent(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function listEntries(entries: string[]): string {
+  const visible = entries.slice(0, 8).join(', ');
+  return entries.length > 8 ? `${visible} y ${entries.length - 8} más` : visible;
 }
