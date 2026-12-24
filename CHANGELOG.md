@@ -7,6 +7,47 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
+### Added
+
+- Ficha de libro: botón **Editar libro** para administradores, con recarga de la
+  ficha al guardar.
+- Editor de metadatos: **Buscar ISBN** permite elegir un candidato y rellenar el
+  campo ISBN sin guardar hasta pulsar **Guardar metadatos**.
+- Administración: eliminación completa de un libro desde la ficha, con
+  confirmación obligatoria, borrado de relaciones, EPUB, sidecars, carpeta vacía
+  y variantes de portada no compartidas. Los archivos desconocidos se conservan
+  y se avisan.
+- Calidad de datos: análisis de idiomas desde la interfaz, comparando el idioma
+  registrado con el `dc:language` interno del EPUB y una muestra del contenido.
+  Nueva incidencia **Idioma no coincide** con detalle de idioma registrado,
+  declarado y detectado.
+
+### Fixed
+
+- Normalización: las carpetas canónicas vacías se reutilizan en lugar de crear
+  sufijos; se limpian carpetas vacías antiguas y se avisa de las que contienen
+  archivos desconocidos.
+- Autores: los nombres `Apellido, Nombre` se normalizan a `Nombre Apellido`, la
+  identidad del autor es insensible al orden y Calidad de datos detecta variantes
+  como `Castillo, Javier` / `Javier Castillo`.
+
+### Changed
+
+- Nueva migración `20261224140000_book_language_check` con la caché de idioma por
+  libro (`detected_language`, `declared_language`, `language_confidence`,
+  `language_checked_at`).
+- Nueva dependencia `franc` 6.2.0 para detección offline de idioma.
+- Endpoints administrativos nuevos: `DELETE /api/admin/books/:id`,
+  `POST /api/admin/issues/languages/scan` y
+  `GET /api/admin/issues/languages/state`.
+
+### Security
+
+- Override de `mysql2` a 3.27.0 para corregir la vulnerabilidad de inyección SQL
+  en modo `NO_BACKSLASH_ESCAPES`.
+
 ## [0.5.0] - 2026-12-20
 
 ### Added
