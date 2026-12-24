@@ -3382,10 +3382,13 @@ textarea {
 }
 
 .book-edit-dialog {
-  display: flex;
-  flex-direction: column;
   width: min(860px, calc(100vw - 2rem));
   max-height: min(90vh, 900px);
+}
+
+.book-edit-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .book-edit-dialog .tag-dialog-body {
