@@ -1,6 +1,7 @@
 import type {
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
+  BookDeletionResult,
   BookIssuesResponse,
   IsbnCandidatesResponse,
 } from '@alejandria/shared';
@@ -63,5 +64,9 @@ export const curationApi = {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ authors }),
+    }),
+  deleteBook: (id: string) =>
+    apiFetch<BookDeletionResult>(`/admin/books/${id}`, {
+      method: 'DELETE',
     }),
 };

@@ -5,11 +5,13 @@ import type {
   AuthorIssueGroup,
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
+  BookDeletionResult,
   BookIssueGroup,
   BookIssueItem,
   BookIssueKind,
   BookIssuesResponse,
 } from '@alejandria/shared';
+import { lstat, readdir, realpath, rmdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
 import { buildMetadataOpf } from '../import/epub/opf-writer';
@@ -382,6 +384,61 @@ export class CurationService {
     await this.regenerateSidecars(id);
   }
 
+  async deleteBook(id: string): Promise<BookDeletionResult> {
+    const book = await this.prisma.book.findUnique({
+      where: { id },
+      select: { id: true, title: true, filePath: true, coverHash: true },
+    });
+    if (!book) {
+      throw new NotFoundException('Libro no encontrado');
+    }
+
+    const libraryDir = path.resolve(this.storage.libraryDir);
+    const bookFile = path.resolve(book.filePath);
+    if (!isPathInside(libraryDir, bookFile)) {
+      throw new BadRequestException('La ruta del libro está fuera de la biblioteca');
+    }
+
+    const bookDir = path.dirname(bookFile);
+    const libraryRealDir = await realpath(libraryDir).catch(() => libraryDir);
+    const bookDirReal = await realpath(bookDir).catch(() => null);
+    if (bookDirReal && !isSameOrInside(libraryRealDir, bookDirReal)) {
+      throw new BadRequestException('La carpeta del libro apunta fuera de la biblioteca');
+    }
+
+    const dedicatedDir = path.resolve(bookDir) !== libraryDir;
+    const coverHash = book.coverHash;
+    const sharedCover = coverHash
+      ? (await this.prisma.book.count({ where: { coverHash, id: { not: book.id } } })) > 0
+      : false;
+
+    await this.prisma.book.delete({ where: { id } });
+
+    const result: BookDeletionResult = {
+      bookId: book.id,
+      title: book.title,
+      removedFiles: [],
+      removedCoverFiles: [],
+      removedDirectory: null,
+      warnings: [],
+    };
+
+    try {
+      await this.removeBookStorage({
+        bookFile,
+        bookDir,
+        dedicatedDir,
+        coverHash,
+        sharedCover,
+        result,
+      });
+    } catch (error) {
+      result.warnings.push(`No se pudieron eliminar los archivos del libro: ${messageOf(error)}`);
+    }
+
+    return result;
+  }
+
   async updateBookAuthors(bookId: string, dto: UpdateBookAuthorsDto): Promise<void> {
     const book = await this.prisma.book.findUnique({
       where: { id: bookId },
@@ -479,6 +536,97 @@ export class CurationService {
         if (existing) return existing;
       }
       throw error;
+    }
+  }
+
+  private async removeBookStorage(input: {
+    bookFile: string;
+    bookDir: string;
+    dedicatedDir: boolean;
+    coverHash: string | null;
+    sharedCover: boolean;
+    result: BookDeletionResult;
+  }): Promise<void> {
+    const { bookFile, bookDir, dedicatedDir, coverHash, sharedCover, result } = input;
+
+    await this.unlinkBookFile(bookFile, true, result);
+
+    if (dedicatedDir) {
+      for (const name of ['metadata.opf', 'cover.jpg', 'cover.jpeg', 'cover.png']) {
+        await this.unlinkBookFile(path.join(bookDir, name), false, result);
+      }
+      await this.removeBookDirectory(bookDir, result);
+    }
+
+    if (!coverHash || sharedCover) return;
+
+    const coverDir = path.resolve(this.storage.coverDir);
+    for (const suffix of ['sm', 'md']) {
+      const target = path.resolve(path.join(coverDir, `${coverHash}-${suffix}.webp`));
+      if (!isPathInside(coverDir, target)) {
+        result.warnings.push(`No se eliminó una portada con ruta no válida: ${target}`);
+        continue;
+      }
+      await this.unlinkCoverFile(target, result);
+    }
+  }
+
+  private async unlinkBookFile(
+    target: string,
+    main: boolean,
+    result: BookDeletionResult,
+  ): Promise<void> {
+    try {
+      await unlink(target);
+      result.removedFiles.push(target);
+    } catch (error) {
+      if (isEnoent(error)) {
+        if (main) result.warnings.push(`El EPUB ya no existía: ${target}`);
+        return;
+      }
+      result.warnings.push(`No se pudo eliminar ${target}: ${messageOf(error)}`);
+    }
+  }
+
+  private async unlinkCoverFile(target: string, result: BookDeletionResult): Promise<void> {
+    try {
+      await unlink(target);
+      result.removedCoverFiles.push(target);
+    } catch (error) {
+      if (!isEnoent(error)) {
+        result.warnings.push(`No se pudo eliminar la portada ${target}: ${messageOf(error)}`);
+      }
+    }
+  }
+
+  private async removeBookDirectory(bookDir: string, result: BookDeletionResult): Promise<void> {
+    try {
+      const info = await lstat(bookDir);
+      if (info.isSymbolicLink()) {
+        result.warnings.push(`No se eliminó ${bookDir}: es un enlace simbólico.`);
+        return;
+      }
+      if (!info.isDirectory()) {
+        result.warnings.push(`No se eliminó ${bookDir}: no es un directorio.`);
+        return;
+      }
+
+      const entries = await readdir(bookDir);
+      if (entries.length === 0) {
+        await rmdir(bookDir);
+        result.removedDirectory = bookDir;
+        return;
+      }
+
+      const visible = entries.slice(0, 8).join(', ');
+      const extra = entries.length > 8 ? ` y ${entries.length - 8} más` : '';
+      result.warnings.push(
+        `No se eliminó la carpeta ${bookDir} porque todavía contiene: ${visible}${extra}.`,
+      );
+    } catch (error) {
+      if (!isEnoent(error)) {
+        result.warnings.push(`No se pudo eliminar la carpeta ${bookDir}: ${messageOf(error)}`);
+      }
     }
   }
 
@@ -593,4 +741,22 @@ function clean(value: string | null | undefined): string | null {
 function pathKey(value: string): string {
   const resolved = path.resolve(value);
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function isPathInside(parent: string, child: string): boolean {
+  return isSameOrInside(parent, child, false);
+}
+
+function isSameOrInside(parent: string, child: string, allowSame = true): boolean {
+  const relative = path.relative(parent, child);
+  if (relative === '') return allowSame;
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+function isEnoent(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

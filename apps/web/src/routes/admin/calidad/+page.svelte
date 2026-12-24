@@ -69,6 +69,11 @@
     const params = page.url.searchParams;
     const requestedTab = params.get('tab');
     const requestedIssue = params.get('issue');
+    const deleted = params.get('deleted');
+
+    if (deleted) {
+      success = `Libro «${deleted}» eliminado de la biblioteca.`;
+    }
 
     if (requestedTab === 'authors' || requestedTab === 'books' || requestedTab === 'imports') {
       tab = requestedTab;

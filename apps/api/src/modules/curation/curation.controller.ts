@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import type {
   AdminOverview,
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
+  BookDeletionResult,
   BookIssuesResponse,
   IsbnCandidatesResponse,
 } from '@alejandria/shared';
@@ -59,6 +60,11 @@ export class CurationController {
   @HttpCode(204)
   async updateBook(@Param('id') id: string, @Body() dto: UpdateBookDto): Promise<void> {
     await this.curationService.updateBook(id, dto);
+  }
+
+  @Delete('books/:id')
+  deleteBook(@Param('id') id: string): Promise<BookDeletionResult> {
+    return this.curationService.deleteBook(id);
   }
 
   @Put('books/:id/authors')
