@@ -127,6 +127,10 @@ model Book {
   seriesIndex   Decimal?  @map("series_index") @db.Decimal(6, 2)
   isbn13        String?   @map("isbn13")
   language      String?
+  detectedLanguage String? @map("detected_language") @db.VarChar(16)
+  declaredLanguage String? @map("declared_language") @db.Text
+  languageConfidence Float? @map("language_confidence")
+  languageCheckedAt DateTime? @map("language_checked_at")
   publisher     String?
   publishedDate DateTime? @map("published_date")
   description   String?   @db.Text

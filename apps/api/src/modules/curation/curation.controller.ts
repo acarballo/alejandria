@@ -6,6 +6,7 @@ import type {
   BookDeletionResult,
   BookIssuesResponse,
   IsbnCandidatesResponse,
+  LanguageCheckState,
 } from '@alejandria/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurationService } from './curation.service';
@@ -14,6 +15,7 @@ import { UpdateAuthorDto } from './dto/update-author.dto';
 import { UpdateBookAuthorsDto } from './dto/update-book-authors.dto';
 import { UpdateBookDto } from './dto/update-book.dto';
 import { MetadataService } from '../metadata/metadata.service';
+import { LanguageCheckService } from './language-check.service';
 
 @Controller('admin')
 @Roles('ADMIN')
@@ -21,6 +23,7 @@ export class CurationController {
   constructor(
     private readonly curationService: CurationService,
     private readonly metadataService: MetadataService,
+    private readonly languageCheck: LanguageCheckService,
   ) {}
 
   @Get('overview')
@@ -36,6 +39,17 @@ export class CurationController {
   @Get('issues/books')
   bookIssues(): Promise<BookIssuesResponse> {
     return this.curationService.bookIssues();
+  }
+
+  @Post('issues/languages/scan')
+  @HttpCode(202)
+  scanLanguages(): LanguageCheckState {
+    return this.languageCheck.start();
+  }
+
+  @Get('issues/languages/state')
+  languageState(): LanguageCheckState {
+    return this.languageCheck.getState();
   }
 
   @Get('books/:id/isbn-candidates')
