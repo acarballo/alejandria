@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { AuthorSummaryWithCount, BookDetail } from '@alejandria/shared';
+  import type { AuthorSummaryWithCount, BookDetail, IsbnCandidate } from '@alejandria/shared';
   import { catalogApi } from '#lib/api/catalog.js';
   import { curationApi, type BookAuthorPayload } from '#lib/api/curation.js';
+  import Icon from '#lib/components/Icon.svelte';
+  import IsbnLookupModal from '#lib/components/IsbnLookupModal.svelte';
   import { askConfirm } from '#lib/stores/confirm.svelte.js';
 
   type AuthorRole = NonNullable<BookAuthorPayload['role']>;
@@ -27,6 +29,7 @@
   let loading = $state(true);
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
+  let isbnLookupOpen = $state(false);
   let savingMeta = $state(false);
   let savingAuthors = $state(false);
 
@@ -84,6 +87,13 @@
     } finally {
       loading = false;
     }
+  }
+
+  function selectIsbn(candidate: IsbnCandidate): void {
+    isbn13 = candidate.isbn13;
+    isbnLookupOpen = false;
+    error = null;
+    success = `ISBN ${candidate.isbn13} seleccionado. Guarda los metadatos para aplicarlo.`;
   }
 
   async function saveMetadata(event: SubmitEvent): Promise<void> {
@@ -257,7 +267,18 @@
       <label class="full">Título <input bind:value={title} required /></label>
       <label class="full">Subtítulo <input bind:value={subtitle} /></label>
       <label class="full">Título original <input bind:value={originalTitle} /></label>
-      <label>ISBN <input bind:value={isbn13} /></label>
+      <div class="isbn-field-row">
+        <label>ISBN <input bind:value={isbn13} /></label>
+        <button
+          class="btn btn-ghost"
+          type="button"
+          onclick={() => (isbnLookupOpen = true)}
+          disabled={!book}
+        >
+          <Icon name="search" size={14} />
+          Buscar ISBN
+        </button>
+      </div>
       <label>Idioma <input bind:value={language} /></label>
       <label>Editorial <input bind:value={publisher} /></label>
       <label>Fecha <input type="date" bind:value={publishedDate} /></label>
@@ -344,4 +365,19 @@
       </button>
     </div>
   </section>
+{/if}
+
+{#if isbnLookupOpen && book}
+  <IsbnLookupModal
+    book={{
+      id: book.id,
+      title: book.title,
+      authors: book.authors.map((entry) => entry.author),
+      language: book.language,
+      publishedDate: book.publishedDate,
+      coverUrl: book.coverUrl,
+    }}
+    onclose={() => (isbnLookupOpen = false)}
+    onselect={selectIsbn}
+  />
 {/if}
