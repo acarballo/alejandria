@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { access, copyFile, mkdir, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { SettingsService } from '../settings/settings.service';
@@ -150,14 +150,6 @@ export class StorageService implements OnModuleInit {
       return true;
     } catch {
       return false;
-    }
-  }
-
-  async removeEmptyDirectory(directory: string): Promise<void> {
-    try {
-      await rmdir(directory);
-    } catch {
-      // El directorio no está vacío o no existe.
     }
   }
 
