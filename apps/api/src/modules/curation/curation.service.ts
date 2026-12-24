@@ -15,7 +15,13 @@ import { lstat, readdir, realpath, rmdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
 import { buildMetadataOpf } from '../import/epub/opf-writer';
-import { normalizeName, titleSort } from '../import/normalize';
+import {
+  authorIdentityKeys,
+  isInvertedAuthorName,
+  normalizeAuthorDisplayName,
+  normalizeName,
+  titleSort,
+} from '../import/normalize';
 import { buildBookSegments } from '../storage/naming';
 import { StorageService } from '../storage/storage.service';
 import { MergeAuthorsDto } from './dto/merge-authors.dto';
@@ -123,7 +129,11 @@ export class CurationService {
 
     const variants: AuthorIssueGroup[] = [...groups.entries()]
       .filter(([, list]) => list.length > 1)
-      .map(([key, list]): AuthorIssueGroup => ({ key, reason: 'variant', authors: list }))
+      .map(([key, list]): AuthorIssueGroup => ({
+        key,
+        reason: 'variant',
+        authors: [...list].sort(compareAuthorVariants),
+      }))
       .sort(
         (a, b) =>
           b.authors.length - a.authors.length || a.authors[0].name.localeCompare(b.authors[0].name),
@@ -485,12 +495,12 @@ export class CurationService {
         throw new NotFoundException(`Autor no encontrado: ${input.authorId}`);
       }
     } else if (input.name?.trim()) {
-      const name = input.name.trim();
-      const normalizedKey = normalizeName(name);
-      if (!normalizedKey) {
+      const rawName = input.name.trim();
+      const identityKeys = authorIdentityKeys(rawName);
+      if (identityKeys.length === 0) {
         throw new BadRequestException('Nombre de autor no válido');
       }
-      author = await this.resolveOrCreateAuthor(normalizedKey, name);
+      author = await this.resolveOrCreateAuthor(identityKeys, normalizeAuthorDisplayName(rawName));
     } else {
       throw new BadRequestException('Cada autor necesita authorId o name');
     }
@@ -507,17 +517,27 @@ export class CurationService {
     return author;
   }
 
-  private async resolveOrCreateAuthor(normalizedKey: string, name: string): Promise<Author> {
+  private async resolveOrCreateAuthor(identityKeys: string[], name: string): Promise<Author> {
+    const existing = await this.prisma.author.findFirst({
+      where: { normalizedKey: { in: identityKeys } },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (existing) return existing;
+
+    const normalizedKey = identityKeys[0];
     try {
-      return await this.prisma.author.upsert({
-        where: { normalizedKey },
-        update: {},
-        create: { name, sortName: name, normalizedKey },
+      return await this.prisma.author.create({
+        data: { name, sortName: name, normalizedKey },
       });
     } catch (error) {
       if (isUniqueConstraint(error)) {
-        const existing = await this.prisma.author.findUnique({ where: { normalizedKey } });
-        if (existing) return existing;
+        const byKey = await this.prisma.author.findUnique({ where: { normalizedKey } });
+        if (byKey) return byKey;
+        const retry = await this.prisma.author.findFirst({
+          where: { normalizedKey: { in: identityKeys } },
+          orderBy: { createdAt: 'asc' },
+        });
+        if (retry) return retry;
       }
       throw error;
     }
@@ -725,11 +745,18 @@ function isUniqueConstraint(error: unknown): boolean {
 }
 
 function looseKey(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, '');
+  return normalizeName(name)
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .sort()
+    .join('');
+}
+
+function compareAuthorVariants(a: AuthorSummaryWithCount, b: AuthorSummaryWithCount): number {
+  const invertedDiff = Number(isInvertedAuthorName(a.name)) - Number(isInvertedAuthorName(b.name));
+  if (invertedDiff !== 0) return invertedDiff;
+  return a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
 }
 
 function clean(value: string | null | undefined): string | null {

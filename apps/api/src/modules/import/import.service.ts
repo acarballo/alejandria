@@ -31,7 +31,7 @@ import {
   type ParsedEpub,
 } from './epub/epub-parser';
 import { buildMetadataOpf } from './epub/opf-writer';
-import { normalizeName, slugify, titleSort } from './normalize';
+import { authorIdentityKeys, normalizeAuthorDisplayName, slugify, titleSort } from './normalize';
 
 const IMPORT_CONCURRENCY = 2;
 const IMPORT_SWEEP_INTERVAL_MS = 60_000;
@@ -559,11 +559,11 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
     let position = 0;
 
     for (const creator of creators) {
-      const normalizedKey = normalizeName(creator.name);
-      if (!normalizedKey) continue;
+      const identityKeys = authorIdentityKeys(creator.name);
+      if (identityKeys.length === 0) continue;
 
-      const author = await this.resolveOrCreateAuthor(normalizedKey, {
-        name: creator.name,
+      const author = await this.resolveOrCreateAuthor(identityKeys, {
+        name: normalizeAuthorDisplayName(creator.name),
         sortName: creator.fileAs ?? creator.name,
       });
 
@@ -575,8 +575,9 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
         }
       }
 
-      if (!byKey.has(normalizedKey)) {
-        byKey.set(normalizedKey, {
+      const identityKey = identityKeys[0];
+      if (!byKey.has(identityKey)) {
+        byKey.set(identityKey, {
           id: canonical.id,
           name: canonical.name,
           sortName: canonical.sortName,
@@ -590,22 +591,33 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async resolveOrCreateAuthor(
-    normalizedKey: string,
+    identityKeys: string[],
     data: { name: string; sortName: string },
   ): Promise<Author> {
+    const existing = await this.findAuthorByIdentity(identityKeys);
+    if (existing) return existing;
+
+    const normalizedKey = identityKeys[0];
     try {
-      return await this.prisma.author.upsert({
-        where: { normalizedKey },
-        update: {},
-        create: { ...data, normalizedKey },
+      return await this.prisma.author.create({
+        data: { ...data, normalizedKey },
       });
     } catch (error) {
       if (isUniqueConstraint(error)) {
-        const existing = await this.prisma.author.findUnique({ where: { normalizedKey } });
-        if (existing) return existing;
+        const byKey = await this.prisma.author.findUnique({ where: { normalizedKey } });
+        if (byKey) return byKey;
+        const retry = await this.findAuthorByIdentity(identityKeys);
+        if (retry) return retry;
       }
       throw error;
     }
+  }
+
+  private findAuthorByIdentity(identityKeys: string[]): Promise<Author | null> {
+    return this.prisma.author.findFirst({
+      where: { normalizedKey: { in: identityKeys } },
+      orderBy: { createdAt: 'asc' },
+    });
   }
 
   private async upsertTags(subjects: string[]): Promise<Array<{ id: string }>> {
