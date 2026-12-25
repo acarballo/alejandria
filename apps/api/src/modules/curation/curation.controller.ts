@@ -5,6 +5,8 @@ import type {
   AuthorSummaryWithCount,
   BookDeletionResult,
   BookIssuesResponse,
+  BookMetadataDetailsResponse,
+  BookMetadataImportResult,
   IsbnCandidatesResponse,
   LanguageCheckState,
 } from '@alejandria/shared';
@@ -15,6 +17,7 @@ import { UpdateAuthorDto } from './dto/update-author.dto';
 import { UpdateBookAuthorsDto } from './dto/update-book-authors.dto';
 import { UpdateBookDto } from './dto/update-book.dto';
 import { MetadataService } from '../metadata/metadata.service';
+import { ImportBookMetadataDto } from './dto/import-book-metadata.dto';
 import { LanguageCheckService } from './language-check.service';
 
 @Controller('admin')
@@ -55,6 +58,20 @@ export class CurationController {
   @Get('books/:id/isbn-candidates')
   isbnCandidates(@Param('id') id: string): Promise<IsbnCandidatesResponse> {
     return this.metadataService.isbnCandidates(id);
+  }
+
+  @Get('books/:id/metadata-details')
+  metadataDetails(@Param('id') id: string): Promise<BookMetadataDetailsResponse> {
+    return this.metadataService.bookDetails(id);
+  }
+
+  @Post('books/:id/metadata-import')
+  @HttpCode(200)
+  importMetadata(
+    @Param('id') id: string,
+    @Body() dto: ImportBookMetadataDto,
+  ): Promise<BookMetadataImportResult> {
+    return this.curationService.importBookMetadata(id, dto);
   }
 
   @Post('authors/:id/merge')

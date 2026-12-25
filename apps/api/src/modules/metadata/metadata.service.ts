@@ -6,19 +6,23 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import type {
+  BookMetadataDetailsResponse,
   IsbnCandidate,
   IsbnCandidateSource,
   IsbnCandidatesResponse,
+  MetadataDetailResult,
   MetadataProviderInfo,
   MetadataProviderResult,
 } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { normalizeIsbn13 } from './isbn';
 import { normalizeLanguage } from './normalize';
 import { candidateScore } from './ranking';
 import type {
   MetadataCandidate,
   MetadataProvider,
   MetadataQuery,
+  ProviderMetadataDetail,
   ProviderRuntimeConfig,
 } from './metadata-provider.interface';
 import type { MetadataProviderPatch } from './metadata-settings.service';
@@ -37,9 +41,21 @@ interface ProviderAnswer {
   error?: string | null;
 }
 
+interface ProviderDetailAnswer {
+  provider: MetadataProvider;
+  config: ProviderRuntimeConfig;
+  status: MetadataProviderResult['status'];
+  detail: ProviderMetadataDetail | null;
+  error?: string | null;
+}
+
 @Injectable()
 export class MetadataService implements OnModuleDestroy {
   private readonly cache = new Map<string, { expiresAt: number; value: IsbnCandidatesResponse }>();
+  private readonly detailCache = new Map<
+    string,
+    { expiresAt: number; value: BookMetadataDetailsResponse }
+  >();
   private readonly unsubscribeSettings: () => void;
 
   constructor(
@@ -47,7 +63,10 @@ export class MetadataService implements OnModuleDestroy {
     private readonly registry: MetadataProviderRegistry,
     private readonly metadataSettings: MetadataSettingsService,
   ) {
-    this.unsubscribeSettings = this.metadataSettings.onChange(() => this.cache.clear());
+    this.unsubscribeSettings = this.metadataSettings.onChange(() => {
+      this.cache.clear();
+      this.detailCache.clear();
+    });
   }
 
   onModuleDestroy(): void {
@@ -120,6 +139,76 @@ export class MetadataService implements OnModuleDestroy {
     return response;
   }
 
+  async bookDetails(bookId: string): Promise<BookMetadataDetailsResponse> {
+    const cached = this.detailCache.get(bookId);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+
+    const book = await this.prisma.book.findUnique({
+      where: { id: bookId },
+      select: { id: true, isbn13: true },
+    });
+    if (!book) {
+      throw new NotFoundException('Libro no encontrado');
+    }
+
+    const isbn = normalizeIsbn13(book.isbn13 ?? '');
+    if (!isbn) {
+      throw new BadRequestException('El libro no tiene un ISBN válido');
+    }
+
+    const answers = await Promise.all(
+      this.registry.list().map((provider) => this.runDetailProvider(provider, isbn)),
+    );
+    const details: MetadataDetailResult[] = [];
+
+    for (const answer of answers) {
+      if (answer.status !== 'ok' || !answer.detail) continue;
+      const { isbn13, sourceUrl, ...fields } = answer.detail;
+      details.push({
+        provider: answer.provider.id,
+        providerLabel: answer.provider.label,
+        sourceUrl,
+        isbn13,
+        fields,
+      });
+    }
+
+    const response: BookMetadataDetailsResponse = {
+      bookId: book.id,
+      isbn13: isbn,
+      providers: answers.map((answer) => ({
+        id: answer.provider.id,
+        label: answer.provider.label,
+        enabled: answer.config.enabled,
+        configured: answer.provider.isConfigured(answer.config),
+        status: answer.status,
+        count: answer.detail ? 1 : 0,
+        error: answer.error ?? null,
+      })),
+      details,
+    };
+
+    if (!answers.some((answer) => answer.status === 'error')) {
+      this.detailCache.set(bookId, {
+        expiresAt: Date.now() + CACHE_TTL_MS,
+        value: response,
+      });
+    }
+
+    return response;
+  }
+
+  async bookDetailForImport(bookId: string, providerId: string): Promise<MetadataDetailResult> {
+    const response = await this.bookDetails(bookId);
+    const detail = response.details.find((entry) => entry.provider === providerId);
+    if (!detail) {
+      throw new NotFoundException('No hay metadatos disponibles para ese proveedor');
+    }
+    return detail;
+  }
+
   listProviders(): MetadataProviderInfo[] {
     return this.registry.list().map((provider) => this.providerInfo(provider));
   }
@@ -180,6 +269,45 @@ export class MetadataService implements OnModuleDestroy {
             ? error.message
             : 'Error consultando el proveedor';
       return { provider, config, status: 'error', candidates: [], error: message };
+    }
+  }
+
+  private async runDetailProvider(
+    provider: MetadataProvider,
+    isbn13: string,
+  ): Promise<ProviderDetailAnswer> {
+    const config = this.metadataSettings.getConfig(provider.id, provider.defaultEnabled);
+
+    if (!config.enabled) {
+      return { provider, config, status: 'disabled', detail: null };
+    }
+    if (!provider.isConfigured(config)) {
+      return { provider, config, status: 'unconfigured', detail: null };
+    }
+    if (!provider.findDetailsByIsbn) {
+      return {
+        provider,
+        config,
+        status: 'error',
+        detail: null,
+        error: 'Proveedor sin soporte de detalle',
+      };
+    }
+
+    try {
+      const detail = await withTimeout(
+        provider.findDetailsByIsbn(isbn13, config),
+        PROVIDER_TIMEOUT_MS,
+      );
+      return { provider, config, status: 'ok', detail };
+    } catch (error) {
+      const message =
+        error instanceof HttpException
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : 'Error consultando el proveedor';
+      return { provider, config, status: 'error', detail: null, error: message };
     }
   }
 

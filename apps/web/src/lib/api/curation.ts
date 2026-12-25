@@ -3,6 +3,9 @@ import type {
   AuthorSummaryWithCount,
   BookDeletionResult,
   BookIssuesResponse,
+  BookMetadataDetailsResponse,
+  BookMetadataImportRequest,
+  BookMetadataImportResult,
   IsbnCandidatesResponse,
   LanguageCheckState,
 } from '@alejandria/shared';
@@ -39,6 +42,14 @@ export const curationApi = {
     }),
   isbnCandidates: (bookId: string) =>
     apiFetch<IsbnCandidatesResponse>(`/admin/books/${bookId}/isbn-candidates`),
+  metadataDetails: (bookId: string) =>
+    apiFetch<BookMetadataDetailsResponse>(`/admin/books/${bookId}/metadata-details`),
+  importBookMetadata: (bookId: string, body: BookMetadataImportRequest) =>
+    apiFetch<BookMetadataImportResult>(`/admin/books/${bookId}/metadata-import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
   mergeAuthors: (targetId: string, sourceAuthorIds: string[]) =>
     apiFetch<AuthorSummaryWithCount>(`/admin/authors/${targetId}/merge`, {
       method: 'POST',

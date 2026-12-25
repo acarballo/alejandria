@@ -1,11 +1,13 @@
 import { BadGatewayException, Injectable } from '@nestjs/common';
 import { isbn10To13, normalizeIsbn10, normalizeIsbn13 } from '../isbn';
+import { normalizeStoredLanguage } from '../../books/language';
 import { normalizeLanguage } from '../normalize';
 import { candidateScore } from '../ranking';
 import type {
   MetadataCandidate,
   MetadataProvider,
   MetadataQuery,
+  ProviderMetadataDetail,
   ProviderRuntimeConfig,
 } from '../metadata-provider.interface';
 
@@ -228,6 +230,69 @@ export class HardcoverProvider implements MetadataProvider {
       .map(({ candidate }) => candidate);
   }
 
+  async findDetailsByIsbn(
+    isbn13: string,
+    config: ProviderRuntimeConfig,
+  ): Promise<ProviderMetadataDetail | null> {
+    if (!config.apiToken) return null;
+
+    const isbn = normalizeIsbn13(isbn13);
+    if (!isbn) return null;
+
+    const search = await this.graphql<HardcoverSearchResponse>(
+      SEARCH_QUERY,
+      { query: isbn, perPage: SEARCH_LIMIT },
+      config.apiToken,
+    );
+    const ids = (search.search?.ids ?? []).filter((id) => Number.isInteger(id));
+    if (ids.length === 0) return null;
+
+    const response = await this.graphql<HardcoverBooksResponse>(
+      BOOKS_QUERY,
+      { ids },
+      config.apiToken,
+    );
+
+    for (const book of response.books ?? []) {
+      const edition = (book.editions ?? []).find(
+        (entry) => entry.isbn_13 && normalizeIsbn13(entry.isbn_13) === isbn,
+      );
+      if (!edition) continue;
+
+      const authors = (book.contributions ?? [])
+        .filter((entry) => !entry.contribution || entry.contribution.toLowerCase() === 'author')
+        .map((entry) => entry.author?.name?.trim())
+        .filter((name): name is string => Boolean(name));
+      const editionTitle = edition.title?.trim() || null;
+      const bookTitle = book.title?.trim() || null;
+      const title = editionTitle ?? bookTitle;
+      if (!title) continue;
+
+      return {
+        isbn13: isbn,
+        sourceUrl: `https://hardcover.app/books/${book.slug ?? book.id}`,
+        title,
+        subtitle: edition.subtitle?.trim() || book.subtitle?.trim() || null,
+        originalTitle: bookTitle && bookTitle !== title ? bookTitle : null,
+        authors,
+        seriesName: null,
+        seriesIndex: null,
+        publisher: edition.publisher?.name?.trim() || null,
+        publishedDate: toIsoDate(edition.release_date ?? null),
+        pageCount: edition.pages ?? book.pages ?? null,
+        language: normalizeStoredLanguage(
+          edition.language?.code3 ?? edition.language?.code2 ?? null,
+        ),
+        description: book.description?.trim() || null,
+        rating: null,
+        ratingCount: null,
+        coverUrl: edition.image?.url ?? book.image?.url ?? null,
+      };
+    }
+
+    return null;
+  }
+
   private async graphql<T>(
     query: string,
     variables: Record<string, unknown>,
@@ -310,4 +375,16 @@ function editionIsbns(edition: HardcoverEdition): EditionIsbn[] {
   }
 
   return sources;
+}
+
+function toIsoDate(value: string | null): string | null {
+  if (!value) return null;
+  const iso = value.trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  if (iso) return iso[1];
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }

@@ -100,6 +100,9 @@ export interface BookDetail extends BookSummary {
   tags: TagSummary[];
   readingStatus?: ReadingStatus | null;
   readingPercentage?: number | null;
+  rating?: number | null;
+  ratingCount?: number | null;
+  ratingSource?: string | null;
 }
 
 export interface BookDeletionResult {
@@ -381,6 +384,65 @@ export interface MetadataProviderConfigField {
   type: 'password' | 'text';
   required: boolean;
   placeholder?: string;
+}
+
+export type MetadataImportField =
+  | 'title'
+  | 'subtitle'
+  | 'originalTitle'
+  | 'authors'
+  | 'seriesName'
+  | 'seriesIndex'
+  | 'publisher'
+  | 'publishedDate'
+  | 'pageCount'
+  | 'language'
+  | 'description'
+  | 'rating'
+  | 'ratingCount'
+  | 'coverUrl';
+
+export interface MetadataDetailFields {
+  title?: string | null;
+  subtitle?: string | null;
+  originalTitle?: string | null;
+  authors?: string[];
+  seriesName?: string | null;
+  seriesIndex?: number | null;
+  publisher?: string | null;
+  publishedDate?: string | null;
+  pageCount?: number | null;
+  language?: string | null;
+  description?: string | null;
+  rating?: number | null;
+  ratingCount?: number | null;
+  coverUrl?: string | null;
+}
+
+export interface MetadataDetailResult {
+  provider: string;
+  providerLabel: string;
+  sourceUrl: string;
+  isbn13: string;
+  fields: MetadataDetailFields;
+}
+
+export interface BookMetadataDetailsResponse {
+  bookId: string;
+  isbn13: string;
+  providers: MetadataProviderResult[];
+  details: MetadataDetailResult[];
+}
+
+export interface BookMetadataImportRequest {
+  provider: string;
+  fields: MetadataImportField[];
+}
+
+export interface BookMetadataImportResult {
+  bookId: string;
+  appliedFields: MetadataImportField[];
+  warnings: string[];
 }
 
 export interface MetadataProviderInfo {
