@@ -115,6 +115,29 @@ const ISO3_TO_ISO1: Record<string, string> = {
   vie: 'vi',
 };
 
+const LANGUAGE_NAME_ALIASES: Record<string, string> = {
+  español: 'es',
+  espanol: 'es',
+  castellano: 'es',
+  inglés: 'en',
+  ingles: 'en',
+  francés: 'fr',
+  frances: 'fr',
+  alemán: 'de',
+  aleman: 'de',
+  italiano: 'it',
+  portugués: 'pt',
+  portugues: 'pt',
+  catalán: 'ca',
+  catalan: 'ca',
+  gallego: 'gl',
+  ruso: 'ru',
+  japonés: 'ja',
+  japones: 'ja',
+  chino: 'zh',
+};
+
+const ISO1_VALUES = new Set(Object.values(ISO3_TO_ISO1));
 const CANONICAL_CODES = new Map<string, Set<string>>();
 
 for (const [iso3, iso1] of Object.entries(ISO3_TO_ISO1)) {
@@ -124,13 +147,40 @@ for (const [iso3, iso1] of Object.entries(ISO3_TO_ISO1)) {
   CANONICAL_CODES.set(iso1, set);
 }
 
+export function knownCanonicalLanguage(code?: string | null): string | null {
+  if (!code) return null;
+
+  const trimmed = code.trim();
+  if (!trimmed) return null;
+
+  const normalized = trimmed.toLowerCase().replace(/_/g, '-');
+  const base = normalized.split('-')[0] ?? '';
+
+  const byName = LANGUAGE_NAME_ALIASES[normalized] ?? LANGUAGE_NAME_ALIASES[base];
+  if (byName) return byName;
+  if (ISO3_TO_ISO1[base]) return ISO3_TO_ISO1[base];
+  if (ISO1_VALUES.has(base)) return base;
+
+  return null;
+}
+
+export function normalizeStoredLanguage(value?: string | null): string | null {
+  if (!value) return null;
+
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  return knownCanonicalLanguage(trimmed) ?? trimmed;
+}
+
 export function canonicalLanguage(code?: string | null): string | null {
   if (!code) return null;
 
-  const base = code.trim().toLowerCase().split(/[-_]/)[0];
-  if (!base) return null;
+  const known = knownCanonicalLanguage(code);
+  if (known) return known;
 
-  return ISO3_TO_ISO1[base] ?? base;
+  const base = code.trim().toLowerCase().split(/[-_]/)[0];
+  return base || null;
 }
 
 export function languageVariants(canonical: string): string[] {

@@ -28,7 +28,8 @@ import { MergeAuthorsDto } from './dto/merge-authors.dto';
 import { UpdateAuthorDto } from './dto/update-author.dto';
 import { UpdateBookAuthorsDto, type BookAuthorInputDto } from './dto/update-book-authors.dto';
 import { UpdateBookDto } from './dto/update-book.dto';
-import { describeLanguageIssue } from './language-issue';
+import { normalizeStoredLanguage } from '../books/language';
+import { describeLanguageIssue, suggestLanguageCorrection } from './language-issue';
 
 const COMBINED_PATTERN = /\s(?:y|e|and|&)\s|&/i;
 
@@ -280,14 +281,23 @@ export class CurationService {
       if (!book.isbn13) add('missing-isbn', base);
       if (!book.description) add('missing-description', base);
 
-      const languageDetail = describeLanguageIssue({
+      const languageInput = {
         storedLanguage: book.language,
         declaredLanguage: book.declaredLanguage,
         detectedLanguage: book.detectedLanguage,
         languageConfidence: book.languageConfidence,
         languageCheckedAt: book.languageCheckedAt,
-      });
-      if (languageDetail) add('language-mismatch', { ...base, detail: languageDetail });
+      };
+      const languageDetail = describeLanguageIssue(languageInput);
+      if (languageDetail) {
+        const suggestion = suggestLanguageCorrection(languageInput);
+        add('language-mismatch', {
+          ...base,
+          detail: languageDetail,
+          suggestedLanguage: suggestion?.language ?? null,
+          suggestedLanguageSource: suggestion?.source ?? null,
+        });
+      }
 
       const authorLinks = book.authors.filter((entry) => entry.role === 'AUTHOR');
       if (authorLinks.length > 1) {
@@ -371,7 +381,7 @@ export class CurationService {
     if (dto.subtitle !== undefined) data.subtitle = clean(dto.subtitle);
     if (dto.originalTitle !== undefined) data.originalTitle = clean(dto.originalTitle);
     if (dto.isbn13 !== undefined) data.isbn13 = clean(dto.isbn13);
-    if (dto.language !== undefined) data.language = clean(dto.language);
+    if (dto.language !== undefined) data.language = normalizeStoredLanguage(dto.language);
     if (dto.publisher !== undefined) data.publisher = clean(dto.publisher);
     if (dto.description !== undefined) data.description = clean(dto.description);
     if (dto.pageCount !== undefined) data.pageCount = dto.pageCount ?? null;

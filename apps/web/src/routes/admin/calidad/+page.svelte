@@ -16,6 +16,7 @@
   import BookEditModal from '#lib/components/BookEditModal.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import IsbnLookupModal from '#lib/components/IsbnLookupModal.svelte';
+  import { askConfirm } from '#lib/stores/confirm.svelte.js';
 
   type Tab = 'authors' | 'books' | 'imports';
 
@@ -42,6 +43,7 @@
   let bookEditId = $state<string | null>(null);
   let languageCheck = $state<LanguageCheckState | null>(null);
   let languageCheckError = $state<string | null>(null);
+  let languageFixing = $state<string | null>(null);
   let languagePollTimer: ReturnType<typeof setTimeout> | undefined;
 
   const authorCount = $derived(
@@ -207,6 +209,44 @@
     await curationApi.updateAuthor(id, { name });
     success = 'Autor renombrado. Relanza la normalización para actualizar las carpetas.';
     await load();
+  }
+
+  async function fixLanguage(item: BookIssueItem): Promise<void> {
+    const suggested = item.suggestedLanguage;
+    if (!suggested || languageFixing) return;
+
+    const source =
+      item.suggestedLanguageSource === 'detected'
+        ? 'detectado en el contenido'
+        : 'declarado en el EPUB';
+    const current = item.language?.trim() || 'sin idioma';
+
+    if (
+      !(await askConfirm({
+        title: 'Corregir idioma',
+        message: `¿Aplicar «${suggested}» a «${item.title}»?`,
+        details: [
+          `Idioma actual: ${current}`,
+          `Idioma propuesto (${source}): ${suggested}`,
+          'Se actualizará el idioma del libro y se regenerará metadata.opf.',
+          'El EPUB no se modifica.',
+        ],
+        confirmLabel: 'Aplicar idioma',
+      }))
+    ) {
+      return;
+    }
+
+    languageFixing = item.id;
+    try {
+      await curationApi.updateBook(item.id, { language: suggested });
+      success = `Idioma de «${item.title}» actualizado a ${suggested}.`;
+      await load();
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'No se pudo actualizar el idioma';
+    } finally {
+      languageFixing = null;
+    }
   }
 
   function handleIsbnApplied(candidate: IsbnCandidate): void {
@@ -434,6 +474,20 @@
                   >
                     <Icon name="search" size={14} />
                     Buscar ISBN
+                  </button>
+                {/if}
+                {#if activeBookGroup.kind === 'language-mismatch' && item.suggestedLanguage}
+                  <button
+                    class="btn btn-ghost issue-isbn-button"
+                    type="button"
+                    onclick={() => void fixLanguage(item)}
+                    disabled={Boolean(languageFixing)}
+                  >
+                    {languageFixing === item.id
+                      ? 'Guardando…'
+                      : item.suggestedLanguageSource === 'detected'
+                        ? `Usar detectado (${item.suggestedLanguage})`
+                        : `Usar EPUB (${item.suggestedLanguage})`}
                   </button>
                 {/if}
               </li>

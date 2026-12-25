@@ -21,6 +21,7 @@ import { readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ImportScanResult, ImportWatcherState, RescanState } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { normalizeStoredLanguage } from '../books/language';
 import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
 import { ThemesService } from '../themes/themes.service';
@@ -232,7 +233,7 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
           fileAs: author.sortName ?? undefined,
           role: author.role,
         })),
-        language: parsed.language,
+        language: normalizeStoredLanguage(parsed.language) ?? undefined,
         publisher: parsed.publisher,
         publishedDate: parsed.publishedDate,
         description: parsed.description,
@@ -287,7 +288,7 @@ export class ImportService implements OnModuleInit, OnModuleDestroy {
         seriesId: input.seriesId,
         seriesIndex: parsed.seriesIndex ?? null,
         isbn13: parsed.isbn13,
-        language: parsed.language,
+        language: normalizeStoredLanguage(parsed.language),
         publisher: parsed.publisher,
         publishedDate: parsed.publishedDate,
         description: parsed.description,

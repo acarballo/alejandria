@@ -13,6 +13,7 @@ import type {
   MetadataProviderResult,
 } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { normalizeLanguage } from './normalize';
 import { candidateScore } from './ranking';
 import type {
   MetadataCandidate,
@@ -184,6 +185,7 @@ export class MetadataService implements OnModuleDestroy {
 
   private mergeCandidates(answers: ProviderAnswer[], query: MetadataQuery): IsbnCandidate[] {
     const merged = new Map<string, IsbnCandidate>();
+    const targetLanguage = normalizeLanguage(query.language);
 
     for (const answer of answers) {
       if (answer.status !== 'ok') continue;
@@ -213,7 +215,7 @@ export class MetadataService implements OnModuleDestroy {
     return [...merged.values()]
       .map((candidate) => ({
         candidate,
-        score: candidateScore(candidate, query.title, query.language, query.year),
+        score: candidateScore(candidate, query.title, targetLanguage, query.year),
       }))
       .sort((a, b) => b.score - a.score)
       .slice(0, MAX_CANDIDATES)
