@@ -202,6 +202,9 @@ API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
   proveedores de metadatos activos por título y autor; el modal muestra las
   ediciones candidatas con editorial, fecha, idioma e ISBN-13 para elegir y
   guardar.
+- **Importar metadatos:** en libros con ISBN, **Buscar metadatos** consulta el
+  detalle por ISBN y permite importar título, autores, serie, sinopsis, portada,
+  puntuación y otros campos seleccionados uno a uno.
 - **Reasignación de autores**: añadir existentes o nuevos, cambiar rol y orden.
 - Al guardar se **regeneran** `metadata.opf` y, si hay portada, `cover.jpg`.
 
