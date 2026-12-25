@@ -205,11 +205,11 @@
 </section>
 
 {#if error}
-  <p class="error">{error}</p>
+  <p class="error" role="alert">{error}</p>
 {/if}
 
 {#if success}
-  <p class="badge ok">{success}</p>
+  <p class="badge ok" role="status" aria-live="polite">{success}</p>
 {/if}
 
 {#if newUserOpen}
@@ -272,7 +272,10 @@
 {/if}
 
 {#if loading}
-  <p class="muted">Cargando…</p>
+  <p class="muted loading-state" role="status" aria-live="polite">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    Cargando…
+  </p>
 {:else}
   <div class="table-scroll">
     <table class="table">

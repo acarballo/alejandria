@@ -144,10 +144,10 @@
         </label>
 
         {#if error}
-          <p class="error">{error}</p>
+          <p class="error" role="alert">{error}</p>
         {/if}
         {#if success}
-          <p class="badge ok">{success}</p>
+          <p class="badge ok" role="status" aria-live="polite">{success}</p>
         {/if}
 
         <div class="actions">
@@ -163,7 +163,7 @@
       <p class="muted">Elige cómo quieres ver Alejandría. La apariencia se guarda en tu cuenta.</p>
 
       {#if themeError}
-        <p class="error">{themeError}</p>
+        <p class="error" role="alert">{themeError}</p>
       {/if}
 
       <div class="appearance-options">

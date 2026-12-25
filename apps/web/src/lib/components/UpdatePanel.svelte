@@ -82,11 +82,11 @@
         </p>
       {/if}
       {#if info.error}
-        <p class="error">{info.error}</p>
+        <p class="error" role="alert">{info.error}</p>
       {/if}
     </div>
   {:else if error}
-    <p class="error">{error}</p>
+    <p class="error" role="alert">{error}</p>
   {/if}
 
   <div class="actions">

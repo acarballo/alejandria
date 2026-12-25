@@ -253,10 +253,10 @@
 </script>
 
 {#if success}
-  <p class="badge ok">{success}</p>
+  <p class="badge ok" role="status" aria-live="polite">{success}</p>
 {/if}
 {#if error}
-  <p class="error">{error}</p>
+  <p class="error" role="alert">{error}</p>
 {/if}
 
 {#if loading && !book}

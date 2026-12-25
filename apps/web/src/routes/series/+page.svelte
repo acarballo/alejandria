@@ -72,7 +72,7 @@
 </div>
 
 {#if error}
-  <p class="error">{error}</p>
+  <p class="error" role="alert">{error}</p>
 {:else if loading && !series}
   <p class="muted">Cargando series…</p>
 {:else if series}

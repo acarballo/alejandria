@@ -122,13 +122,13 @@
   {/if}
 {:else}
   {#if deleteError}
-    <p class="error">{deleteError}</p>
+    <p class="error" role="alert">{deleteError}</p>
   {/if}
 
   {#if loading && !book}
     <p class="muted">Cargando…</p>
   {:else if error}
-    <p class="error">{error}</p>
+    <p class="error" role="alert">{error}</p>
   {:else if book}
     <BookDetailContent
       {book}

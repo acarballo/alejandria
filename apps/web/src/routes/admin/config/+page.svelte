@@ -429,7 +429,7 @@
     </div>
 
     {#if storageError}
-      <p class="error">{storageError}</p>
+      <p class="error" role="alert">{storageError}</p>
     {/if}
 
     {#if storageStatus}
@@ -459,7 +459,7 @@
               <span>Última comprobación: {formatDateTime(entry.checkedAt)}</span>
             </div>
             {#if entry.error}
-              <p class="error">
+              <p class="error" role="alert">
                 {entry.errorCode ? `${entry.errorCode}: ` : ''}{entry.error}
               </p>
             {/if}
@@ -490,10 +490,10 @@
     {/if}
 
     {#if error}
-      <p class="error">{error}</p>
+      <p class="error" role="alert">{error}</p>
     {/if}
     {#if success}
-      <p class="badge ok">{success}</p>
+      <p class="badge ok" role="status" aria-live="polite">{success}</p>
     {/if}
 
     <div class="actions">
@@ -570,10 +570,10 @@
     </div>
 
     {#if importScanError}
-      <p class="error">{importScanError}</p>
+      <p class="error" role="alert">{importScanError}</p>
     {/if}
     {#if watcher?.lastError}
-      <p class="error">
+      <p class="error" role="alert">
         Último error del watcher: {watcher.lastError} ({formatDateTime(watcher.lastErrorAt)})
       </p>
     {/if}
@@ -584,7 +584,7 @@
     {/if}
 
     {#if importJobsError}
-      <p class="error">{importJobsError}</p>
+      <p class="error" role="alert">{importJobsError}</p>
     {:else if importJobs.length > 0}
       <details class="moves">
         <summary>Últimos trabajos de importación ({importJobs.length})</summary>
@@ -638,7 +638,7 @@
     </p>
 
     {#if rescanError}
-      <p class="error">{rescanError}</p>
+      <p class="error" role="alert">{rescanError}</p>
     {/if}
 
     {#if rescan}
@@ -668,10 +668,10 @@
       {#if rescan.running}
         <p class="badge muted">En curso…</p>
       {:else if rescan.finishedAt}
-        <p class="badge ok">Finalizado</p>
+        <p class="badge ok" role="status" aria-live="polite">Finalizado</p>
       {/if}
       {#if rescan.lastError}
-        <p class="error">{rescan.lastError}</p>
+        <p class="error" role="alert">{rescan.lastError}</p>
       {/if}
       {#if rescan.failures.length > 0}
         <details class="moves">
@@ -742,7 +742,7 @@
     <p class="muted">Haz una copia de seguridad antes de aplicar.</p>
 
     {#if normalizeError}
-      <p class="error">{normalizeError}</p>
+      <p class="error" role="alert">{normalizeError}</p>
     {/if}
 
     {#if normalizePlan}
@@ -767,7 +767,7 @@
 
       {#if normalizePlan.errors.length > 0}
         {#each normalizePlan.errors as message (message)}
-          <p class="error">{message}</p>
+          <p class="error" role="alert">{message}</p>
         {/each}
       {/if}
 
@@ -833,10 +833,10 @@
       {#if normalize.running}
         <p class="badge muted">En curso…</p>
       {:else if normalize.finishedAt}
-        <p class="badge ok">Finalizado</p>
+        <p class="badge ok" role="status" aria-live="polite">Finalizado</p>
       {/if}
       {#if normalize.lastError}
-        <p class="error">{normalize.lastError}</p>
+        <p class="error" role="alert">{normalize.lastError}</p>
       {/if}
       {#if normalize.warnings.length > 0}
         <details class="moves" open>

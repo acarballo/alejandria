@@ -72,7 +72,7 @@
 </div>
 
 {#if error}
-  <p class="error">{error}</p>
+  <p class="error" role="alert">{error}</p>
 {:else if loading && !authors}
   <p class="muted">Cargando autores…</p>
 {:else if authors}

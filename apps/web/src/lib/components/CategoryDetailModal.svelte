@@ -116,7 +116,7 @@
     {#if loading}
       <p class="muted">Cargando categoría…</p>
     {:else if error}
-      <p class="error">{error}</p>
+      <p class="error" role="alert">{error}</p>
     {:else if detail && tab === 'books'}
       {#if detail.books.length === 0}
         <p class="muted">No hay libros en esta categoría.</p>

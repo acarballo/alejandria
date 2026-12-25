@@ -75,7 +75,7 @@
   {/if}
 
   {#if error}
-    <p class="error">{error}</p>
+    <p class="error" role="alert">{error}</p>
   {/if}
 
   <div class="actions">
@@ -99,7 +99,7 @@
         </p>
       {/each}
       {#if check.error}
-        <p class="error">{check.error}</p>
+        <p class="error" role="alert">{check.error}</p>
       {/if}
     </div>
   {/if}
