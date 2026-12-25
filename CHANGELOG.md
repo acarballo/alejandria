@@ -7,6 +7,15 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-25
+
+### Fixed
+
+- Ficha de libro y Calidad de datos: el modal de edición cerrado ya no aparece
+  visible antes de pulsar **Editar libro**. El `display: flex` se aplica solo
+  cuando el diálogo tiene el atributo `open`, por lo que no ocupa espacio ni
+  muestra su cabecera al cargar la página.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added
