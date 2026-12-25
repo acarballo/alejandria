@@ -357,9 +357,10 @@ export class NormalizeService {
       } catch (error) {
         if (isEnoent(error)) continue;
         const entries = await readdir(directory).catch(() => []);
-        const detail = entries.length > 0 ? listEntries(entries) : '';
         warnings.push(
-          `No se eliminó la carpeta vacía ${directory}${detail ? ` porque todavía contiene: ${detail}` : ''}.`,
+          entries.length > 0
+            ? residualEntriesWarning('vacía', directory, entries)
+            : `No se pudo eliminar la carpeta vacía ${directory}.`,
         );
       }
     }
@@ -392,9 +393,7 @@ export class NormalizeService {
       }
 
       if (entries.length === 0) continue;
-      warnings.add(
-        `No se eliminó la carpeta antigua ${sourceDir} porque todavía contiene: ${listEntries(entries)}.`,
-      );
+      warnings.add(residualEntriesWarning('antigua', sourceDir, entries));
     }
   }
 
@@ -447,4 +446,31 @@ function messageOf(error: unknown): string {
 function listEntries(entries: string[]): string {
   const visible = entries.slice(0, 8).join(', ');
   return entries.length > 8 ? `${visible} y ${entries.length - 8} más` : visible;
+}
+
+const NFS_TEMPORARY_FILE = /^\.nfs[0-9a-f]+$/i;
+const NFS_OPEN_HANDLE_HINT =
+  'Puede haber una descarga, lectura OPDS, análisis de idiomas, copia de seguridad u otro proceso con el archivo abierto. Espera a que termine y vuelve a ejecutar Normalizar estructura. Si persisten tras reiniciar el LXC, revísalos antes de borrarlos manualmente.';
+
+function isNfsTemporaryFile(name: string): boolean {
+  return NFS_TEMPORARY_FILE.test(name);
+}
+
+function residualEntriesWarning(
+  kind: 'vacía' | 'antigua',
+  directory: string,
+  entries: string[],
+): string {
+  const nfs = entries.filter(isNfsTemporaryFile);
+  if (nfs.length === 0) {
+    return `No se eliminó la carpeta ${kind} ${directory} porque todavía contiene: ${listEntries(entries)}.`;
+  }
+
+  const others = entries.filter((entry) => !isNfsTemporaryFile(entry));
+  const details = [`archivos temporales NFS (${listEntries(nfs)})`];
+  if (others.length > 0) {
+    details.push(`otros archivos desconocidos (${listEntries(others)})`);
+  }
+
+  return `No se eliminó la carpeta ${kind} ${directory} porque todavía contiene ${details.join(' y ')}. ${NFS_OPEN_HANDLE_HINT}`;
 }
