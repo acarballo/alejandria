@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import Icon from '#lib/components/Icon.svelte';
@@ -21,6 +21,7 @@
   let ready = $state(false);
   let denied = $state(false);
   let configOpen = $state(false);
+  let nav = $state<HTMLElement | null>(null);
 
   const links: AdminNavLink[] = [
     { href: '/admin', label: 'Resumen', matches: (path) => path === '/admin' },
@@ -80,6 +81,19 @@
     }
   });
 
+  $effect(() => {
+    const path = currentPath;
+    const tab = currentTab;
+    const open = configOpen;
+    if (!ready || !nav) return;
+
+    const currentNav = nav;
+    void tick().then(() => {
+      const active = currentNav.querySelector<HTMLElement>('a[aria-current="page"]');
+      active?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    });
+  });
+
   onMount(() => {
     void (async () => {
       await auth.load();
@@ -101,7 +115,7 @@
 
 {#if ready}
   <div class="admin-shell">
-    <aside class="admin-nav" aria-label="Administración">
+    <aside class="admin-nav" aria-label="Administración" bind:this={nav}>
       {#each links as link (link.href)}
         {#if link.children}
           <div class="admin-nav-group">

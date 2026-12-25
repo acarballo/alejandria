@@ -2693,6 +2693,22 @@ textarea {
     position: static;
     flex-direction: row;
     overflow-x: auto;
+    scrollbar-width: thin;
+    scroll-padding-inline: 1rem;
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 10px,
+      #000 calc(100% - 10px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 10px,
+      #000 calc(100% - 10px),
+      transparent 100%
+    );
   }
 
   .admin-nav a {
@@ -2838,7 +2854,20 @@ textarea {
 @media (max-width: 800px) {
   .nav-toggle {
     display: inline-flex;
+    width: 44px;
+    height: 44px;
     margin-left: auto;
+  }
+
+  .icon-button,
+  .admin-nav-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
   }
 
   .topbar nav {
