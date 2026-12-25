@@ -10,6 +10,8 @@ import type {
   BookIssueItem,
   BookIssueKind,
   BookIssuesResponse,
+  BookMetadataImportResult,
+  MetadataImportField,
 } from '@alejandria/shared';
 import { lstat, readdir, realpath, rmdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -29,7 +31,9 @@ import { UpdateAuthorDto } from './dto/update-author.dto';
 import { UpdateBookAuthorsDto, type BookAuthorInputDto } from './dto/update-book-authors.dto';
 import { UpdateBookDto } from './dto/update-book.dto';
 import { normalizeStoredLanguage } from '../books/language';
+import { MetadataService } from '../metadata/metadata.service';
 import { describeLanguageIssue, suggestLanguageCorrection } from './language-issue';
+import { ImportBookMetadataDto } from './dto/import-book-metadata.dto';
 
 const COMBINED_PATTERN = /\s(?:y|e|and|&)\s|&/i;
 
@@ -66,6 +70,7 @@ export class CurationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly metadataService: MetadataService,
   ) {}
 
   async overview(): Promise<AdminOverview> {
@@ -416,6 +421,216 @@ export class CurationService {
     await this.regenerateSidecars(id);
   }
 
+  async importBookMetadata(
+    id: string,
+    dto: ImportBookMetadataDto,
+  ): Promise<BookMetadataImportResult> {
+    const book = await this.prisma.book.findUnique({
+      where: { id },
+      select: { id: true, filePath: true, fileSha256: true, coverHash: true },
+    });
+    if (!book) {
+      throw new NotFoundException('Libro no encontrado');
+    }
+
+    const detail = await this.metadataService.bookDetailForImport(id, dto.provider);
+    const fields = detail.fields;
+    const appliedFields: MetadataImportField[] = [];
+    const warnings: string[] = [];
+    const data: Prisma.BookUpdateInput = {};
+    let authorsToApply: string[] | null = null;
+    let coverUrl: string | null = null;
+
+    for (const field of dto.fields) {
+      switch (field) {
+        case 'title': {
+          const value = clean(fields.title);
+          if (!value) {
+            warnings.push('El proveedor no proporcionó un título válido.');
+            break;
+          }
+          data.title = value;
+          data.sortTitle = titleSort(value);
+          appliedFields.push(field);
+          break;
+        }
+        case 'subtitle': {
+          const value = clean(fields.subtitle);
+          if (value === null) {
+            warnings.push('El proveedor no proporcionó subtítulo.');
+            break;
+          }
+          data.subtitle = value;
+          appliedFields.push(field);
+          break;
+        }
+        case 'originalTitle': {
+          const value = clean(fields.originalTitle);
+          if (value === null) {
+            warnings.push('El proveedor no proporcionó título original.');
+            break;
+          }
+          data.originalTitle = value;
+          appliedFields.push(field);
+          break;
+        }
+        case 'authors': {
+          const names = (fields.authors ?? []).map((name) => name.trim()).filter(Boolean);
+          if (names.length === 0) {
+            warnings.push('El proveedor no proporcionó autores.');
+            break;
+          }
+          authorsToApply = names;
+          break;
+        }
+        case 'seriesName': {
+          const name = clean(fields.seriesName);
+          if (!name) {
+            warnings.push('El proveedor no proporcionó serie.');
+            break;
+          }
+          const series = await this.resolveOrCreateSeries(name);
+          data.series = { connect: { id: series.id } };
+          appliedFields.push(field);
+          break;
+        }
+        case 'seriesIndex': {
+          if (fields.seriesIndex == null) {
+            warnings.push('El proveedor no proporcionó número de serie.');
+            break;
+          }
+          data.seriesIndex = fields.seriesIndex;
+          appliedFields.push(field);
+          break;
+        }
+        case 'publisher': {
+          const value = clean(fields.publisher);
+          if (value === null) {
+            warnings.push('El proveedor no proporcionó editorial.');
+            break;
+          }
+          data.publisher = value;
+          appliedFields.push(field);
+          break;
+        }
+        case 'publishedDate': {
+          if (!fields.publishedDate) {
+            warnings.push('El proveedor no proporcionó fecha de publicación.');
+            break;
+          }
+          const date = new Date(fields.publishedDate);
+          if (Number.isNaN(date.getTime())) {
+            warnings.push('La fecha de publicación del proveedor no es válida.');
+            break;
+          }
+          data.publishedDate = date;
+          appliedFields.push(field);
+          break;
+        }
+        case 'pageCount': {
+          if (fields.pageCount == null || fields.pageCount < 0) {
+            warnings.push('El proveedor no proporcionó un número de páginas válido.');
+            break;
+          }
+          data.pageCount = Math.trunc(fields.pageCount);
+          appliedFields.push(field);
+          break;
+        }
+        case 'language': {
+          const language = normalizeStoredLanguage(fields.language);
+          if (!language) {
+            warnings.push('El proveedor no proporcionó idioma.');
+            break;
+          }
+          data.language = language;
+          appliedFields.push(field);
+          break;
+        }
+        case 'description': {
+          const value = clean(fields.description);
+          if (value === null) {
+            warnings.push('El proveedor no proporcionó sinopsis.');
+            break;
+          }
+          data.description = value;
+          appliedFields.push(field);
+          break;
+        }
+        case 'rating': {
+          if (fields.rating == null || !Number.isFinite(fields.rating)) {
+            warnings.push('El proveedor no proporcionó puntuación.');
+            break;
+          }
+          data.rating = fields.rating;
+          data.ratingSource = dto.provider;
+          appliedFields.push(field);
+          break;
+        }
+        case 'ratingCount': {
+          if (fields.ratingCount == null || fields.ratingCount < 0) {
+            warnings.push('El proveedor no proporcionó número de valoraciones.');
+            break;
+          }
+          data.ratingCount = Math.trunc(fields.ratingCount);
+          data.ratingSource = dto.provider;
+          appliedFields.push(field);
+          break;
+        }
+        case 'coverUrl': {
+          coverUrl = fields.coverUrl?.trim() || null;
+          if (!coverUrl) {
+            warnings.push('El proveedor no proporcionó portada.');
+          }
+          break;
+        }
+      }
+    }
+
+    if (Object.keys(data).length > 0) {
+      await this.prisma.book.update({ where: { id }, data });
+    }
+
+    let coverApplied = false;
+    if (coverUrl) {
+      try {
+        const coverKey = await this.importCover({
+          filePath: book.filePath,
+          fileSha256: book.fileSha256,
+          coverHash: book.coverHash,
+          coverUrl,
+        });
+        await this.prisma.book.update({ where: { id }, data: { coverHash: coverKey } });
+        appliedFields.push('coverUrl');
+        coverApplied = true;
+      } catch (error) {
+        warnings.push(`No se pudo importar la portada: ${messageOf(error)}`);
+      }
+    }
+
+    let authorsApplied = false;
+    if (authorsToApply) {
+      try {
+        await this.updateBookAuthors(id, {
+          authors: authorsToApply.map((name, index) => ({ name, role: 'AUTHOR', position: index })),
+        });
+        appliedFields.push('authors');
+        authorsApplied = true;
+      } catch (error) {
+        warnings.push(`No se pudieron actualizar los autores: ${messageOf(error)}`);
+      }
+    }
+
+    if (!authorsApplied && (Object.keys(data).length > 0 || coverApplied)) {
+      try {
+        await this.regenerateSidecars(id);
+      } catch (error) {
+        warnings.push(`No se pudo regenerar metadata.opf: ${messageOf(error)}`);
+      }
+    }
+
+    return { bookId: id, appliedFields, warnings };
+  }
+
   async deleteBook(id: string): Promise<BookDeletionResult> {
     const book = await this.prisma.book.findUnique({
       where: { id },
@@ -579,6 +794,49 @@ export class CurationService {
       }
       throw error;
     }
+  }
+
+  private async importCover(input: {
+    filePath: string;
+    fileSha256: string;
+    coverHash: string | null;
+    coverUrl: string;
+  }): Promise<string> {
+    const url = new URL(input.coverUrl);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      throw new Error('La URL de la portada no es válida');
+    }
+
+    const response = await fetch(url, {
+      headers: { 'User-Agent': 'Alejandria/0.1 (self-hosted library)' },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) {
+      throw new Error(`El proveedor respondió ${response.status} al descargar la portada`);
+    }
+    const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+    if (contentType && !contentType.startsWith('image/')) {
+      throw new Error('La respuesta del proveedor no es una imagen');
+    }
+    const maxBytes = 10 * 1024 * 1024;
+    const contentLength = Number(response.headers.get('content-length') ?? 0);
+    if (contentLength > maxBytes) {
+      throw new Error('La portada supera el tamaño máximo permitido');
+    }
+
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > maxBytes) {
+      throw new Error('La portada supera el tamaño máximo permitido');
+    }
+
+    const coverKey = input.coverHash ?? input.fileSha256;
+    await this.storage.writeCoverVariants(buffer, coverKey);
+    const directory = path.dirname(input.filePath);
+    if (await this.storage.pathExists(directory)) {
+      await this.storage.writeCoverJpegFromHash(coverKey, directory);
+    }
+    return coverKey;
   }
 
   private async removeBookStorage(input: {

@@ -68,5 +68,8 @@ export function toBookDetail(
     })),
     readingStatus: null,
     readingPercentage: null,
+    rating: book.rating,
+    ratingCount: book.ratingCount,
+    ratingSource: book.ratingSource,
   };
 }

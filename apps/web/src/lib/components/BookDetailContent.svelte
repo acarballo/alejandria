@@ -364,6 +364,15 @@
           <dd>{book.pageCount}</dd>
         </div>
       {/if}
+      {#if book.rating != null}
+        <div>
+          <dt>Puntuación</dt>
+          <dd>
+            {book.rating.toFixed(1)}{#if book.ratingCount != null}
+              · {book.ratingCount} valoraciones{/if}
+          </dd>
+        </div>
+      {/if}
       {#if book.isbn13}
         <div>
           <dt>ISBN</dt>

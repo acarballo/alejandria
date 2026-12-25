@@ -5,6 +5,7 @@
   import { curationApi, type BookAuthorPayload } from '#lib/api/curation.js';
   import Icon from '#lib/components/Icon.svelte';
   import IsbnLookupModal from '#lib/components/IsbnLookupModal.svelte';
+  import MetadataImportModal from '#lib/components/MetadataImportModal.svelte';
   import { askConfirm } from '#lib/stores/confirm.svelte.js';
 
   type AuthorRole = NonNullable<BookAuthorPayload['role']>;
@@ -30,6 +31,7 @@
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
   let isbnLookupOpen = $state(false);
+  let metadataImportOpen = $state(false);
   let savingMeta = $state(false);
   let savingAuthors = $state(false);
 
@@ -87,6 +89,13 @@
     } finally {
       loading = false;
     }
+  }
+
+  async function handleMetadataImported(): Promise<void> {
+    metadataImportOpen = false;
+    success = 'Metadatos importados.';
+    await load();
+    onsaved?.();
   }
 
   function selectIsbn(candidate: IsbnCandidate): void {
@@ -278,6 +287,12 @@
           <Icon name="search" size={14} />
           Buscar ISBN
         </button>
+        {#if book?.isbn13}
+          <button class="btn btn-ghost" type="button" onclick={() => (metadataImportOpen = true)}>
+            <Icon name="search" size={14} />
+            Buscar metadatos
+          </button>
+        {/if}
       </div>
       <label>
         Idioma
@@ -368,6 +383,14 @@
       </button>
     </div>
   </section>
+{/if}
+
+{#if metadataImportOpen && book}
+  <MetadataImportModal
+    {book}
+    onclose={() => (metadataImportOpen = false)}
+    onsaved={() => void handleMetadataImported()}
+  />
 {/if}
 
 {#if isbnLookupOpen && book}

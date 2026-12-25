@@ -131,6 +131,9 @@ model Book {
   declaredLanguage String? @map("declared_language") @db.Text
   languageConfidence Float? @map("language_confidence")
   languageCheckedAt DateTime? @map("language_checked_at")
+  rating        Float?    @map("rating")
+  ratingCount   Int?      @map("rating_count")
+  ratingSource  String?   @map("rating_source") @db.VarChar(64)
   publisher     String?
   publishedDate DateTime? @map("published_date")
   description   String?   @db.Text
