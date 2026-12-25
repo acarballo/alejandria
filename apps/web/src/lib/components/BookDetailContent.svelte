@@ -193,7 +193,7 @@
 
 <article class="book-detail">
   <div class="detail-cover">
-    <CoverImage src={book.coverUrl} alt={book.title} />
+    <CoverImage src={book.coverUrl} alt={book.title} sizes="(max-width: 720px) 132px, 260px" />
 
     <div class="detail-actions">
       {#if auth.user}

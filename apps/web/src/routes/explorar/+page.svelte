@@ -56,6 +56,22 @@
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let lastUrlSearch = '';
 
+  $effect(() => {
+    if (!filtersOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') filtersOpen = false;
+    };
+    window.addEventListener('keydown', handleKeydown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeydown);
+    };
+  });
+
   const hasFilters = $derived(
     Boolean(search || category || tag || author || language || decade != null),
   );
@@ -273,7 +289,21 @@
 </section>
 
 <div class="explore-layout">
-  <aside class="filter-panel" class:open={filtersOpen}>
+  {#if filtersOpen}
+    <button
+      class="filter-backdrop"
+      type="button"
+      aria-label="Cerrar filtros"
+      onclick={() => (filtersOpen = false)}
+    ></button>
+  {/if}
+
+  <aside
+    id="filter-panel"
+    class="filter-panel"
+    class:open={filtersOpen}
+    aria-label="Filtros avanzados"
+  >
     <div class="filter-panel-head">
       <h2>Filtros avanzados</h2>
       <button
@@ -375,11 +405,16 @@
       </select>
     </section>
 
-    {#if hasFilters}
-      <button class="btn btn-ghost filter-clear" type="button" onclick={clearFilters}>
-        Limpiar filtros
+    <div class="filter-panel-actions">
+      {#if hasFilters}
+        <button class="btn btn-ghost filter-clear" type="button" onclick={clearFilters}>
+          Limpiar filtros
+        </button>
+      {/if}
+      <button class="btn filters-apply" type="button" onclick={() => (filtersOpen = false)}>
+        Aplicar filtros
       </button>
-    {/if}
+    </div>
   </aside>
 
   <div class="explore-results">
@@ -410,6 +445,7 @@
         class="btn btn-ghost filters-toggle"
         type="button"
         aria-expanded={filtersOpen}
+        aria-controls="filter-panel"
         onclick={() => (filtersOpen = !filtersOpen)}
       >
         <Icon name="sliders" size={16} />
