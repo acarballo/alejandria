@@ -1,5 +1,9 @@
 <script lang="ts">
-  let { src = null, alt = '' }: { src?: string | null; alt?: string } = $props();
+  let {
+    src = null,
+    alt = '',
+    sizes = '(max-width: 600px) 45vw, 180px',
+  }: { src?: string | null; alt?: string; sizes?: string } = $props();
 
   const srcset = $derived(
     src ? `${src} 200w, ${src.replace('-sm.webp', '-md.webp')} 400w` : undefined,
@@ -8,14 +12,7 @@
 
 <div class="cover">
   {#if src}
-    <img
-      {src}
-      {alt}
-      {srcset}
-      sizes="(max-width: 600px) 45vw, 180px"
-      loading="lazy"
-      decoding="async"
-    />
+    <img {src} {alt} {srcset} {sizes} loading="lazy" decoding="async" />
   {:else}
     <div class="cover-placeholder" aria-label="Sin portada">
       <svg

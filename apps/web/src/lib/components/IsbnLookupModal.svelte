@@ -196,7 +196,7 @@
   <div class="tag-dialog-bar">
     <div class="isbn-dialog-heading">
       <div class="isbn-current-cover">
-        <CoverImage src={book.coverUrl} alt={`Portada actual de ${book.title}`} />
+        <CoverImage src={book.coverUrl} alt={`Portada actual de ${book.title}`} sizes="56px" />
         <span class="isbn-current-caption">Actual</span>
       </div>
       <div class="isbn-dialog-copy">
