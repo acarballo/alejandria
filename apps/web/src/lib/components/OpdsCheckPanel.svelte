@@ -41,7 +41,7 @@
   </div>
 
   {#if error}
-    <p class="error">{error}</p>
+    <p class="error" role="alert">{error}</p>
   {/if}
 
   {#if result}
@@ -64,7 +64,7 @@
                 '—'} elementos · {feed.latencyMs} ms
             </span>
             {#if feed.error}
-              <span class="error">{feed.error}</span>
+              <span class="error" role="alert">{feed.error}</span>
             {/if}
           </div>
           <span class="badge {feed.ok ? 'ok' : 'warn'}">
@@ -81,7 +81,7 @@
               HTTP {result.protectedDownload.status ?? '—'} · sin credenciales
             </span>
             {#if result.protectedDownload.error}
-              <span class="error">{result.protectedDownload.error}</span>
+              <span class="error" role="alert">{result.protectedDownload.error}</span>
             {/if}
           </div>
           <span class="badge {result.protectedDownload.ok ? 'ok' : 'warn'}">

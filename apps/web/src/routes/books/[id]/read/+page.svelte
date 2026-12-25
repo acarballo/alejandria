@@ -763,11 +763,14 @@
     {/if}
 
     {#if loading && !error}
-      <p class="reader-loading">Abriendo libro…</p>
+      <p class="reader-loading" role="status" aria-live="polite">
+        <span class="loading-spinner" aria-hidden="true"></span>
+        <span>Abriendo libro…</span>
+      </p>
     {/if}
 
     {#if error}
-      <p class="reader-error">{error}</p>
+      <p class="reader-error" role="alert">{error}</p>
     {/if}
 
     <div class="reader-viewport" bind:this={host}></div>

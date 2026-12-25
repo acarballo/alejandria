@@ -418,7 +418,7 @@
     </div>
 
     {#if error}
-      <p class="error">{error}</p>
+      <p class="error" role="alert">{error}</p>
     {:else if loading && !books}
       <p class="muted">Cargando libros…</p>
     {:else if books}

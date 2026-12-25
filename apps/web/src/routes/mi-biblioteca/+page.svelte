@@ -126,7 +126,7 @@
   </div>
 
   {#if error}
-    <p class="error">{error}</p>
+    <p class="error" role="alert">{error}</p>
   {:else if loading && !list}
     <p class="muted">Cargando…</p>
   {:else if list}
@@ -158,7 +158,7 @@
   </form>
 
   {#if shelfError}
-    <p class="error">{shelfError}</p>
+    <p class="error" role="alert">{shelfError}</p>
   {/if}
 
   {#if shelves.length === 0}

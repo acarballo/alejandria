@@ -86,7 +86,7 @@
     {#if loading}
       <p class="muted">Cargando libros…</p>
     {:else if error}
-      <p class="error">{error}</p>
+      <p class="error" role="alert">{error}</p>
     {:else if detail && detail.books.length === 0}
       <p class="muted">No hay libros asociados a esta etiqueta.</p>
     {:else if detail}

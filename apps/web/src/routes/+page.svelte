@@ -76,7 +76,7 @@
 {#if loading}
   <p class="muted section">Cargando novedades…</p>
 {:else if error}
-  <p class="error">{error}</p>
+  <p class="error" role="alert">{error}</p>
 {:else}
   <section class="section home-section">
     <div class="section-head">

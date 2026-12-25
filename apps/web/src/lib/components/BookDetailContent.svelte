@@ -281,7 +281,7 @@
         </div>
 
         {#if statusError}
-          <p class="error">{statusError}</p>
+          <p class="error" role="alert">{statusError}</p>
         {/if}
       </section>
 

@@ -37,6 +37,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>Entrar · Alejandría</title>
+</svelte:head>
+
 <section class="panel narrow">
   <h1>Entrar</h1>
 
@@ -50,9 +54,12 @@
       <input type="password" bind:value={password} autocomplete="current-password" required />
     </label>
 
-    {#if error}<p class="error">{error}</p>{/if}
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-    <button class="btn" type="submit" disabled={submitting}>
+    <button class="btn" type="submit" disabled={submitting} aria-busy={submitting}>
+      {#if submitting}
+        <span class="loading-spinner" aria-hidden="true"></span>
+      {/if}
       {submitting ? 'Entrando…' : 'Entrar'}
     </button>
   </form>

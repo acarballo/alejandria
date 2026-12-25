@@ -49,7 +49,7 @@
 {#if loading}
   <p class="muted">Cargando categorías…</p>
 {:else if error}
-  <p class="error">{error}</p>
+  <p class="error" role="alert">{error}</p>
 {:else if rankedCategories.length === 0}
   <p class="empty">Todavía no hay categorías con libros.</p>
 {:else}

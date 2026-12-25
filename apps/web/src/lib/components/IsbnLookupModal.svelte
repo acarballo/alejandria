@@ -230,7 +230,7 @@
     {#if loading}
       <p class="muted">Consultando proveedores…</p>
     {:else if error}
-      <p class="error">{error}</p>
+      <p class="error" role="alert">{error}</p>
       <div class="actions">
         <button class="btn btn-ghost" type="button" onclick={() => void loadCandidates()}>
           Reintentar
@@ -240,7 +240,7 @@
       {#if lookup.providers.some((provider) => provider.status === 'error' || provider.status === 'unconfigured')}
         <div class="isbn-dialog-intro">
           {#each lookup.providers.filter((provider) => provider.status === 'error' || provider.status === 'unconfigured') as provider (provider.id)}
-            <p class="error">
+            <p class="error" role="alert">
               {provider.label}: {provider.error ?? 'falta configuración del proveedor'}.
             </p>
           {/each}
@@ -343,7 +343,7 @@
   {#if selectedCandidate}
     <div class="isbn-dialog-footer">
       {#if applyError}
-        <p class="error">{applyError}</p>
+        <p class="error" role="alert">{applyError}</p>
       {/if}
       <p class="muted isbn-sidecar-warning">
         {#if onselect}
