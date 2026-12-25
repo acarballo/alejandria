@@ -274,38 +274,40 @@
 {#if loading}
   <p class="muted">Cargando…</p>
 {:else}
-  <table class="table">
-    <thead>
-      <tr><th>Usuario</th><th>Email</th><th>Rol</th><th>Subida</th><th></th></tr>
-    </thead>
-    <tbody>
-      {#each users as user (user.id)}
-        <tr>
-          <td>{user.username}</td>
-          <td>{user.email}</td>
-          <td>{user.role === 'ADMIN' ? 'Administrador' : 'Lector'}</td>
-          <td>
-            <label class="switch-control">
-              <input
-                type="checkbox"
-                checked={user.role === 'ADMIN' || user.canUpload}
-                disabled={user.role === 'ADMIN' || updatingUploadId === user.id}
-                onchange={(event) => void toggleUpload(user, event.currentTarget.checked)}
-              />
-              <span class="switch-track" aria-hidden="true"></span>
-              <span>{user.role === 'ADMIN' || user.canUpload ? 'Sí' : 'No'}</span>
-            </label>
-          </td>
-          <td>
-            <div class="row-actions">
-              <button class="btn btn-ghost" onclick={() => openPassword(user)}>Contraseña</button>
-              {#if user.id !== auth.user?.id}
-                <button class="btn btn-danger" onclick={() => removeUser(user)}>Eliminar</button>
-              {/if}
-            </div>
-          </td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
+  <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr><th>Usuario</th><th>Email</th><th>Rol</th><th>Subida</th><th></th></tr>
+      </thead>
+      <tbody>
+        {#each users as user (user.id)}
+          <tr>
+            <td>{user.username}</td>
+            <td>{user.email}</td>
+            <td>{user.role === 'ADMIN' ? 'Administrador' : 'Lector'}</td>
+            <td>
+              <label class="switch-control">
+                <input
+                  type="checkbox"
+                  checked={user.role === 'ADMIN' || user.canUpload}
+                  disabled={user.role === 'ADMIN' || updatingUploadId === user.id}
+                  onchange={(event) => void toggleUpload(user, event.currentTarget.checked)}
+                />
+                <span class="switch-track" aria-hidden="true"></span>
+                <span>{user.role === 'ADMIN' || user.canUpload ? 'Sí' : 'No'}</span>
+              </label>
+            </td>
+            <td>
+              <div class="row-actions">
+                <button class="btn btn-ghost" onclick={() => openPassword(user)}>Contraseña</button>
+                {#if user.id !== auth.user?.id}
+                  <button class="btn btn-danger" onclick={() => removeUser(user)}>Eliminar</button>
+                {/if}
+              </div>
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
 {/if}
