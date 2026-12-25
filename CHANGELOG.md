@@ -7,6 +7,37 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-25
+
+### Added
+
+- Editor de libros: **Buscar metadatos** consulta por ISBN el detalle en los
+  proveedores activos y permite importar campos seleccionados uno a uno.
+- Importación de metadatos: título, subtítulo, título original, autores, serie,
+  editorial, fecha, páginas, idioma, sinopsis, puntuación, valoraciones y
+  portada; los campos vacíos se marcan por defecto y los existentes se
+  sobrescriben solo con confirmación.
+- Calidad de datos: corrección individual de incidencias de idioma usando el
+  idioma detectado en el contenido o el declarado en el EPUB.
+- Puntuación externa en la ficha del libro, con migración
+  `20261225180000_book_rating`.
+- Acceso directo a **Normalizar estructura** desde Calidad de datos.
+- Indicador de carga al previsualizar la normalización.
+
+### Fixed
+
+- Normalización: los archivos temporales NFS (`.nfs*`) se explican con un aviso
+  específico y no se eliminan automáticamente.
+- Idiomas: normalización de valores conocidos (`spa`, `es-ES`, `español`, etc.) a
+  ISO 639-1 (`es`), con migración `20261225120000_normalize_book_languages` y
+  conservación de valores desconocidos.
+- Administración móvil: tabla de usuarios sin overflow, navegación activa visible
+  y objetivos táctiles de 44 px.
+- Accesibilidad: anuncios `role="alert"`/`role="status"`, `prefers-reduced-motion`,
+  título en login e indicadores de carga.
+- UX móvil: ficha con portada compacta, filtros de Explorar en drawer con
+  acciones fijas y tamaños de portada ajustados.
+
 ## [0.6.1] - 2026-12-25
 
 ### Fixed
