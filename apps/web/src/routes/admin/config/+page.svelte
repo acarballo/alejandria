@@ -95,6 +95,7 @@
   let normalizePlan = $state<NormalizePlan | null>(null);
   let normalize = $state<NormalizeState | null>(null);
   let normalizeError = $state<string | null>(null);
+  let normalizePreviewing = $state(false);
   let normalizePollTimer: ReturnType<typeof setTimeout> | undefined;
 
   let importScan = $state<ImportScanResult | null>(null);
@@ -295,12 +296,18 @@
   }
 
   async function previewNormalize(): Promise<void> {
+    if (normalizePreviewing || normalize?.running) return;
+
+    normalizePreviewing = true;
     normalizeError = null;
+    normalizePlan = null;
 
     try {
       normalizePlan = await importApi.normalizePreview();
     } catch (cause) {
       normalizeError = cause instanceof Error ? cause.message : 'No se pudo previsualizar';
+    } finally {
+      normalizePreviewing = false;
     }
   }
 
@@ -707,21 +714,30 @@
         class="btn btn-ghost"
         type="button"
         onclick={previewNormalize}
-        disabled={normalize?.running}
+        disabled={normalize?.running || normalizePreviewing}
+        aria-busy={normalizePreviewing}
       >
-        Previsualizar
+        {normalizePreviewing ? 'Calculando…' : 'Previsualizar'}
       </button>
       <button
         class="btn"
         type="button"
         onclick={applyNormalize}
         disabled={normalize?.running ||
+          normalizePreviewing ||
           !normalizePlan ||
           (normalizePlan.moves.length === 0 && normalizePlan.emptyDirectories.length === 0)}
       >
         Aplicar
       </button>
     </div>
+
+    {#if normalizePreviewing}
+      <p class="muted normalize-loading" role="status" aria-live="polite">
+        <span class="loading-spinner" aria-hidden="true"></span>
+        Calculando previsualización…
+      </p>
+    {/if}
 
     <p class="muted">Haz una copia de seguridad antes de aplicar.</p>
 
