@@ -230,6 +230,10 @@
     </p>
   </div>
   <div class="head-links">
+    <a class="btn btn-ghost" href="/admin/config?tab=mantenimiento#normalizar-estructura">
+      <Icon name="folder" size={16} />
+      Normalizar estructura
+    </a>
     <button
       class="btn btn-ghost"
       type="button"
@@ -356,6 +360,25 @@
       {/each}
     </section>
   {:else if tab === 'books' && bookIssues}
+    <section class="config-section-card quality-normalize-callout">
+      <div class="config-section-head">
+        <div class="config-section-title">
+          <Icon name="folder" size={18} />
+          <div>
+            <h2>¿Rutas no canónicas o carpetas vacías?</h2>
+            <p class="muted">
+              Normalizar estructura mueve los EPUB y sidecars a <code>Autor/Título</code>, limpia
+              carpetas vacías antiguas y permite revisar el resultado antes de aplicar. La edición
+              de la ficha no mueve la carpeta del libro.
+            </p>
+          </div>
+        </div>
+        <a class="btn" href="/admin/config?tab=mantenimiento#normalizar-estructura">
+          Abrir Normalizar estructura
+        </a>
+      </div>
+    </section>
+
     {#if bookGroups.length === 0}
       <p class="empty">Sin incidencias de libros.</p>
     {:else}
@@ -380,6 +403,14 @@
       {#if activeBookGroup}
         <section class="section">
           <h2>{activeBookGroup.label} ({activeBookGroup.count})</h2>
+          {#if activeBookGroup.kind === 'non-canonical-path'}
+            <p class="muted">
+              Editar el libro solo corrige sus metadatos; para mover la carpeta a la ruta correcta
+              usa <a href="/admin/config?tab=mantenimiento#normalizar-estructura">
+                Normalizar estructura
+              </a>.
+            </p>
+          {/if}
           <ul class="entity-list">
             {#each activeBookGroup.items as item (item.id)}
               <li class="issue-book-row">
