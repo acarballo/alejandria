@@ -683,7 +683,7 @@
     {/if}
   </section>
 
-  <section class="config-section-card config-section-card-critical">
+  <section id="normalizar-estructura" class="config-section-card config-section-card-critical">
     <div class="config-section-head">
       <div class="config-section-title">
         <Icon name="alert-triangle" size={18} />
