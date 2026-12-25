@@ -317,6 +317,8 @@ export interface BookIssueItem {
   publishedDate?: string | null;
   coverUrl?: string | null;
   detail?: string | null;
+  suggestedLanguage?: string | null;
+  suggestedLanguageSource?: 'detected' | 'epub' | null;
 }
 
 export interface BookIssueGroup {

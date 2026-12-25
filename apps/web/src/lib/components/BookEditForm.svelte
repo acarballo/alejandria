@@ -279,7 +279,10 @@
           Buscar ISBN
         </button>
       </div>
-      <label>Idioma <input bind:value={language} /></label>
+      <label>
+        Idioma
+        <input bind:value={language} placeholder="Código ISO: es, en, fr…" />
+      </label>
       <label>Editorial <input bind:value={publisher} /></label>
       <label>Fecha <input type="date" bind:value={publishedDate} /></label>
       <label>Páginas <input type="number" min="0" bind:value={pageCount} /></label>
