@@ -190,6 +190,53 @@ main {
   font-size: 0.95rem;
 }
 
+.book-rating {
+  align-self: flex-start;
+}
+
+.rating-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1;
+}
+
+.rating-stars-track {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+
+.rating-stars-empty,
+.rating-stars-filled-row {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.rating-stars-empty {
+  color: color-mix(in srgb, var(--muted) 50%, transparent);
+}
+
+.rating-stars-filled {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  color: #e3a008;
+}
+
+.rating-stars-filled-row {
+  width: max-content;
+}
+
+.rating-stars-value {
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
 .badge {
   display: inline-block;
   width: fit-content;

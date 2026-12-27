@@ -32,6 +32,7 @@ export interface BookSummary {
   authors: BookAuthorSummary[];
   series?: (SeriesSummary & { index?: number | null }) | null;
   coverUrl?: string | null;
+  rating?: number | null;
 }
 
 export interface CategorySummary {
@@ -100,7 +101,6 @@ export interface BookDetail extends BookSummary {
   tags: TagSummary[];
   readingStatus?: ReadingStatus | null;
   readingPercentage?: number | null;
-  rating?: number | null;
   ratingCount?: number | null;
   ratingSource?: string | null;
 }

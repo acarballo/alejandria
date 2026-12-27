@@ -39,6 +39,7 @@ export function toBookSummary(
         }
       : null,
     coverUrl: book.coverHash ? coverUrl(book.coverHash) : null,
+    rating: book.rating,
   };
 }
 
@@ -68,7 +69,6 @@ export function toBookDetail(
     })),
     readingStatus: null,
     readingPercentage: null,
-    rating: book.rating,
     ratingCount: book.ratingCount,
     ratingSource: book.ratingSource,
   };

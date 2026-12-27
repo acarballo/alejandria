@@ -11,6 +11,7 @@
   import { safeInternalPath } from '#lib/navigation.js';
   import { auth } from '#lib/stores/auth.svelte.js';
   import { languageLabel } from '#lib/language.js';
+  import RatingStars from './RatingStars.svelte';
   import CoverImage from './CoverImage.svelte';
   import StarIcon from './StarIcon.svelte';
 
@@ -267,6 +268,12 @@
       {/each}
     </p>
 
+    {#if book.rating != null}
+      <div class="book-rating">
+        <RatingStars rating={book.rating} size={18} />
+      </div>
+    {/if}
+
     {#if book.series}
       <p>
         <a class="series-badge" href={`/series/${book.series.id}`}>
@@ -376,15 +383,6 @@
         <div>
           <dt>Páginas</dt>
           <dd>{book.pageCount}</dd>
-        </div>
-      {/if}
-      {#if book.rating != null}
-        <div>
-          <dt>Puntuación</dt>
-          <dd>
-            {book.rating.toFixed(1)}{#if book.ratingCount != null}
-              · {book.ratingCount} valoraciones{/if}
-          </dd>
         </div>
       {/if}
       {#if book.isbn13}

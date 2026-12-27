@@ -2,6 +2,7 @@
   import { page } from '$app/state';
   import type { BookSummary } from '@alejandria/shared';
   import CoverImage from './CoverImage.svelte';
+  import RatingStars from './RatingStars.svelte';
 
   let {
     book,
@@ -77,6 +78,10 @@
         <a href={`/authors/${entry.author.id}`}>{entry.author.name}</a>
       {/each}
     </p>
+
+    {#if book.rating != null}
+      <RatingStars rating={book.rating} size={14} />
+    {/if}
 
     {#if book.series}
       <a class="series-badge" href={`/series/${book.series.id}`}>
