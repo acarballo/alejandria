@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type {
@@ -17,6 +17,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import IsbnLookupModal from '#lib/components/IsbnLookupModal.svelte';
   import { askConfirm } from '#lib/stores/confirm.svelte.js';
+  import { languageLabel, languageName } from '#lib/language.js';
 
   type Tab = 'authors' | 'books' | 'imports';
 
@@ -44,6 +45,8 @@
   let languageCheck = $state<LanguageCheckState | null>(null);
   let languageCheckError = $state<string | null>(null);
   let languageFixing = $state<string | null>(null);
+  let bookMessage = $state<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  let bookStatusEl = $state<HTMLElement | null>(null);
   let languagePollTimer: ReturnType<typeof setTimeout> | undefined;
 
   const authorCount = $derived(
@@ -96,6 +99,11 @@
 
   onDestroy(() => {
     if (languagePollTimer) clearTimeout(languagePollTimer);
+  });
+
+  $effect(() => {
+    if (!bookMessage) return;
+    void tick().then(() => bookStatusEl?.scrollIntoView({ block: 'nearest' }));
   });
 
   function updateUrl(nextTab: Tab, nextBookKind: BookIssueKind | null): void {
@@ -219,15 +227,16 @@
       item.suggestedLanguageSource === 'detected'
         ? 'detectado en el contenido'
         : 'declarado en el EPUB';
-    const current = item.language?.trim() || 'sin idioma';
+    const current = languageLabel(item.language);
+    const proposed = languageLabel(suggested);
 
     if (
       !(await askConfirm({
         title: 'Corregir idioma',
-        message: `¿Aplicar «${suggested}» a «${item.title}»?`,
+        message: `¿Aplicar ${proposed} a «${item.title}»?`,
         details: [
           `Idioma actual: ${current}`,
-          `Idioma propuesto (${source}): ${suggested}`,
+          `Idioma propuesto (${source}): ${proposed}`,
           'Se actualizará el idioma del libro y se regenerará metadata.opf.',
           'El EPUB no se modifica.',
         ],
@@ -238,12 +247,19 @@
     }
 
     languageFixing = item.id;
+    bookMessage = null;
     try {
       await curationApi.updateBook(item.id, { language: suggested });
-      success = `Idioma de «${item.title}» actualizado a ${suggested}.`;
+      bookMessage = {
+        kind: 'ok',
+        text: `Idioma de «${item.title}» actualizado a ${proposed}.`,
+      };
       await load();
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : 'No se pudo actualizar el idioma';
+      bookMessage = {
+        kind: 'error',
+        text: cause instanceof Error ? cause.message : 'No se pudo actualizar el idioma',
+      };
     } finally {
       languageFixing = null;
     }
@@ -419,6 +435,17 @@
       </div>
     </section>
 
+    {#if bookMessage}
+      <p
+        class={bookMessage.kind === 'ok' ? 'badge ok' : 'error'}
+        role={bookMessage.kind === 'ok' ? 'status' : 'alert'}
+        aria-live={bookMessage.kind === 'ok' ? 'polite' : undefined}
+        bind:this={bookStatusEl}
+      >
+        {bookMessage.text}
+      </p>
+    {/if}
+
     {#if bookGroups.length === 0}
       <p class="empty">Sin incidencias de libros.</p>
     {:else}
@@ -486,8 +513,8 @@
                     {languageFixing === item.id
                       ? 'Guardando…'
                       : item.suggestedLanguageSource === 'detected'
-                        ? `Usar detectado (${item.suggestedLanguage})`
-                        : `Usar EPUB (${item.suggestedLanguage})`}
+                        ? `Usar detectado (${languageName(item.suggestedLanguage)})`
+                        : `Usar EPUB (${languageName(item.suggestedLanguage)})`}
                   </button>
                 {/if}
               </li>

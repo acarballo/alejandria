@@ -47,6 +47,7 @@
   let importing = $state(false);
   let importError = $state<string | null>(null);
   let importWarnings = $state<string[]>([]);
+  let importApplied = $state(false);
 
   const detail = $derived(
     response?.details.find((entry) => entry.provider === selectedProvider) ?? null,
@@ -230,7 +231,18 @@
 
   function handleClose(): void {
     document.body.style.overflow = previousOverflow;
+    if (importApplied) {
+      importApplied = false;
+      onsaved?.();
+      return;
+    }
     onclose();
+  }
+
+  function handleCancel(event: Event): void {
+    event.preventDefault();
+    if (importing) return;
+    close();
   }
 
   function handleBackdrop(event: MouseEvent): void {
@@ -281,6 +293,7 @@
         provider: selectedProvider,
         fields: selectedKeys,
       });
+      importApplied = true;
       if (result.warnings.length > 0) {
         importWarnings = result.warnings;
       } else {
@@ -300,6 +313,7 @@
   class="tag-books-dialog metadata-import-dialog"
   aria-labelledby="metadata-import-title"
   onclose={handleClose}
+  oncancel={handleCancel}
   onclick={handleBackdrop}
 >
   <div class="tag-dialog-bar">

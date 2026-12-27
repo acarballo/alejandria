@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { page } from '$app/state';
   import type {
     AppSettings,
@@ -114,8 +114,16 @@
       await refreshRescan();
       await refreshNormalize();
       await refreshImportStatus();
+      await scrollToHash();
     })();
   });
+
+  async function scrollToHash(): Promise<void> {
+    const hash = page.url.hash;
+    if (!hash) return;
+    await tick();
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
+  }
 
   onDestroy(() => {
     if (pollTimer) clearTimeout(pollTimer);
@@ -723,6 +731,7 @@
         class="btn"
         type="button"
         onclick={applyNormalize}
+        title={normalizePlan ? undefined : 'Previsualiza primero para revisar los cambios'}
         disabled={normalize?.running ||
           normalizePreviewing ||
           !normalizePlan ||

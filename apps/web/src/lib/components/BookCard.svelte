@@ -49,7 +49,8 @@
   <a
     class="book-cover-link"
     href={bookHref}
-    aria-label={book.title}
+    aria-hidden="true"
+    tabindex="-1"
     aria-haspopup={onselect ? 'dialog' : undefined}
     use:openBook
   >
