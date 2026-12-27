@@ -10,6 +10,7 @@
   import { libraryApi } from '#lib/api/library.js';
   import { safeInternalPath } from '#lib/navigation.js';
   import { auth } from '#lib/stores/auth.svelte.js';
+  import { languageLabel } from '#lib/language.js';
   import CoverImage from './CoverImage.svelte';
   import StarIcon from './StarIcon.svelte';
 
@@ -223,9 +224,18 @@
       {/if}
 
       {#if variant === 'drawer'}
-        <a class="btn btn-ghost" href={`/books/${book.id}`} target="_blank" rel="noopener">
-          Abrir ficha completa
+        <a
+          class="btn btn-ghost"
+          href={`/books/${book.id}`}
+          target="_blank"
+          rel="noopener"
+          aria-label="Abrir ficha completa en una pestaña nueva"
+        >
+          Abrir ficha completa (nueva pestaña)
         </a>
+        {#if auth.isAdmin}
+          <a class="btn btn-ghost" href={`/admin/calidad/libros/${book.id}`}>Editar libro</a>
+        {/if}
       {/if}
     </div>
   </div>
@@ -235,7 +245,11 @@
       <a class="back" href={returnTo}>{backLabel}</a>
     {/if}
 
-    <h1>{book.title}</h1>
+    {#if variant === 'page'}
+      <h1>{book.title}</h1>
+    {:else}
+      <h2 class="detail-title">{book.title}</h2>
+    {/if}
     {#if book.subtitle}
       <p class="lead">{book.subtitle}</p>
     {/if}
@@ -355,7 +369,7 @@
       {#if book.language}
         <div>
           <dt>Idioma</dt>
-          <dd>{book.language}</dd>
+          <dd>{languageLabel(book.language)}</dd>
         </div>
       {/if}
       {#if book.pageCount}

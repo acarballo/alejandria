@@ -228,7 +228,10 @@
 
   <div class="tag-dialog-body isbn-dialog-body">
     {#if loading}
-      <p class="muted">Consultando proveedores…</p>
+      <p class="muted loading-state" role="status" aria-live="polite">
+        <span class="loading-spinner" aria-hidden="true"></span>
+        Consultando proveedores…
+      </p>
     {:else if error}
       <p class="error" role="alert">{error}</p>
       <div class="actions">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { SessionUser, UserRole } from '@alejandria/shared';
@@ -25,6 +25,7 @@
   let newPassword = $state('');
   let confirmPassword = $state('');
   let savingPassword = $state(false);
+  let passwordInput = $state<HTMLInputElement | null>(null);
 
   onMount(() => {
     if (page.url.searchParams.get('new') === '1') {
@@ -71,6 +72,10 @@
     confirmPassword = '';
     error = null;
     success = null;
+    void tick().then(() => {
+      passwordInput?.scrollIntoView({ block: 'center' });
+      passwordInput?.focus();
+    });
   }
 
   function closePassword() {
@@ -245,6 +250,7 @@
     <label>
       Nueva contraseña
       <input
+        bind:this={passwordInput}
         type="password"
         bind:value={newPassword}
         required
@@ -278,17 +284,17 @@
   </p>
 {:else}
   <div class="table-scroll">
-    <table class="table">
+    <table class="table users-table">
       <thead>
         <tr><th>Usuario</th><th>Email</th><th>Rol</th><th>Subida</th><th></th></tr>
       </thead>
       <tbody>
         {#each users as user (user.id)}
           <tr>
-            <td>{user.username}</td>
-            <td>{user.email}</td>
-            <td>{user.role === 'ADMIN' ? 'Administrador' : 'Lector'}</td>
-            <td>
+            <td data-label="Usuario">{user.username}</td>
+            <td data-label="Email">{user.email}</td>
+            <td data-label="Rol">{user.role === 'ADMIN' ? 'Administrador' : 'Lector'}</td>
+            <td data-label="Subida">
               <label class="switch-control">
                 <input
                   type="checkbox"
@@ -300,7 +306,7 @@
                 <span>{user.role === 'ADMIN' || user.canUpload ? 'Sí' : 'No'}</span>
               </label>
             </td>
-            <td>
+            <td data-label="Acciones">
               <div class="row-actions">
                 <button class="btn btn-ghost" onclick={() => openPassword(user)}>Contraseña</button>
                 {#if user.id !== auth.user?.id}

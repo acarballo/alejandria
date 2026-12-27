@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import type { AuthorSummaryWithCount, BookDetail, IsbnCandidate } from '@alejandria/shared';
   import { catalogApi } from '#lib/api/catalog.js';
   import { curationApi, type BookAuthorPayload } from '#lib/api/curation.js';
@@ -32,6 +32,7 @@
   let success = $state<string | null>(null);
   let isbnLookupOpen = $state(false);
   let metadataImportOpen = $state(false);
+  let statusEl = $state<HTMLElement | null>(null);
   let savingMeta = $state(false);
   let savingAuthors = $state(false);
 
@@ -53,6 +54,24 @@
   let newAuthorName = $state('');
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let nextKey = 0;
+
+  const savedIsbn = $derived(book?.isbn13?.trim() ?? '');
+  const formIsbn = $derived(isbn13.trim());
+  const metadataIsbnAvailable = $derived(Boolean(savedIsbn) && formIsbn === savedIsbn);
+  const metadataIsbnHint = $derived(
+    !savedIsbn
+      ? 'Guarda un ISBN para buscar metadatos.'
+      : formIsbn !== savedIsbn
+        ? 'Guarda el ISBN para buscar metadatos con el nuevo valor.'
+        : '',
+  );
+  const descriptionHasHtml = $derived(/<[a-z][^>]*>/i.test(description));
+
+  $effect(() => {
+    const message = success ?? error;
+    if (!message) return;
+    void tick().then(() => statusEl?.scrollIntoView({ block: 'nearest' }));
+  });
 
   onMount(() => {
     void load();
@@ -93,6 +112,7 @@
 
   async function handleMetadataImported(): Promise<void> {
     metadataImportOpen = false;
+    error = null;
     success = 'Metadatos importados.';
     await load();
     onsaved?.();
@@ -261,12 +281,14 @@
   }
 </script>
 
-{#if success}
-  <p class="badge ok" role="status" aria-live="polite">{success}</p>
-{/if}
-{#if error}
-  <p class="error" role="alert">{error}</p>
-{/if}
+<div class="form-status" bind:this={statusEl}>
+  {#if success}
+    <p class="badge ok" role="status" aria-live="polite">{success}</p>
+  {/if}
+  {#if error}
+    <p class="error" role="alert">{error}</p>
+  {/if}
+</div>
 
 {#if loading && !book}
   <p class="muted">Cargando…</p>
@@ -287,11 +309,18 @@
           <Icon name="search" size={14} />
           Buscar ISBN
         </button>
-        {#if book?.isbn13}
-          <button class="btn btn-ghost" type="button" onclick={() => (metadataImportOpen = true)}>
-            <Icon name="search" size={14} />
-            Buscar metadatos
-          </button>
+        <button
+          class="btn btn-ghost"
+          type="button"
+          onclick={() => (metadataImportOpen = true)}
+          disabled={!metadataIsbnAvailable}
+          title={metadataIsbnHint || undefined}
+        >
+          <Icon name="search" size={14} />
+          Buscar metadatos
+        </button>
+        {#if metadataIsbnHint}
+          <span class="isbn-metadata-hint muted">{metadataIsbnHint}</span>
         {/if}
       </div>
       <label>
@@ -306,6 +335,11 @@
       <label class="full">
         Descripción <textarea bind:value={description} rows="5"></textarea>
       </label>
+      {#if descriptionHasHtml}
+        <p class="muted form-hint full">
+          La descripción contiene HTML; se conservará tal cual al guardar.
+        </p>
+      {/if}
     </div>
 
     <div class="actions">
@@ -326,7 +360,11 @@
           {#if entry.authorId}
             <span>{entry.name}</span>
           {:else}
-            <input bind:value={entry.name} placeholder="Nombre del autor" />
+            <input
+              bind:value={entry.name}
+              placeholder="Nombre del autor"
+              aria-label="Nombre del autor"
+            />
           {/if}
 
           <select bind:value={entry.role} aria-label="Rol">

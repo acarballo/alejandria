@@ -1025,8 +1025,14 @@ textarea {
   min-width: 0;
 }
 
-.detail-body h1 {
+.detail-body h1,
+.detail-body .detail-title {
   margin: 0;
+}
+
+.detail-body .detail-title {
+  font-size: 1.6rem;
+  line-height: 1.2;
 }
 
 .back {
@@ -1537,10 +1543,35 @@ textarea {
 }
 
 .isbn-field-row {
+  grid-column: 1 / -1;
   display: flex;
   align-items: flex-end;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+.isbn-metadata-hint {
+  flex-basis: 100%;
+  font-size: 0.78rem;
+}
+
+.form-status {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.form-status:empty {
+  display: none;
+}
+
+.form-hint {
+  margin: -0.5rem 0 0;
+  font-size: 0.78rem;
+}
+
+.config-section-title > svg:first-child {
+  flex: 0 0 auto;
 }
 
 .isbn-field-row label {
@@ -2789,7 +2820,7 @@ textarea {
   }
 
   .book-drawer .detail-cover {
-    max-width: 220px;
+    max-width: none;
   }
 
   .drawer-body {
@@ -3696,5 +3727,67 @@ textarea {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .admin-section-tabs {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .users-table thead {
+    display: none;
+  }
+
+  .users-table,
+  .users-table tbody,
+  .users-table tr,
+  .users-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .users-table tr {
+    margin-bottom: 0.75rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--surface-2);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .users-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.35rem 0;
+    border-bottom: 0;
+    text-align: right;
+  }
+
+  .users-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .users-table td:last-child {
+    display: block;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--surface-2);
+  }
+
+  .users-table td:last-child::before {
+    display: block;
+    margin-bottom: 0.4rem;
+  }
+
+  .users-table .row-actions {
+    justify-content: flex-start;
   }
 }

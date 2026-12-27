@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type {
@@ -51,6 +51,9 @@
   let authorSearchTimer: ReturnType<typeof setTimeout> | undefined;
   let lastAuthor = '';
   let filtersOpen = $state(false);
+  let filterPanel = $state<HTMLElement | null>(null);
+  let filterCloseButton = $state<HTMLButtonElement | null>(null);
+  let resultsElement = $state<HTMLElement | null>(null);
 
   let requestToken = 0;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -60,15 +63,47 @@
     if (!filtersOpen) return;
 
     const previousOverflow = document.body.style.overflow;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = filterPanel;
+    const results = resultsElement;
     document.body.style.overflow = 'hidden';
+    results?.toggleAttribute('inert', true);
+
+    const focusableSelector =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const handleKeydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') filtersOpen = false;
+      if (event.key === 'Escape') {
+        filtersOpen = false;
+        return;
+      }
+      if (event.key !== 'Tab' || !panel) return;
+
+      const focusables = [...panel.querySelectorAll<HTMLElement>(focusableSelector)].filter(
+        (element) => element.tabIndex !== -1,
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', handleKeydown);
+    void tick().then(() => filterCloseButton?.focus());
 
     return () => {
       document.body.style.overflow = previousOverflow;
+      results?.removeAttribute('inert');
       window.removeEventListener('keydown', handleKeydown);
+      previousFocus?.focus();
     };
   });
 
@@ -300,14 +335,18 @@
 
   <aside
     id="filter-panel"
+    bind:this={filterPanel}
     class="filter-panel"
     class:open={filtersOpen}
+    role={filtersOpen ? 'dialog' : undefined}
+    aria-modal={filtersOpen ? 'true' : undefined}
     aria-label="Filtros avanzados"
   >
     <div class="filter-panel-head">
       <h2>Filtros avanzados</h2>
       <button
         class="icon-button filters-close"
+        bind:this={filterCloseButton}
         type="button"
         aria-label="Cerrar filtros"
         onclick={() => (filtersOpen = false)}
@@ -417,7 +456,7 @@
     </div>
   </aside>
 
-  <div class="explore-results">
+  <div class="explore-results" bind:this={resultsElement}>
     <div class="explore-toolbar">
       <div class="search-field">
         <Icon name="search" size={18} />
