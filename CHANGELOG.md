@@ -7,6 +7,39 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-27
+
+### Added
+
+- Puntuación con estrellas de 0 a 5 y nota numérica en la ficha (página y drawer)
+  y en las tarjetas de los listados. Si no hay puntuación no se muestran estrellas
+  ni espacio reservado; no se muestra el ambiguo conteo de valoraciones.
+- Comparativa de portadas en **Buscar metadatos**: resolución, peso, formato y
+  origen de la portada actual y de la propuesta, con aviso si solo existe una
+  variante limitada.
+- Visor accesible de portadas para comparar actual y proveedor, abrir la imagen
+  en tamaño original y gestionar foco, Escape y scroll.
+
+### Fixed
+
+- Importación de metadatos: Escape no cierra el modal mientras se importa y
+  cerrar con avisos recarga siempre el formulario para evitar sobrescribir
+  datos importados con valores obsoletos.
+- Feedback de guardado y corrección de idioma visible en móvil, con scroll al
+  mensaje y avisos locales.
+- Ficha en drawer móvil: botones legibles sin aplastarse contra la portada.
+- Ancla de **Normalizar estructura** con scroll correcto tras cargar la página.
+- **Buscar metadatos** queda deshabilitado con explicación si el ISBN del
+  formulario no está guardado; fila de ISBN alineada en escritorio.
+- Filtros de Explorar como diálogo móvil con foco atrapado, `aria-modal`,
+  fondo inerte y restauración de foco.
+- Usuarios en móvil como tarjetas legibles; el formulario de contraseña recibe
+  foco y se desplaza a la vista.
+- Sin pestañas duplicadas en Configuración móvil; códigos de idioma con nombres
+  legibles; aviso cuando la sinopsis contiene HTML.
+- Mejoras menores de accesibilidad: estado de carga de ISBN, primer enlace de
+  tarjeta sin parada duplicada, icono del aviso de Calidad de datos.
+
 ## [0.6.2] - 2026-12-25
 
 ### Added
