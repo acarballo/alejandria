@@ -3,11 +3,13 @@
   import type {
     BookDetail,
     BookMetadataDetailsResponse,
+    MetadataCoverInfo,
     MetadataDetailFields,
     MetadataImportField,
   } from '@alejandria/shared';
   import { curationApi } from '#lib/api/curation.js';
   import { askConfirm } from '#lib/stores/confirm.svelte.js';
+  import CoverViewer from './CoverViewer.svelte';
   import Icon from './Icon.svelte';
 
   const FIELDS: Array<{ key: MetadataImportField; label: string }> = [
@@ -48,6 +50,7 @@
   let importError = $state<string | null>(null);
   let importWarnings = $state<string[]>([]);
   let importApplied = $state(false);
+  let coverViewerOpen = $state(false);
 
   const detail = $derived(
     response?.details.find((entry) => entry.provider === selectedProvider) ?? null,
@@ -59,6 +62,36 @@
     (response?.providers ?? []).filter(
       (provider) => provider.status === 'error' || provider.status === 'unconfigured',
     ),
+  );
+  const currentCoverDisplay = $derived<MetadataCoverInfo | null>(
+    response?.currentCover ??
+      (book.coverUrl
+        ? {
+            url: book.coverUrl,
+            fullUrl: book.coverUrl,
+            width: null,
+            height: null,
+            bytes: null,
+            format: null,
+            limited: true,
+            error: null,
+          }
+        : null),
+  );
+  const providerCoverDisplay = $derived<MetadataCoverInfo | null>(
+    detail?.cover ??
+      (detail?.fields.coverUrl
+        ? {
+            url: detail.fields.coverUrl,
+            fullUrl: detail.fields.coverUrl,
+            width: null,
+            height: null,
+            bytes: null,
+            format: null,
+            limited: false,
+            error: null,
+          }
+        : null),
   );
 
   onMount(() => {
@@ -216,8 +249,28 @@
     }
   }
 
-  function currentCover(): string | null {
-    return book.coverUrl ?? null;
+  function formatBytes(bytes: number | null): string {
+    if (bytes == null || !Number.isFinite(bytes)) return '—';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let amount = bytes;
+    let unit = 0;
+    while (amount >= 1024 && unit < units.length - 1) {
+      amount /= 1024;
+      unit += 1;
+    }
+    return `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(amount)} ${units[unit]}`;
+  }
+
+  function coverDetails(info: MetadataCoverInfo | null): string {
+    if (!info) return 'Sin portada';
+    const parts = [
+      info.format ? info.format.toUpperCase() : null,
+      info.width != null && info.height != null ? `${info.width} × ${info.height} px` : null,
+      info.bytes != null ? formatBytes(info.bytes) : null,
+      info.limited ? 'Máximo disponible' : null,
+    ].filter((part): part is string => Boolean(part));
+    if (parts.length > 0) return parts.join(' · ');
+    return info.error ?? 'Sin datos de la imagen';
   }
 
   function toggleField(key: MetadataImportField, checked: boolean): void {
@@ -389,8 +442,26 @@
               </label>
               <div class="metadata-import-value">
                 <span class="metadata-import-label">Actual</span>
-                {#if field.key === 'coverUrl' && currentCover()}
-                  <img class="metadata-import-cover" src={currentCover()} alt="Portada actual" />
+                {#if field.key === 'coverUrl'}
+                  {#if currentCoverDisplay?.url}
+                    <button
+                      class="metadata-cover-button"
+                      type="button"
+                      aria-label="Ver portada actual en grande"
+                      onclick={() => (coverViewerOpen = true)}
+                    >
+                      <img
+                        class="metadata-import-cover"
+                        src={currentCoverDisplay.url}
+                        alt="Portada actual"
+                      />
+                    </button>
+                    <span class="metadata-cover-details">
+                      {coverDetails(currentCoverDisplay)}
+                    </span>
+                  {:else}
+                    <span class="muted">Sin portada</span>
+                  {/if}
                 {:else}
                   <span class="metadata-import-text">{currentText(field.key)}</span>
                 {/if}
@@ -399,12 +470,26 @@
                 <span class="metadata-import-label">Proveedor</span>
                 {#if !available}
                   <span class="muted">No disponible</span>
-                {:else if field.key === 'coverUrl' && detail?.fields.coverUrl}
-                  <img
-                    class="metadata-import-cover"
-                    src={detail.fields.coverUrl}
-                    alt="Portada propuesta"
-                  />
+                {:else if field.key === 'coverUrl'}
+                  {#if providerCoverDisplay?.url}
+                    <button
+                      class="metadata-cover-button"
+                      type="button"
+                      aria-label="Ver portada del proveedor en grande"
+                      onclick={() => (coverViewerOpen = true)}
+                    >
+                      <img
+                        class="metadata-import-cover"
+                        src={providerCoverDisplay.url}
+                        alt="Portada propuesta"
+                      />
+                    </button>
+                    <span class="metadata-cover-details">
+                      {coverDetails(providerCoverDisplay)}
+                    </span>
+                  {:else}
+                    <span class="muted">Sin portada</span>
+                  {/if}
                 {:else}
                   <span class="metadata-import-text">{proposedText(field.key)}</span>
                 {/if}
@@ -454,3 +539,11 @@
     </div>
   {/if}
 </dialog>
+
+{#if coverViewerOpen}
+  <CoverViewer
+    current={currentCoverDisplay}
+    provider={providerCoverDisplay}
+    onclose={() => (coverViewerOpen = false)}
+  />
+{/if}

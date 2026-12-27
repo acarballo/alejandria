@@ -421,6 +421,25 @@ export class CurationService {
     await this.regenerateSidecars(id);
   }
 
+  async getBookCoverFile(
+    id: string,
+    variant: 'full' | 'preview',
+  ): Promise<{ filePath: string; mimeType: string }> {
+    const book = await this.prisma.book.findUnique({
+      where: { id },
+      select: { id: true, filePath: true, coverHash: true },
+    });
+    if (!book) {
+      throw new NotFoundException('Libro no encontrado');
+    }
+
+    const cover = await this.storage.findBookCoverFile(book, variant);
+    if (!cover) {
+      throw new NotFoundException('El libro no tiene portada');
+    }
+    return { filePath: cover.path, mimeType: cover.mimeType };
+  }
+
   async importBookMetadata(
     id: string,
     dto: ImportBookMetadataDto,
@@ -628,6 +647,7 @@ export class CurationService {
       }
     }
 
+    this.metadataService.invalidateBook(id);
     return { bookId: id, appliedFields, warnings };
   }
 

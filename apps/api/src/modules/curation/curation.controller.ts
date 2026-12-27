@@ -1,4 +1,19 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
+import { createReadStream } from 'node:fs';
+import type { Response } from 'express';
 import type {
   AdminOverview,
   AuthorIssuesResponse,
@@ -72,6 +87,23 @@ export class CurationController {
     @Body() dto: ImportBookMetadataDto,
   ): Promise<BookMetadataImportResult> {
     return this.curationService.importBookMetadata(id, dto);
+  }
+
+  @Get('books/:id/cover')
+  async cover(
+    @Param('id') id: string,
+    @Query('variant') variant: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const cover = await this.curationService.getBookCoverFile(
+      id,
+      variant === 'preview' ? 'preview' : 'full',
+    );
+    res.set({
+      'Content-Type': cover.mimeType,
+      'Cache-Control': 'private, max-age=300',
+    });
+    return new StreamableFile(createReadStream(cover.filePath));
   }
 
   @Post('authors/:id/merge')
