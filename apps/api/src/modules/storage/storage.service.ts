@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { access, copyFile, mkdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { SettingsService } from '../settings/settings.service';
@@ -10,6 +10,22 @@ import { buildBookSegments, collisionSuffix, type BookSegments, type NamingInput
 export interface ReservedBook {
   segments: BookSegments;
   directory: string;
+}
+
+export interface BookCoverFile {
+  path: string;
+  mimeType: string;
+  limited: boolean;
+}
+
+export interface CoverImageInfo {
+  width: number | null;
+  height: number | null;
+  format: string | null;
+}
+
+export interface CoverFileInfo extends CoverImageInfo {
+  bytes: number | null;
 }
 
 @Injectable()
@@ -142,6 +158,58 @@ export class StorageService implements OnModuleInit {
       await copyFile(sourcePath, destinationPath);
       await unlink(sourcePath);
     }
+  }
+
+  async findBookCoverFile(
+    book: { filePath: string; coverHash: string | null },
+    variant: 'full' | 'preview' = 'full',
+  ): Promise<BookCoverFile | null> {
+    const directory = path.dirname(book.filePath);
+    const localCovers: BookCoverFile[] = [
+      { path: path.join(directory, 'cover.jpg'), mimeType: 'image/jpeg', limited: false },
+      { path: path.join(directory, 'cover.jpeg'), mimeType: 'image/jpeg', limited: false },
+      { path: path.join(directory, 'cover.png'), mimeType: 'image/png', limited: false },
+    ];
+    const variants: BookCoverFile[] = book.coverHash
+      ? [
+          {
+            path: path.join(this.coverDir, `${book.coverHash}-md.webp`),
+            mimeType: 'image/webp',
+            limited: true,
+          },
+          {
+            path: path.join(this.coverDir, `${book.coverHash}-sm.webp`),
+            mimeType: 'image/webp',
+            limited: true,
+          },
+        ]
+      : [];
+    const candidates =
+      variant === 'preview' ? [...variants, ...localCovers] : [...localCovers, ...variants];
+
+    for (const candidate of candidates) {
+      if (await this.pathExists(candidate.path)) return candidate;
+    }
+    return null;
+  }
+
+  async inspectCoverFile(filePath: string): Promise<CoverFileInfo> {
+    const [info, metadata] = await Promise.all([stat(filePath), sharp(filePath).metadata()]);
+    return {
+      width: metadata.width ?? null,
+      height: metadata.height ?? null,
+      format: metadata.format ?? null,
+      bytes: info.size,
+    };
+  }
+
+  async inspectImageBuffer(buffer: Buffer): Promise<CoverImageInfo> {
+    const metadata = await sharp(buffer).metadata();
+    return {
+      width: metadata.width ?? null,
+      height: metadata.height ?? null,
+      format: metadata.format ?? null,
+    };
   }
 
   async pathExists(target: string): Promise<boolean> {

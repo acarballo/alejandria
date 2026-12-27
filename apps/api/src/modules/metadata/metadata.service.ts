@@ -10,11 +10,13 @@ import type {
   IsbnCandidate,
   IsbnCandidateSource,
   IsbnCandidatesResponse,
+  MetadataCoverInfo,
   MetadataDetailResult,
   MetadataProviderInfo,
   MetadataProviderResult,
 } from '@alejandria/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
 import { normalizeIsbn13 } from './isbn';
 import { normalizeLanguage } from './normalize';
 import { candidateScore } from './ranking';
@@ -62,6 +64,7 @@ export class MetadataService implements OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly registry: MetadataProviderRegistry,
     private readonly metadataSettings: MetadataSettingsService,
+    private readonly storage: StorageService,
   ) {
     this.unsubscribeSettings = this.metadataSettings.onChange(() => {
       this.cache.clear();
@@ -147,7 +150,7 @@ export class MetadataService implements OnModuleDestroy {
 
     const book = await this.prisma.book.findUnique({
       where: { id: bookId },
-      select: { id: true, isbn13: true },
+      select: { id: true, isbn13: true, filePath: true, coverHash: true },
     });
     if (!book) {
       throw new NotFoundException('Libro no encontrado');
@@ -175,6 +178,18 @@ export class MetadataService implements OnModuleDestroy {
       });
     }
 
+    const detailsWithCovers = await Promise.all(
+      details.map(async (detail) => ({
+        ...detail,
+        cover: await this.inspectProviderCover(detail.fields.coverUrl ?? null),
+      })),
+    );
+    const currentCover = await this.inspectCurrentCover({
+      id: book.id,
+      filePath: book.filePath,
+      coverHash: book.coverHash,
+    });
+
     const response: BookMetadataDetailsResponse = {
       bookId: book.id,
       isbn13: isbn,
@@ -187,7 +202,8 @@ export class MetadataService implements OnModuleDestroy {
         count: answer.detail ? 1 : 0,
         error: answer.error ?? null,
       })),
-      details,
+      details: detailsWithCovers,
+      currentCover,
     };
 
     if (!answers.some((answer) => answer.status === 'error')) {
@@ -207,6 +223,92 @@ export class MetadataService implements OnModuleDestroy {
       throw new NotFoundException('No hay metadatos disponibles para ese proveedor');
     }
     return detail;
+  }
+
+  invalidateBook(bookId: string): void {
+    this.cache.delete(bookId);
+    this.detailCache.delete(bookId);
+  }
+
+  private async inspectCurrentCover(book: {
+    id: string;
+    filePath: string;
+    coverHash: string | null;
+  }): Promise<MetadataCoverInfo | null> {
+    const file = await this.storage.findBookCoverFile(book, 'full');
+    if (!file) return null;
+
+    const info: MetadataCoverInfo = {
+      url: `/api/admin/books/${book.id}/cover?variant=preview`,
+      fullUrl: `/api/admin/books/${book.id}/cover?variant=full`,
+      width: null,
+      height: null,
+      bytes: null,
+      format: null,
+      limited: file.limited,
+      error: null,
+    };
+
+    try {
+      const metadata = await this.storage.inspectCoverFile(file.path);
+      return { ...info, ...metadata };
+    } catch (error) {
+      return {
+        ...info,
+        limited: true,
+        error: error instanceof Error ? error.message : 'No se pudo inspeccionar la portada',
+      };
+    }
+  }
+
+  private async inspectProviderCover(coverUrl: string | null): Promise<MetadataCoverInfo | null> {
+    if (!coverUrl) return null;
+
+    const info: MetadataCoverInfo = {
+      url: coverUrl,
+      fullUrl: coverUrl,
+      width: null,
+      height: null,
+      bytes: null,
+      format: null,
+      limited: false,
+      error: null,
+    };
+
+    try {
+      const url = new URL(coverUrl);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        throw new Error('La URL de la portada no es válida');
+      }
+      const response = await fetch(url, {
+        headers: { 'User-Agent': 'Alejandria/0.1 (self-hosted library)' },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        throw new Error(`El proveedor respondió ${response.status}`);
+      }
+      const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+      if (contentType && !contentType.startsWith('image/')) {
+        throw new Error('La respuesta del proveedor no es una imagen');
+      }
+      const maxBytes = 10 * 1024 * 1024;
+      const contentLength = Number(response.headers.get('content-length') ?? 0);
+      if (contentLength > maxBytes) {
+        throw new Error('La portada supera el tamaño máximo permitido');
+      }
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length > maxBytes) {
+        throw new Error('La portada supera el tamaño máximo permitido');
+      }
+      const metadata = await this.storage.inspectImageBuffer(buffer);
+      return { ...info, ...metadata, bytes: buffer.length };
+    } catch (error) {
+      return {
+        ...info,
+        error: error instanceof Error ? error.message : 'No se pudo inspeccionar la portada',
+      };
+    }
   }
 
   listProviders(): MetadataProviderInfo[] {

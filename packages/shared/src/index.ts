@@ -419,12 +419,24 @@ export interface MetadataDetailFields {
   coverUrl?: string | null;
 }
 
+export interface MetadataCoverInfo {
+  url: string | null;
+  fullUrl: string | null;
+  width: number | null;
+  height: number | null;
+  bytes: number | null;
+  format: string | null;
+  limited: boolean;
+  error: string | null;
+}
+
 export interface MetadataDetailResult {
   provider: string;
   providerLabel: string;
   sourceUrl: string;
   isbn13: string;
   fields: MetadataDetailFields;
+  cover?: MetadataCoverInfo | null;
 }
 
 export interface BookMetadataDetailsResponse {
@@ -432,6 +444,7 @@ export interface BookMetadataDetailsResponse {
   isbn13: string;
   providers: MetadataProviderResult[];
   details: MetadataDetailResult[];
+  currentCover?: MetadataCoverInfo | null;
 }
 
 export interface BookMetadataImportRequest {
