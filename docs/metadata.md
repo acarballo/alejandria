@@ -59,6 +59,36 @@ La respuesta incluye:
 Un fallo de un proveedor no oculta los resultados de los demás. Los proveedores
 desactivados o sin token se omiten y se informa de su estado.
 
+## Puntuaciones
+
+Hardcover expone en `books` la media (`rating`, 0–5) y el número de valoraciones
+(`ratings_count`). Open Library obtiene la media y el conteo de
+`/works/{id}/ratings.json`.
+
+Las puntuaciones se guardan por proveedor en `BookRating`. Los campos
+`Book.rating`, `Book.ratingCount` y `Book.ratingSource` mantienen el valor
+agregado para la ficha y los listados:
+
+```text
+media = Σ(rating × votos) / Σ(votos)
+```
+
+Si una puntuación no tiene conteo usa peso 1; si hay varios proveedores con
+puntuación, `ratingSource` es `combined`.
+
+El refresco de puntuaciones es manual desde **Configuración → Mantenimiento**:
+
+```text
+POST /api/admin/books/ratings/refresh  { "limit": 20 }
+GET  /api/admin/books/ratings/state
+```
+
+`limit` admite de 1 a 100 libros; sin valor usa 20. Se procesan primero los
+libros con ISBN sin comprobar en Hardcover y después los de comprobación más
+antigua. El proceso no descarga portadas, evita ejecuciones simultáneas y pausa
+las peticiones para respetar el límite de Hardcover. Un libro sin puntuación
+conserva la que ya tuviera y queda marcado como comprobado.
+
 ## Añadir un proveedor
 
 1. Implementar `MetadataProvider` en `apps/api/src/modules/metadata/providers/`.

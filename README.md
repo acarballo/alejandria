@@ -205,12 +205,20 @@ API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
 - **Importar metadatos:** en libros con ISBN, **Buscar metadatos** consulta el
   detalle por ISBN y permite importar título, autores, serie, sinopsis, portada,
   puntuación y otros campos seleccionados uno a uno.
-- **Reasignación de autores**: añadir existentes o nuevos, cambiar rol y orden.
+- **Series:** el editor de metadatos autocompleta series existentes, permite
+  crear una nueva pendiente hasta guardar y avisa si se cambia el número de
+  serie.
+- **Reasignación de autores**: añadir existentes o nuevos con búsqueda, cambiar
+  rol y ordenar el autor principal.
+- **Puntuaciones:** combina las valoraciones de Open Library y Hardcover con una
+  media ponderada por votos; el refresco manual se lanza desde **Configuración →
+  Mantenimiento**.
 - Al guardar se **regeneran** `metadata.opf` y, si hay portada, `cover.jpg`.
 
 API: `GET /api/admin/issues/books`, `POST /api/admin/issues/languages/scan`,
 `GET /api/admin/issues/languages/state`, `GET /api/admin/books/:id/isbn-candidates`,
 `PATCH /api/admin/books/:id`, `PUT /api/admin/books/:id/authors`,
+`POST /api/admin/books/ratings/refresh`, `GET /api/admin/books/ratings/state`,
 `GET /api/admin/metadata/providers` y `PUT /api/admin/metadata/providers/:id`.
 
 La búsqueda de ISBN se ejecuta en el backend, con caché de 5 minutos. Open
