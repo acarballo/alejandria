@@ -24,6 +24,7 @@ import type {
   BookMetadataImportResult,
   IsbnCandidatesResponse,
   LanguageCheckState,
+  RatingRefreshState,
 } from '@alejandria/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurationService } from './curation.service';
@@ -33,7 +34,9 @@ import { UpdateBookAuthorsDto } from './dto/update-book-authors.dto';
 import { UpdateBookDto } from './dto/update-book.dto';
 import { MetadataService } from '../metadata/metadata.service';
 import { ImportBookMetadataDto } from './dto/import-book-metadata.dto';
+import { RefreshBookRatingsDto } from './dto/refresh-book-ratings.dto';
 import { LanguageCheckService } from './language-check.service';
+import { RatingRefreshService } from './rating-refresh.service';
 
 @Controller('admin')
 @Roles('ADMIN')
@@ -42,6 +45,7 @@ export class CurationController {
     private readonly curationService: CurationService,
     private readonly metadataService: MetadataService,
     private readonly languageCheck: LanguageCheckService,
+    private readonly ratingRefresh: RatingRefreshService,
   ) {}
 
   @Get('overview')
@@ -68,6 +72,17 @@ export class CurationController {
   @Get('issues/languages/state')
   languageState(): LanguageCheckState {
     return this.languageCheck.getState();
+  }
+
+  @Post('books/ratings/refresh')
+  @HttpCode(202)
+  refreshRatings(@Body() dto: RefreshBookRatingsDto): RatingRefreshState {
+    return this.ratingRefresh.start(dto.limit);
+  }
+
+  @Get('books/ratings/state')
+  ratingsState(): RatingRefreshState {
+    return this.ratingRefresh.getState();
   }
 
   @Get('books/:id/isbn-candidates')

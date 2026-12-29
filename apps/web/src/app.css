@@ -2148,6 +2148,18 @@ textarea {
   margin-top: 0.85rem;
 }
 
+.rating-limit-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.rating-limit-field input {
+  width: 5.5rem;
+}
+
 .normalize-loading,
 .loading-state {
   display: flex;

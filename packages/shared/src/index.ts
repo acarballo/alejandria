@@ -291,6 +291,19 @@ export interface LanguageCheckState {
   lastError: string | null;
 }
 
+export interface RatingRefreshState {
+  running: boolean;
+  total: number;
+  processed: number;
+  updated: number;
+  withoutRating: number;
+  failed: number;
+  errors: string[];
+  startedAt: string | null;
+  finishedAt: string | null;
+  lastError: string | null;
+}
+
 export interface AuthorIssueGroup {
   key: string;
   reason: 'variant' | 'combined';
