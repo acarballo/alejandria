@@ -7,6 +7,44 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-29
+
+### Added
+
+- Puntuaciones de Hardcover: la comparativa de metadatos lee `rating` y
+  `ratings_count`, los importa y los combina con Open Library mediante una media
+  ponderada por número de votos. Nueva tabla `BookRating` con migración
+  `20261229120000_book_ratings` y backfill de las puntuaciones existentes.
+- Refresco manual de puntuaciones en **Configuración → Mantenimiento**: revisa
+  entre 1 y 100 libros con ISBN (20 por defecto), prioriza los nunca comprobados
+  o con comprobación más antigua, respeta los límites de Hardcover y actualiza
+  el agregado ponderado.
+- Editor de libros: combobox accesible de series con búsqueda, opción de crear
+  una serie nueva pendiente hasta guardar, selección por `seriesId` y aviso al
+  cambiar una serie con número asignado.
+- Editor de autores: tarjetas con posición, rol y autor principal; reordenación
+  accesible, eliminación, combobox único para buscar o crear autores, validación
+  de duplicados y creación atómica al guardar.
+
+### Fixed
+
+- Visor de portadas: usa un `<dialog>` modal nativo en la top layer para quedar
+  por encima de **Buscar metadatos**, la ficha y el editor; Escape cierra solo el
+  visor, devuelve el foco a la portada y conserva el bloqueo de scroll del modal
+  padre.
+- Series: quitar la serie limpia también `seriesIndex` en el backend y la
+  búsqueda ordena primero coincidencias exactas y por prefijo.
+- Autores: un fallo al guardar ya no crea autores nuevos huérfanos fuera de la
+  transacción.
+
+### Changed
+
+- Endpoints administrativos nuevos:
+  `POST /api/admin/books/ratings/refresh` y
+  `GET /api/admin/books/ratings/state`.
+- `PATCH /api/admin/books/:id` acepta `seriesId` para asignar una serie
+  existente sin resolver por nombre.
+
 ## [0.6.3] - 2026-12-27
 
 ### Added
