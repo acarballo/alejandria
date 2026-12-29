@@ -24,9 +24,32 @@ export class SeriesService {
   async list(query: SearchPaginationQueryDto): Promise<Paginated<SeriesSummaryWithCount>> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 30;
-    const where: Prisma.SeriesWhereInput = query.search
-      ? { name: { contains: query.search.trim() } }
-      : {};
+    const search = query.search?.trim();
+    const where: Prisma.SeriesWhereInput = search ? { name: { contains: search } } : {};
+
+    if (search) {
+      const matches = await this.prisma.series.findMany({
+        where,
+        include: { _count: { select: { books: true } } },
+      });
+      const term = normalizeSeriesSearch(search);
+      const sorted = matches.sort((a, b) => {
+        const rankDiff = seriesSearchRank(a.name, term) - seriesSearchRank(b.name, term);
+        if (rankDiff !== 0) return rankDiff;
+        return (
+          (a.sortName ?? a.name).localeCompare(b.sortName ?? b.name, 'es', {
+            sensitivity: 'base',
+          }) || a.name.localeCompare(b.name, 'es', { sensitivity: 'base' })
+        );
+      });
+
+      return {
+        items: sorted.slice((page - 1) * limit, page * limit).map(toSeriesSummary),
+        total: sorted.length,
+        page,
+        limit,
+      };
+    }
 
     const [total, series] = await this.prisma.$transaction([
       this.prisma.series.count({ where }),
@@ -40,12 +63,7 @@ export class SeriesService {
     ]);
 
     return {
-      items: series.map((entry) => ({
-        id: entry.id,
-        name: entry.name,
-        sortName: entry.sortName,
-        bookCount: entry._count.books,
-      })),
+      items: series.map(toSeriesSummary),
       total,
       page,
       limit,
@@ -90,4 +108,34 @@ export class SeriesService {
       },
     };
   }
+}
+
+function normalizeSeriesSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function seriesSearchRank(name: string, term: string): number {
+  const normalized = normalizeSeriesSearch(name);
+  if (normalized === term) return 0;
+  if (normalized.startsWith(term)) return 1;
+  return 2;
+}
+
+function toSeriesSummary(entry: {
+  id: string;
+  name: string;
+  sortName: string | null;
+  _count: { books: number };
+}): SeriesSummaryWithCount {
+  return {
+    id: entry.id,
+    name: entry.name,
+    sortName: entry.sortName,
+    bookCount: entry._count.books,
+  };
 }

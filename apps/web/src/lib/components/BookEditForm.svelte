@@ -1,6 +1,11 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
-  import type { AuthorSummaryWithCount, BookDetail, IsbnCandidate } from '@alejandria/shared';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import type {
+    AuthorSummaryWithCount,
+    BookDetail,
+    IsbnCandidate,
+    SeriesSummaryWithCount,
+  } from '@alejandria/shared';
   import { catalogApi } from '#lib/api/catalog.js';
   import { curationApi, type BookAuthorPayload } from '#lib/api/curation.js';
   import Icon from '#lib/components/Icon.svelte';
@@ -16,6 +21,15 @@
     name: string;
     role: AuthorRole;
   }
+
+  interface SelectedSeries {
+    id: string;
+    name: string;
+    bookCount: number | null;
+  }
+
+  type SeriesOption =
+    { kind: 'existing'; series: SeriesSummaryWithCount } | { kind: 'create'; name: string };
 
   let { bookId, onsaved }: { bookId: string; onsaved?: () => void } = $props();
 
@@ -44,8 +58,20 @@
   let publisher = $state('');
   let publishedDate = $state('');
   let pageCount = $state<string | number>('');
-  let seriesName = $state('');
+  let selectedSeries = $state<SelectedSeries | null>(null);
+  let seriesEditing = $state(false);
+  let seriesDraft = $state('');
+  let seriesResults = $state<SeriesSummaryWithCount[]>([]);
+  let seriesLoading = $state(false);
+  let seriesError = $state<string | null>(null);
+  let seriesOpen = $state(false);
+  let seriesActiveIndex = $state(0);
+  let seriesAnnouncement = $state('');
   let seriesIndex = $state<string | number>('');
+  let seriesIndexNotice = $state<string | null>(null);
+  let seriesInput = $state<HTMLInputElement | null>(null);
+  let seriesSearchTimer: ReturnType<typeof setTimeout> | undefined;
+  let seriesSearchToken = 0;
   let description = $state('');
 
   let authors = $state<AuthorRow[]>([]);
@@ -66,6 +92,32 @@
         : '',
   );
   const descriptionHasHtml = $derived(/<[a-z][^>]*>/i.test(description));
+  const seriesTerm = $derived(seriesDraft.trim());
+  const normalizedSeriesDraft = $derived(normalizeSeriesKey(seriesTerm));
+  const exactSeriesMatch = $derived(
+    seriesTerm.length >= 2
+      ? (seriesResults.find((entry) => normalizeSeriesKey(entry.name) === normalizedSeriesDraft) ??
+          null)
+      : null,
+  );
+  const seriesOptions = $derived.by<SeriesOption[]>(() => {
+    const options: SeriesOption[] = seriesResults.map((series) => ({
+      kind: 'existing' as const,
+      series,
+    }));
+    if (seriesTerm.length >= 2 && !exactSeriesMatch) {
+      options.push({ kind: 'create', name: seriesTerm });
+    }
+    return options;
+  });
+  const hasSeriesTarget = $derived(Boolean(selectedSeries || seriesTerm));
+  const showSeriesInput = $derived(!selectedSeries || seriesEditing);
+  const pendingNewSeries = $derived(
+    !selectedSeries &&
+      Boolean(seriesTerm) &&
+      !exactSeriesMatch &&
+      normalizeSeriesKey(book?.series?.name ?? '') !== normalizedSeriesDraft,
+  );
 
   $effect(() => {
     const message = success ?? error;
@@ -75,6 +127,11 @@
 
   onMount(() => {
     void load();
+  });
+
+  onDestroy(() => {
+    if (searchTimer) clearTimeout(searchTimer);
+    if (seriesSearchTimer) clearTimeout(seriesSearchTimer);
   });
 
   async function load(): Promise<void> {
@@ -94,7 +151,18 @@
       publisher = detail.publisher ?? '';
       publishedDate = detail.publishedDate ? detail.publishedDate.slice(0, 10) : '';
       pageCount = detail.pageCount != null ? String(detail.pageCount) : '';
-      seriesName = detail.series?.name ?? '';
+      selectedSeries = detail.series
+        ? { id: detail.series.id, name: detail.series.name, bookCount: null }
+        : null;
+      seriesEditing = false;
+      seriesDraft = detail.series?.name ?? '';
+      seriesResults = [];
+      seriesLoading = false;
+      seriesError = null;
+      seriesOpen = false;
+      seriesActiveIndex = 0;
+      seriesAnnouncement = '';
+      seriesIndexNotice = null;
       seriesIndex = detail.series?.index != null ? String(detail.series.index) : '';
       description = detail.description ?? '';
       authors = detail.authors.map((entry) => ({
@@ -125,6 +193,224 @@
     success = `ISBN ${candidate.isbn13} seleccionado. Guarda los metadatos para aplicarlo.`;
   }
 
+  function normalizeSeriesKey(value: string): string {
+    return value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function closeSeriesList(): void {
+    seriesOpen = false;
+  }
+
+  function resetSeriesSearch(): void {
+    if (seriesSearchTimer) {
+      clearTimeout(seriesSearchTimer);
+      seriesSearchTimer = undefined;
+    }
+    seriesSearchToken += 1;
+    seriesResults = [];
+    seriesLoading = false;
+    seriesError = null;
+    seriesOpen = false;
+    seriesActiveIndex = 0;
+  }
+
+  function handleSeriesInput(): void {
+    if (selectedSeries && seriesDraft.trim() !== selectedSeries.name) {
+      selectedSeries = null;
+      seriesEditing = false;
+    }
+    seriesIndexNotice = null;
+
+    if (seriesSearchTimer) {
+      clearTimeout(seriesSearchTimer);
+      seriesSearchTimer = undefined;
+    }
+
+    seriesSearchToken += 1;
+    const token = seriesSearchToken;
+    const term = seriesDraft.trim();
+    seriesError = null;
+    seriesOpen = true;
+    seriesActiveIndex = 0;
+
+    if (term.length < 2) {
+      seriesResults = [];
+      seriesLoading = false;
+      return;
+    }
+
+    seriesLoading = true;
+    seriesSearchTimer = setTimeout(() => {
+      void catalogApi
+        .series({ search: term, limit: 10 })
+        .then((result) => {
+          if (token !== seriesSearchToken) return;
+          seriesResults = result.items;
+          seriesLoading = false;
+          seriesActiveIndex = 0;
+          seriesAnnouncement =
+            result.items.length === 0
+              ? `Sin resultados para «${term}».`
+              : `${result.items.length} ${result.items.length === 1 ? 'serie encontrada' : 'series encontradas'}.`;
+        })
+        .catch(() => {
+          if (token !== seriesSearchToken) return;
+          seriesResults = [];
+          seriesLoading = false;
+          seriesError = 'No se pudieron buscar series. Puedes reintentar o crear una nueva.';
+          seriesAnnouncement = 'Error al buscar series.';
+        });
+    }, 300);
+  }
+
+  function handleSeriesFocus(): void {
+    if (seriesTerm.length >= 2) {
+      seriesOpen = true;
+      if (!seriesLoading && !seriesError && seriesResults.length === 0) {
+        handleSeriesInput();
+      }
+    }
+  }
+
+  function handleSeriesKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      if (seriesOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeSeriesList();
+      }
+      return;
+    }
+
+    if (event.key === 'Tab') {
+      closeSeriesList();
+      return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!seriesOpen) {
+        if (seriesTerm.length >= 2) {
+          event.preventDefault();
+          seriesOpen = true;
+        }
+        return;
+      }
+      event.preventDefault();
+      if (seriesOptions.length === 0) return;
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      seriesActiveIndex =
+        (seriesActiveIndex + direction + seriesOptions.length) % seriesOptions.length;
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      if (seriesOpen) {
+        event.preventDefault();
+        const option = seriesOptions[seriesActiveIndex];
+        if (option) chooseSeriesOption(option);
+        return;
+      }
+      if (seriesTerm.length >= 2 && !selectedSeries) {
+        event.preventDefault();
+        seriesOpen = true;
+        if (!seriesLoading && !seriesError && seriesResults.length === 0) {
+          handleSeriesInput();
+        }
+      }
+    }
+  }
+
+  function chooseSeriesOption(option: SeriesOption): void {
+    if (option.kind === 'existing') {
+      selectExistingSeries(option.series);
+    } else {
+      selectNewSeries(option.name);
+    }
+  }
+
+  function setSeriesIndexNotice(previousName: string | null, nextName: string): void {
+    const hasIndex =
+      seriesIndex !== '' &&
+      seriesIndex != null &&
+      Number.isFinite(typeof seriesIndex === 'number' ? seriesIndex : Number(seriesIndex));
+    if (
+      previousName &&
+      normalizeSeriesKey(previousName) !== normalizeSeriesKey(nextName) &&
+      hasIndex
+    ) {
+      seriesIndexNotice = `Revisa el Nº: estaba en «${previousName}».`;
+    } else {
+      seriesIndexNotice = null;
+    }
+  }
+
+  function selectExistingSeries(series: SeriesSummaryWithCount): void {
+    const previousName = selectedSeries?.name ?? book?.series?.name ?? null;
+    selectedSeries = { id: series.id, name: series.name, bookCount: series.bookCount };
+    seriesEditing = false;
+    seriesDraft = series.name;
+    resetSeriesSearch();
+    setSeriesIndexNotice(previousName, series.name);
+    seriesAnnouncement = `Serie «${series.name}» seleccionada.`;
+  }
+
+  function selectNewSeries(name: string): void {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const previousName = selectedSeries?.name ?? book?.series?.name ?? null;
+    selectedSeries = null;
+    seriesEditing = false;
+    seriesDraft = trimmed;
+    resetSeriesSearch();
+    setSeriesIndexNotice(previousName, trimmed);
+    seriesAnnouncement = `Se creará «${trimmed}» al guardar.`;
+  }
+
+  function startEditingSeries(): void {
+    if (!selectedSeries) return;
+    seriesEditing = true;
+    seriesDraft = selectedSeries.name;
+    resetSeriesSearch();
+    seriesIndexNotice = null;
+    void tick().then(() => seriesInput?.focus());
+  }
+
+  function clearSeries(): void {
+    const hadSeries = Boolean(selectedSeries || seriesTerm);
+    const hadIndex = seriesIndex !== '' && seriesIndex != null;
+    selectedSeries = null;
+    seriesEditing = false;
+    seriesDraft = '';
+    resetSeriesSearch();
+    if (hadSeries) {
+      seriesIndex = '';
+      seriesIndexNotice = hadIndex
+        ? 'Se quitará también el Nº de serie al guardar.'
+        : 'Al guardar se quitará la serie del libro.';
+    } else {
+      seriesIndexNotice = null;
+    }
+    seriesAnnouncement = 'Serie quitada.';
+  }
+
+  function seriesPayload(): { seriesId: string | null; seriesName: string | null } {
+    if (selectedSeries) {
+      return { seriesId: selectedSeries.id, seriesName: null };
+    }
+    if (!seriesTerm) {
+      return { seriesId: null, seriesName: null };
+    }
+    if (exactSeriesMatch) {
+      return { seriesId: exactSeriesMatch.id, seriesName: null };
+    }
+    return { seriesId: null, seriesName: seriesTerm };
+  }
+
   async function saveMetadata(event: SubmitEvent): Promise<void> {
     event.preventDefault();
 
@@ -141,16 +427,23 @@
       return;
     }
 
+    const details = [
+      'Se sobrescribirá metadata.opf en la carpeta del libro.',
+      'Si falta cover.jpg, puede generarse desde la portada guardada.',
+      'El EPUB y la carpeta no se modifican.',
+      'Cambiar el título no renombra la carpeta.',
+    ];
+    if (pendingNewSeries) {
+      details.push(`Se creará la serie «${seriesTerm}».`);
+    } else if (!selectedSeries && !seriesTerm && book?.series) {
+      details.push('Se quitará la serie actual y su Nº de serie.');
+    }
+
     if (
       !(await askConfirm({
         title: 'Guardar metadatos',
         message: 'Se actualizará la ficha del libro y se regenerarán sus sidecars.',
-        details: [
-          'Se sobrescribirá metadata.opf en la carpeta del libro.',
-          'Si falta cover.jpg, puede generarse desde la portada guardada.',
-          'El EPUB y la carpeta no se modifican.',
-          'Cambiar el título no renombra la carpeta.',
-        ],
+        details,
         confirmLabel: 'Guardar metadatos',
       }))
     ) {
@@ -160,6 +453,7 @@
     savingMeta = true;
 
     try {
+      const series = seriesPayload();
       await curationApi.updateBook(bookId, {
         title: title.trim(),
         subtitle: subtitle.trim() || null,
@@ -169,7 +463,8 @@
         publisher: publisher.trim() || null,
         publishedDate: publishedDate || null,
         pageCount: pages,
-        seriesName: seriesName.trim() || null,
+        seriesId: series.seriesId,
+        seriesName: series.seriesName,
         seriesIndex: index,
         description: description.trim() || null,
       });
@@ -330,8 +625,145 @@
       <label>Editorial <input bind:value={publisher} /></label>
       <label>Fecha <input type="date" bind:value={publishedDate} /></label>
       <label>Páginas <input type="number" min="0" bind:value={pageCount} /></label>
-      <label>Serie <input bind:value={seriesName} /></label>
-      <label>Nº serie <input type="number" step="0.01" bind:value={seriesIndex} /></label>
+      <div class="series-field">
+        <span class="field-label" id="series-label">Serie</span>
+        {#if selectedSeries && !seriesEditing}
+          <div class="series-selected">
+            <div class="series-selected-copy">
+              <strong>{selectedSeries.name}</strong>
+              <span class="muted">
+                {selectedSeries.bookCount != null
+                  ? `${selectedSeries.bookCount} ${selectedSeries.bookCount === 1 ? 'libro' : 'libros'}`
+                  : 'Serie existente'}
+              </span>
+            </div>
+            <div class="series-selected-actions">
+              <button class="chip" type="button" onclick={startEditingSeries}>Cambiar</button>
+              <button class="chip chip-clear" type="button" onclick={clearSeries}>Quitar</button>
+            </div>
+          </div>
+        {:else}
+          <div class="series-combobox">
+            <div class="series-combobox-control">
+              <input
+                bind:this={seriesInput}
+                bind:value={seriesDraft}
+                oninput={handleSeriesInput}
+                onfocus={handleSeriesFocus}
+                onblur={closeSeriesList}
+                onkeydown={handleSeriesKeydown}
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={seriesOpen}
+                aria-controls={seriesOpen ? 'series-listbox' : undefined}
+                aria-activedescendant={seriesOpen &&
+                !seriesLoading &&
+                !seriesError &&
+                seriesOptions.length > 0
+                  ? `series-option-${seriesActiveIndex}`
+                  : undefined}
+                aria-labelledby="series-label"
+                placeholder="Buscar o escribir una serie…"
+                autocomplete="off"
+              />
+              {#if seriesDraft.trim()}
+                <button class="chip chip-clear" type="button" onclick={clearSeries}>Quitar</button>
+              {/if}
+            </div>
+
+            {#if seriesTerm}
+              <p class="series-hint muted">
+                {#if pendingNewSeries}
+                  <span class="badge">Nueva</span>
+                  Se creará «{seriesTerm}» al guardar.
+                {:else if exactSeriesMatch}
+                  Se usará la serie existente «{exactSeriesMatch.name}».
+                {:else if seriesTerm.length < 2}
+                  Escribe al menos 2 letras para buscar.
+                {:else}
+                  Elige una serie existente o crea «{seriesTerm}».
+                {/if}
+              </p>
+            {:else}
+              <p class="series-hint muted">
+                Escribe al menos 2 letras para buscar una serie existente o crear una nueva.
+              </p>
+            {/if}
+
+            {#if seriesOpen}
+              <div class="series-combobox-popover">
+                {#if seriesLoading}
+                  <p class="muted series-status" role="status" aria-live="polite">
+                    <span class="loading-spinner" aria-hidden="true"></span>
+                    Buscando…
+                  </p>
+                {:else if seriesError}
+                  <p class="error" role="alert">{seriesError}</p>
+                  <button
+                    class="btn btn-ghost"
+                    type="button"
+                    onmousedown={(event) => event.preventDefault()}
+                    onclick={handleSeriesInput}
+                  >
+                    Reintentar
+                  </button>
+                  {#if seriesTerm.length >= 2}
+                    <button
+                      class="btn btn-ghost"
+                      type="button"
+                      onmousedown={(event) => event.preventDefault()}
+                      onclick={() => selectNewSeries(seriesTerm)}
+                    >
+                      Crear «{seriesTerm}»
+                    </button>
+                  {/if}
+                {:else if seriesTerm.length > 0 && seriesTerm.length < 2}
+                  <p class="muted series-status">Escribe al menos 2 letras.</p>
+                {:else}
+                  <div id="series-listbox" role="listbox" aria-label="Series" class="series-list">
+                    {#if seriesOptions.length === 0}
+                      <p class="muted series-status">Sin resultados para «{seriesTerm}».</p>
+                    {:else}
+                      {#each seriesOptions as option, index (option.kind === 'existing' ? `s-${option.series.id}` : `new-${option.name}`)}
+                        <button
+                          type="button"
+                          id={`series-option-${index}`}
+                          role="option"
+                          aria-selected={seriesActiveIndex === index}
+                          class="series-option"
+                          class:active={seriesActiveIndex === index}
+                          class:series-option-create={option.kind === 'create'}
+                          onmousedown={(event) => event.preventDefault()}
+                          onclick={() => chooseSeriesOption(option)}
+                        >
+                          {#if option.kind === 'existing'}
+                            <span class="series-option-name">{option.series.name}</span>
+                            <span class="muted">
+                              {option.series.bookCount}
+                              {option.series.bookCount === 1 ? 'libro' : 'libros'}
+                            </span>
+                          {:else}
+                            <span class="series-option-name">Crear «{option.name}»</span>
+                          {/if}
+                        </button>
+                      {/each}
+                    {/if}
+                  </div>
+                {/if}
+              </div>
+            {/if}
+          </div>
+        {/if}
+
+        <p class="sr-only" aria-live="polite">{seriesAnnouncement}</p>
+        {#if seriesIndexNotice}
+          <p class="series-index-notice" role="status" aria-live="polite">{seriesIndexNotice}</p>
+        {/if}
+      </div>
+      <label>
+        Nº serie
+        <input type="number" step="0.01" bind:value={seriesIndex} disabled={!hasSeriesTarget} />
+      </label>
       <label class="full">
         Descripción <textarea bind:value={description} rows="5"></textarea>
       </label>
