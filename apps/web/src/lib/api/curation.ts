@@ -21,6 +21,7 @@ export interface BookUpdatePayload {
   publishedDate?: string | null;
   description?: string | null;
   pageCount?: number | null;
+  seriesId?: string | null;
   seriesName?: string | null;
   seriesIndex?: number | null;
 }

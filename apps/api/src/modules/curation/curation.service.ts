@@ -403,17 +403,32 @@ export class CurationService {
       }
     }
 
-    if (dto.seriesName !== undefined) {
+    let seriesDisconnected = false;
+
+    if (dto.seriesId !== undefined || dto.seriesName !== undefined) {
+      const seriesId = clean(dto.seriesId);
       const name = clean(dto.seriesName);
-      if (name) {
+
+      if (seriesId) {
+        const series = await this.prisma.series.findUnique({
+          where: { id: seriesId },
+          select: { id: true },
+        });
+        if (!series) {
+          throw new NotFoundException('Serie no encontrada');
+        }
+        data.series = { connect: { id: series.id } };
+      } else if (name) {
         const series = await this.resolveOrCreateSeries(name);
         data.series = { connect: { id: series.id } };
       } else {
         data.series = { disconnect: true };
         data.seriesIndex = null;
+        seriesDisconnected = true;
       }
     }
-    if (dto.seriesIndex !== undefined) {
+
+    if (!seriesDisconnected && dto.seriesIndex !== undefined) {
       data.seriesIndex = dto.seriesIndex ?? null;
     }
 

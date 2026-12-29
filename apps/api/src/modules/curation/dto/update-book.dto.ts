@@ -44,6 +44,10 @@ export class UpdateBookDto {
 
   @IsOptional()
   @IsString()
+  seriesId?: string | null;
+
+  @IsOptional()
+  @IsString()
   seriesName?: string | null;
 
   @IsOptional()
