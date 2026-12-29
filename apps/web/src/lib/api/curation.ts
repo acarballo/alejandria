@@ -8,6 +8,7 @@ import type {
   BookMetadataImportResult,
   IsbnCandidatesResponse,
   LanguageCheckState,
+  RatingRefreshState,
 } from '@alejandria/shared';
 import { apiFetch } from './client';
 
@@ -40,6 +41,13 @@ export const curationApi = {
   scanLanguages: () =>
     apiFetch<LanguageCheckState>('/admin/issues/languages/scan', {
       method: 'POST',
+    }),
+  ratingRefreshState: () => apiFetch<RatingRefreshState>('/admin/books/ratings/state'),
+  refreshRatings: (limit: number) =>
+    apiFetch<RatingRefreshState>('/admin/books/ratings/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ limit }),
     }),
   isbnCandidates: (bookId: string) =>
     apiFetch<IsbnCandidatesResponse>(`/admin/books/${bookId}/isbn-candidates`),

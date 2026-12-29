@@ -35,6 +35,8 @@ const BOOKS_QUERY = `
       release_date
       pages
       description
+      rating
+      ratings_count
       image {
         url
       }
@@ -88,6 +90,8 @@ interface HardcoverBook {
   release_date?: string | null;
   pages?: number | null;
   description?: string | null;
+  rating?: number | string | null;
+  ratings_count?: number | null;
   image?: { url?: string | null } | null;
   contributions?: Array<{
     contribution?: string | null;
@@ -284,8 +288,13 @@ export class HardcoverProvider implements MetadataProvider {
           edition.language?.code3 ?? edition.language?.code2 ?? null,
         ),
         description: book.description?.trim() || null,
-        rating: null,
-        ratingCount: null,
+        rating: validRating(book.rating),
+        ratingCount:
+          book.ratings_count != null &&
+          Number.isInteger(book.ratings_count) &&
+          book.ratings_count >= 0
+            ? book.ratings_count
+            : null,
         coverUrl: edition.image?.url ?? book.image?.url ?? null,
       };
     }
@@ -375,6 +384,13 @@ function editionIsbns(edition: HardcoverEdition): EditionIsbn[] {
   }
 
   return sources;
+}
+
+function validRating(value: number | string | null | undefined): number | null {
+  if (value == null) return null;
+  const numeric = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(numeric) || numeric < 0 || numeric > 5) return null;
+  return numeric;
 }
 
 function toIsoDate(value: string | null): string | null {

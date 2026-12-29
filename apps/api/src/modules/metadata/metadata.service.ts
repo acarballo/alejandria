@@ -230,6 +230,38 @@ export class MetadataService implements OnModuleDestroy {
     this.detailCache.delete(bookId);
   }
 
+  assertProviderAvailable(providerId: string): void {
+    const provider = this.registry.get(providerId);
+    if (!provider) {
+      throw new BadRequestException('Proveedor de metadatos no encontrado');
+    }
+    const config = this.metadataSettings.getConfig(provider.id, provider.defaultEnabled);
+    if (!config.enabled) {
+      throw new BadRequestException(`${provider.label} no está habilitado.`);
+    }
+    if (!provider.isConfigured(config)) {
+      throw new BadRequestException(`${provider.label} no está configurado.`);
+    }
+  }
+
+  async findProviderDetailByIsbn(
+    providerId: string,
+    isbn13: string,
+  ): Promise<ProviderMetadataDetail | null> {
+    const provider = this.registry.get(providerId);
+    if (!provider?.findDetailsByIsbn) return null;
+    const config = this.metadataSettings.getConfig(provider.id, provider.defaultEnabled);
+    if (!config.enabled) {
+      throw new BadRequestException(`${provider.label} no está habilitado.`);
+    }
+    if (!provider.isConfigured(config)) {
+      throw new BadRequestException(`${provider.label} no está configurado.`);
+    }
+    const isbn = normalizeIsbn13(isbn13);
+    if (!isbn) return null;
+    return withTimeout(provider.findDetailsByIsbn(isbn, config), PROVIDER_TIMEOUT_MS);
+  }
+
   private async inspectCurrentCover(book: {
     id: string;
     filePath: string;

@@ -152,11 +152,27 @@ model Book {
   tags          BookTag[]
   shelves       ShelfBook[]
   readingStates ReadingState[]
+  ratings       BookRating[]
 
   @@index([seriesId])
   @@index([title])
   @@index([addedById])
   @@map("books")
+}
+
+model BookRating {
+  bookId       String    @map("book_id")
+  provider     String    @db.VarChar(64)
+  rating       Float?
+  ratingsCount Int?      @map("ratings_count")
+  checkedAt    DateTime? @map("checked_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, provider])
+  @@index([provider, checkedAt])
+  @@map("book_ratings")
 }
 
 model BookAuthor {

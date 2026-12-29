@@ -34,6 +34,7 @@ import { normalizeStoredLanguage } from '../books/language';
 import { MetadataService } from '../metadata/metadata.service';
 import { describeLanguageIssue, suggestLanguageCorrection } from './language-issue';
 import { ImportBookMetadataDto } from './dto/import-book-metadata.dto';
+import { BookRatingService } from './book-rating.service';
 
 const COMBINED_PATTERN = /\s(?:y|e|and|&)\s|&/i;
 
@@ -71,6 +72,7 @@ export class CurationService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly metadataService: MetadataService,
+    private readonly bookRatings: BookRatingService,
   ) {}
 
   async overview(): Promise<AdminOverview> {
@@ -474,6 +476,9 @@ export class CurationService {
     const data: Prisma.BookUpdateInput = {};
     let authorsToApply: string[] | null = null;
     let coverUrl: string | null = null;
+    let ratingValue: number | null | undefined;
+    let ratingCountValue: number | null | undefined;
+    const ratingFields: MetadataImportField[] = [];
 
     for (const field of dto.fields) {
       switch (field) {
@@ -591,23 +596,30 @@ export class CurationService {
           break;
         }
         case 'rating': {
-          if (fields.rating == null || !Number.isFinite(fields.rating)) {
-            warnings.push('El proveedor no proporcionó puntuación.');
+          if (
+            fields.rating == null ||
+            !Number.isFinite(fields.rating) ||
+            fields.rating < 0 ||
+            fields.rating > 5
+          ) {
+            warnings.push('El proveedor no proporcionó una puntuación válida.');
             break;
           }
-          data.rating = fields.rating;
-          data.ratingSource = dto.provider;
-          appliedFields.push(field);
+          ratingValue = fields.rating;
+          ratingFields.push(field);
           break;
         }
         case 'ratingCount': {
-          if (fields.ratingCount == null || fields.ratingCount < 0) {
+          if (
+            fields.ratingCount == null ||
+            !Number.isFinite(fields.ratingCount) ||
+            fields.ratingCount < 0
+          ) {
             warnings.push('El proveedor no proporcionó número de valoraciones.');
             break;
           }
-          data.ratingCount = Math.trunc(fields.ratingCount);
-          data.ratingSource = dto.provider;
-          appliedFields.push(field);
+          ratingCountValue = Math.trunc(fields.ratingCount);
+          ratingFields.push(field);
           break;
         }
         case 'coverUrl': {
@@ -622,6 +634,26 @@ export class CurationService {
 
     if (Object.keys(data).length > 0) {
       await this.prisma.book.update({ where: { id }, data });
+    }
+
+    let ratingApplied = false;
+    if (ratingFields.length > 0) {
+      try {
+        const existing = await this.prisma.bookRating.findUnique({
+          where: { bookId_provider: { bookId: id, provider: dto.provider } },
+        });
+        await this.bookRatings.applyProviderRating({
+          bookId: id,
+          provider: dto.provider,
+          rating: ratingValue !== undefined ? ratingValue : (existing?.rating ?? null),
+          ratingsCount:
+            ratingCountValue !== undefined ? ratingCountValue : (existing?.ratingsCount ?? null),
+        });
+        appliedFields.push(...ratingFields);
+        ratingApplied = true;
+      } catch (error) {
+        warnings.push(`No se pudo actualizar la puntuación: ${messageOf(error)}`);
+      }
     }
 
     let coverApplied = false;
@@ -654,7 +686,7 @@ export class CurationService {
       }
     }
 
-    if (!authorsApplied && (Object.keys(data).length > 0 || coverApplied)) {
+    if (!authorsApplied && (Object.keys(data).length > 0 || ratingApplied || coverApplied)) {
       try {
         await this.regenerateSidecars(id);
       } catch (error) {

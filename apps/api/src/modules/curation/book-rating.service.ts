@@ -1,0 +1,103 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+
+export interface ProviderRatingInput {
+  bookId: string;
+  provider: string;
+  rating: number | null;
+  ratingsCount: number | null;
+  checkedAt?: Date | null;
+}
+
+@Injectable()
+export class BookRatingService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async applyProviderRating(input: ProviderRatingInput): Promise<void> {
+    const rating = normalizeRating(input.rating);
+    const ratingsCount = normalizeCount(input.ratingsCount);
+    const checkedAt = input.checkedAt === undefined ? new Date() : input.checkedAt;
+    const provider = input.provider.trim().slice(0, 64);
+    if (!provider) return;
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.bookRating.upsert({
+        where: { bookId_provider: { bookId: input.bookId, provider } },
+        update: { rating, ratingsCount, checkedAt },
+        create: {
+          bookId: input.bookId,
+          provider,
+          rating,
+          ratingsCount,
+          checkedAt,
+        },
+      });
+      await this.recomputeWith(tx, input.bookId);
+    });
+  }
+
+  async markProviderChecked(
+    bookId: string,
+    provider: string,
+    checkedAt: Date = new Date(),
+  ): Promise<void> {
+    const normalizedProvider = provider.trim().slice(0, 64);
+    if (!normalizedProvider) return;
+
+    await this.prisma.bookRating.upsert({
+      where: { bookId_provider: { bookId, provider: normalizedProvider } },
+      update: { checkedAt },
+      create: {
+        bookId,
+        provider: normalizedProvider,
+        rating: null,
+        ratingsCount: null,
+        checkedAt,
+      },
+    });
+  }
+
+  private async recomputeWith(tx: Prisma.TransactionClient, bookId: string): Promise<void> {
+    const rows = await tx.bookRating.findMany({
+      where: { bookId, rating: { not: null } },
+      orderBy: { provider: 'asc' },
+    });
+
+    let weightedSum = 0;
+    let totalWeight = 0;
+    let totalCount = 0;
+    const providers: string[] = [];
+
+    for (const row of rows) {
+      const rating = normalizeRating(row.rating);
+      if (rating == null) continue;
+      const count = normalizeCount(row.ratingsCount) ?? 0;
+      const weight = count > 0 ? count : 1;
+      weightedSum += rating * weight;
+      totalWeight += weight;
+      totalCount += count;
+      providers.push(row.provider);
+    }
+
+    const rating = totalWeight > 0 ? Math.round((weightedSum / totalWeight) * 100) / 100 : null;
+    const ratingsCount = totalCount > 0 ? totalCount : null;
+    const ratingSource =
+      providers.length === 0 ? null : providers.length === 1 ? providers[0] : 'combined';
+
+    await tx.book.update({
+      where: { id: bookId },
+      data: { rating, ratingCount: ratingsCount, ratingSource },
+    });
+  }
+}
+
+function normalizeRating(value: number | null | undefined): number | null {
+  if (value == null || !Number.isFinite(value) || value < 0 || value > 5) return null;
+  return value;
+}
+
+function normalizeCount(value: number | null | undefined): number | null {
+  if (value == null || !Number.isFinite(value) || value < 0) return null;
+  return Math.trunc(value);
+}

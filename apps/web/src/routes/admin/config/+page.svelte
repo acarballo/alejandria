@@ -8,12 +8,14 @@
     ImportWatcherState,
     NormalizePlan,
     NormalizeState,
+    RatingRefreshState,
     RescanState,
     StoragePathKey,
     StorageStatusResponse,
   } from '@alejandria/shared';
   import { importApi } from '#lib/api/import.js';
   import { settingsApi } from '#lib/api/settings.js';
+  import { curationApi } from '#lib/api/curation.js';
   import { askConfirm } from '#lib/stores/confirm.svelte.js';
   import Icon from '#lib/components/Icon.svelte';
   import MetadataProvidersPanel from '#lib/components/MetadataProvidersPanel.svelte';
@@ -106,6 +108,12 @@
   let importJobsError = $state<string | null>(null);
   let importPollTimer: ReturnType<typeof setTimeout> | undefined;
 
+  let ratings = $state<RatingRefreshState | null>(null);
+  let ratingLimit = $state<string | number>(20);
+  let ratingsError = $state<string | null>(null);
+  let ratingsStarting = $state(false);
+  let ratingsPollTimer: ReturnType<typeof setTimeout> | undefined;
+
   const lastImportScan = $derived(importScan ?? watcher?.lastScan ?? null);
 
   onMount(() => {
@@ -114,6 +122,7 @@
       await refreshRescan();
       await refreshNormalize();
       await refreshImportStatus();
+      await refreshRatingsState();
       await scrollToHash();
     })();
   });
@@ -129,6 +138,7 @@
     if (pollTimer) clearTimeout(pollTimer);
     if (normalizePollTimer) clearTimeout(normalizePollTimer);
     if (importPollTimer) clearTimeout(importPollTimer);
+    if (ratingsPollTimer) clearTimeout(ratingsPollTimer);
   });
 
   $effect(() => {
@@ -282,6 +292,44 @@
     }
     const formatted = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(amount);
     return `${formatted} ${units[unit]}`;
+  }
+
+  async function refreshRatingsState(): Promise<void> {
+    try {
+      ratings = await curationApi.ratingRefreshState();
+    } catch {
+      // El estado del refresco de puntuaciones no es crítico.
+    } finally {
+      scheduleRatingsPoll();
+    }
+  }
+
+  function scheduleRatingsPoll(): void {
+    if (ratingsPollTimer) clearTimeout(ratingsPollTimer);
+    if (ratings?.running) {
+      ratingsPollTimer = setTimeout(() => {
+        void refreshRatingsState();
+      }, 2000);
+    }
+  }
+
+  async function startRatingsRefresh(): Promise<void> {
+    ratingsError = null;
+    const limit = Math.trunc(Number(ratingLimit));
+    if (!Number.isFinite(limit) || limit < 1 || limit > 100) {
+      ratingsError = 'El límite debe estar entre 1 y 100 libros.';
+      return;
+    }
+
+    ratingsStarting = true;
+    try {
+      ratings = await curationApi.refreshRatings(limit);
+      scheduleRatingsPoll();
+    } catch (cause) {
+      ratingsError = cause instanceof Error ? cause.message : 'No se pudo iniciar la actualización';
+    } finally {
+      ratingsStarting = false;
+    }
   }
 
   async function refreshNormalize(): Promise<void> {
@@ -691,6 +739,98 @@
                 <br />
                 {failure.message}
               </li>
+            {/each}
+          </ul>
+        </details>
+      {/if}
+    {/if}
+  </section>
+
+  <section class="config-section-card">
+    <div class="config-section-head">
+      <div class="config-section-title">
+        <Icon name="sparkles" size={18} />
+        <div>
+          <h2>Puntuaciones de libros</h2>
+          <p class="muted">
+            Consulta Hardcover para revisar X libros con ISBN y recalcular la media ponderada por
+            votos.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <label class="rating-limit-field">
+        Libros a revisar
+        <input type="number" min="1" max="100" bind:value={ratingLimit} />
+      </label>
+      <button
+        class="btn"
+        type="button"
+        onclick={() => void startRatingsRefresh()}
+        disabled={ratings?.running || ratingsStarting}
+      >
+        {ratings?.running || ratingsStarting ? 'Actualizando…' : 'Actualizar puntuaciones'}
+      </button>
+      <button
+        class="btn btn-ghost"
+        type="button"
+        onclick={() => void refreshRatingsState()}
+        disabled={ratings?.running || ratingsStarting}
+      >
+        Refrescar estado
+      </button>
+    </div>
+
+    <p class="muted">
+      Configura el token de Hardcover en
+      <a href="/admin/config?tab=metadatos">Configuración → Metadatos</a>. Se procesan primero los
+      libros sin comprobar y después los que tienen una comprobación más antigua.
+    </p>
+
+    {#if ratingsError}
+      <p class="error" role="alert">{ratingsError}</p>
+    {/if}
+
+    {#if ratings}
+      <div class="config-stat-grid config-stat-grid-wide">
+        <div class="config-stat">
+          <span>Total</span>
+          <strong>{ratings.total}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Procesados</span>
+          <strong>{ratings.processed}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Actualizados</span>
+          <strong>{ratings.updated}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Sin puntuación</span>
+          <strong>{ratings.withoutRating}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Fallidos</span>
+          <strong>{ratings.failed}</strong>
+        </div>
+      </div>
+
+      {#if ratings.running}
+        <p class="badge muted">En curso…</p>
+      {:else if ratings.finishedAt}
+        <p class="badge ok" role="status" aria-live="polite">Finalizado</p>
+      {/if}
+      {#if ratings.lastError}
+        <p class="error" role="alert">{ratings.lastError}</p>
+      {/if}
+      {#if ratings.errors.length > 0}
+        <details class="moves">
+          <summary>Ver fallos ({ratings.errors.length})</summary>
+          <ul class="move-list">
+            {#each ratings.errors as message (message)}
+              <li>{message}</li>
             {/each}
           </ul>
         </details>
