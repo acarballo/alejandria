@@ -13,7 +13,7 @@
     onclose: () => void;
   } = $props();
 
-  let viewer: HTMLElement;
+  let viewer: HTMLDialogElement;
   let previousOverflow = '';
   let previousFocus: HTMLElement | null = null;
 
@@ -26,25 +26,32 @@
     previousOverflow = document.body.style.overflow;
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.style.overflow = 'hidden';
-    const handleKeydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onclose();
-      }
-    };
-    window.addEventListener('keydown', handleKeydown);
+    viewer.showModal();
     void tick().then(() => viewer?.focus());
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleKeydown);
-    };
   });
 
   onDestroy(() => {
     document.body.style.overflow = previousOverflow;
     previousFocus?.focus();
   });
+
+  function closeViewer(): void {
+    if (viewer?.open) {
+      viewer.close();
+      return;
+    }
+    onclose();
+  }
+
+  function handleBackdrop(event: MouseEvent): void {
+    if (event.target === viewer) {
+      closeViewer();
+    }
+  }
+
+  function handleDialogClose(): void {
+    onclose();
+  }
 
   function formatBytes(bytes: number | null): string {
     if (bytes == null || !Number.isFinite(bytes)) return '—';
@@ -68,76 +75,68 @@
   }
 </script>
 
-<div
-  class="cover-viewer-backdrop"
-  role="presentation"
-  onclick={(event) => {
-    if (event.target === event.currentTarget) onclose();
-  }}
+<dialog
+  bind:this={viewer}
+  class="cover-viewer"
+  aria-labelledby="cover-viewer-title"
+  tabindex="-1"
+  onclose={handleDialogClose}
+  onclick={handleBackdrop}
 >
-  <div
-    class="cover-viewer"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="cover-viewer-title"
-    tabindex="-1"
-    bind:this={viewer}
-  >
-    <div class="cover-viewer-head">
-      <div>
-        <h2 id="cover-viewer-title">Comparar portadas</h2>
-        <p class="muted">Compara la calidad y abre cada imagen en tamaño original.</p>
-      </div>
-      <button class="icon-button" type="button" aria-label="Cerrar visor" onclick={onclose}>
-        <Icon name="close" size={18} />
-      </button>
+  <div class="cover-viewer-head">
+    <div>
+      <h2 id="cover-viewer-title">Comparar portadas</h2>
+      <p class="muted">Compara la calidad y abre cada imagen en tamaño original.</p>
     </div>
-
-    <div class="cover-viewer-grid">
-      {#each coverSections as section (section.key)}
-        {@const info = section.info}
-        <section class="cover-viewer-column" aria-label={section.label}>
-          <div class="cover-viewer-column-head">
-            <h3>{section.label}</h3>
-            {#if info?.limited}
-              <span class="badge warn">Máximo disponible</span>
-            {/if}
-          </div>
-
-          {#if info?.fullUrl}
-            <a
-              class="cover-viewer-image-link"
-              href={info.fullUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Abrir ${section.label.toLowerCase()} en tamaño original`}
-            >
-              <img class="cover-viewer-image" src={info.fullUrl} alt={section.label} />
-            </a>
-          {:else}
-            <p class="muted cover-viewer-empty">No hay portada disponible.</p>
-          {/if}
-
-          {#if info?.error}
-            <p class="error" role="alert">{info.error}</p>
-          {/if}
-
-          <dl class="cover-viewer-meta">
-            <div>
-              <dt>Resolución</dt>
-              <dd>{formatResolution(info)}</dd>
-            </div>
-            <div>
-              <dt>Peso</dt>
-              <dd>{formatBytes(info?.bytes ?? null)}</dd>
-            </div>
-            <div>
-              <dt>Formato</dt>
-              <dd>{formatFormat(info)}</dd>
-            </div>
-          </dl>
-        </section>
-      {/each}
-    </div>
+    <button class="icon-button" type="button" aria-label="Cerrar visor" onclick={closeViewer}>
+      <Icon name="close" size={18} />
+    </button>
   </div>
-</div>
+
+  <div class="cover-viewer-grid">
+    {#each coverSections as section (section.key)}
+      {@const info = section.info}
+      <section class="cover-viewer-column" aria-label={section.label}>
+        <div class="cover-viewer-column-head">
+          <h3>{section.label}</h3>
+          {#if info?.limited}
+            <span class="badge warn">Máximo disponible</span>
+          {/if}
+        </div>
+
+        {#if info?.fullUrl}
+          <a
+            class="cover-viewer-image-link"
+            href={info.fullUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Abrir ${section.label.toLowerCase()} en tamaño original`}
+          >
+            <img class="cover-viewer-image" src={info.fullUrl} alt={section.label} />
+          </a>
+        {:else}
+          <p class="muted cover-viewer-empty">No hay portada disponible.</p>
+        {/if}
+
+        {#if info?.error}
+          <p class="error" role="alert">{info.error}</p>
+        {/if}
+
+        <dl class="cover-viewer-meta">
+          <div>
+            <dt>Resolución</dt>
+            <dd>{formatResolution(info)}</dd>
+          </div>
+          <div>
+            <dt>Peso</dt>
+            <dd>{formatBytes(info?.bytes ?? null)}</dd>
+          </div>
+          <div>
+            <dt>Formato</dt>
+            <dd>{formatFormat(info)}</dd>
+          </div>
+        </dl>
+      </section>
+    {/each}
+  </div>
+</dialog>
