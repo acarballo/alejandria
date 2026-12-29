@@ -1788,19 +1788,161 @@ textarea {
   font-size: 0.78rem;
 }
 
+.author-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.author-section-head h2 {
+  margin: 0 0 0.2rem;
+}
+
+.author-section-head .muted {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
 .author-editor {
   list-style: none;
   display: grid;
-  gap: 0.5rem;
+  gap: 0.6rem;
   margin: 0 0 1rem;
   padding: 0;
 }
 
-.author-editor li {
+.author-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--surface-2);
+  border-radius: 8px;
+  background: var(--input-bg);
+}
+
+.author-position {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.author-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.author-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.author-name-input {
+  width: 100%;
+}
+
+.author-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.author-badges .badge {
+  font-size: 0.68rem;
+}
+
+.author-role {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 8rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.author-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: flex-end;
+  gap: 0.25rem;
   flex-wrap: wrap;
+}
+
+.author-move {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--surface-2);
+}
+
+.author-remove {
+  min-height: 44px;
+}
+
+.author-move:disabled,
+.author-remove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.author-add {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.author-combobox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.author-combobox input {
+  width: 100%;
+}
+
+.author-combobox-popover {
+  margin-top: 0.1rem;
+}
+
+@media (max-width: 720px) {
+  .author-section-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .author-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .author-main {
+    grid-column: 2;
+  }
+
+  .author-role,
+  .author-actions {
+    grid-column: 1 / -1;
+  }
+
+  .author-role {
+    min-width: 0;
+  }
+
+  .author-actions {
+    justify-content: flex-start;
+  }
 }
 
 .admin-shell {

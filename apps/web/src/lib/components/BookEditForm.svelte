@@ -31,6 +31,9 @@
   type SeriesOption =
     { kind: 'existing'; series: SeriesSummaryWithCount } | { kind: 'create'; name: string };
 
+  type AuthorOption =
+    { kind: 'existing'; author: AuthorSummaryWithCount } | { kind: 'create'; name: string };
+
   let { bookId, onsaved }: { bookId: string; onsaved?: () => void } = $props();
 
   const ROLES: Array<{ value: AuthorRole; label: string }> = [
@@ -77,8 +80,14 @@
   let authors = $state<AuthorRow[]>([]);
   let authorSearch = $state('');
   let authorResults = $state<AuthorSummaryWithCount[]>([]);
-  let newAuthorName = $state('');
-  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  let authorLoading = $state(false);
+  let authorError = $state<string | null>(null);
+  let authorOpen = $state(false);
+  let authorActiveIndex = $state(0);
+  let authorAnnouncement = $state('');
+  let authorInput = $state<HTMLInputElement | null>(null);
+  let authorSearchTimer: ReturnType<typeof setTimeout> | undefined;
+  let authorSearchToken = 0;
   let nextKey = 0;
 
   const savedIsbn = $derived(book?.isbn13?.trim() ?? '');
@@ -93,10 +102,10 @@
   );
   const descriptionHasHtml = $derived(/<[a-z][^>]*>/i.test(description));
   const seriesTerm = $derived(seriesDraft.trim());
-  const normalizedSeriesDraft = $derived(normalizeSeriesKey(seriesTerm));
+  const normalizedSeriesDraft = $derived(normalizeLookupKey(seriesTerm));
   const exactSeriesMatch = $derived(
     seriesTerm.length >= 2
-      ? (seriesResults.find((entry) => normalizeSeriesKey(entry.name) === normalizedSeriesDraft) ??
+      ? (seriesResults.find((entry) => normalizeLookupKey(entry.name) === normalizedSeriesDraft) ??
           null)
       : null,
   );
@@ -116,8 +125,30 @@
     !selectedSeries &&
       Boolean(seriesTerm) &&
       !exactSeriesMatch &&
-      normalizeSeriesKey(book?.series?.name ?? '') !== normalizedSeriesDraft,
+      normalizeLookupKey(book?.series?.name ?? '') !== normalizedSeriesDraft,
   );
+  const authorTerm = $derived(authorSearch.trim());
+  const normalizedAuthorTerm = $derived(normalizeLookupKey(authorTerm));
+  const authorExactResult = $derived(
+    authorTerm.length >= 2
+      ? (authorResults.find((entry) => normalizeLookupKey(entry.name) === normalizedAuthorTerm) ??
+          null)
+      : null,
+  );
+  const authorAlreadyAdded = $derived(
+    Boolean(authorTerm) &&
+      authors.some((entry) => normalizeLookupKey(entry.name) === normalizedAuthorTerm),
+  );
+  const authorOptions = $derived.by<AuthorOption[]>(() => {
+    const options: AuthorOption[] = authorResults
+      .filter((author) => !authors.some((entry) => entry.authorId === author.id))
+      .map((author) => ({ kind: 'existing' as const, author }));
+    if (authorTerm.length >= 2 && !authorExactResult && !authorAlreadyAdded) {
+      options.push({ kind: 'create', name: authorTerm });
+    }
+    return options;
+  });
+  const primaryAuthorIndex = $derived(authors.findIndex((entry) => entry.role === 'AUTHOR'));
 
   $effect(() => {
     const message = success ?? error;
@@ -130,7 +161,7 @@
   });
 
   onDestroy(() => {
-    if (searchTimer) clearTimeout(searchTimer);
+    if (authorSearchTimer) clearTimeout(authorSearchTimer);
     if (seriesSearchTimer) clearTimeout(seriesSearchTimer);
   });
 
@@ -165,12 +196,22 @@
       seriesIndexNotice = null;
       seriesIndex = detail.series?.index != null ? String(detail.series.index) : '';
       description = detail.description ?? '';
-      authors = detail.authors.map((entry) => ({
-        key: entry.author.id,
-        authorId: entry.author.id,
-        name: entry.author.name,
-        role: entry.role,
-      }));
+      authors = detail.authors.map((entry) => {
+        nextKey += 1;
+        return {
+          key: `author-${nextKey}`,
+          authorId: entry.author.id,
+          name: entry.author.name,
+          role: entry.role,
+        };
+      });
+      authorSearch = '';
+      authorResults = [];
+      authorLoading = false;
+      authorError = null;
+      authorOpen = false;
+      authorActiveIndex = 0;
+      authorAnnouncement = '';
     } catch (cause) {
       error = cause instanceof Error ? cause.message : 'No se pudo cargar el libro';
     } finally {
@@ -193,7 +234,7 @@
     success = `ISBN ${candidate.isbn13} seleccionado. Guarda los metadatos para aplicarlo.`;
   }
 
-  function normalizeSeriesKey(value: string): string {
+  function normalizeLookupKey(value: string): string {
     return value
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -340,7 +381,7 @@
       Number.isFinite(typeof seriesIndex === 'number' ? seriesIndex : Number(seriesIndex));
     if (
       previousName &&
-      normalizeSeriesKey(previousName) !== normalizeSeriesKey(nextName) &&
+      normalizeLookupKey(previousName) !== normalizeLookupKey(nextName) &&
       hasIndex
     ) {
       seriesIndexNotice = `Revisa el Nº: estaba en «${previousName}».`;
@@ -480,8 +521,9 @@
   }
 
   async function saveAuthors(): Promise<void> {
-    if (authors.length === 0) {
-      error = 'Debe haber al menos un autor';
+    const validationError = validateAuthors();
+    if (validationError) {
+      error = validationError;
       return;
     }
 
@@ -510,7 +552,7 @@
         bookId,
         authors.map((entry, index) => ({
           authorId: entry.authorId,
-          name: entry.authorId ? undefined : entry.name,
+          name: entry.authorId ? undefined : entry.name.trim(),
           role: entry.role,
           position: index,
         })),
@@ -526,53 +568,236 @@
     }
   }
 
-  function removeAuthor(index: number): void {
-    authors = authors.filter((_, current) => current !== index);
+  function authorDisplayName(entry: AuthorRow, index: number): string {
+    return entry.name.trim() || `autor ${index + 1}`;
   }
 
-  function scheduleAuthorSearch(): void {
-    if (searchTimer) clearTimeout(searchTimer);
+  function isPrimaryAuthor(entry: AuthorRow, index: number): boolean {
+    return entry.role === 'AUTHOR' && primaryAuthorIndex === index;
+  }
+
+  function validateAuthors(): string | null {
+    if (authors.length === 0) {
+      return 'Debe haber al menos un autor';
+    }
+
+    const seen = new Set<string>();
+    for (const [index, entry] of authors.entries()) {
+      const name = entry.name.trim();
+      if (!name) {
+        return `El autor ${index + 1} no puede tener el nombre vacío.`;
+      }
+      const key = `${normalizeLookupKey(name)}:${entry.role}`;
+      if (seen.has(key)) {
+        return `El autor «${name}» está repetido con el mismo rol.`;
+      }
+      seen.add(key);
+    }
+
+    return null;
+  }
+
+  function moveAuthor(index: number, direction: -1 | 1): void {
+    const target = index + direction;
+    if (target < 0 || target >= authors.length) return;
+    const next = [...authors];
+    const [entry] = next.splice(index, 1);
+    if (!entry) return;
+    next.splice(target, 0, entry);
+    authors = next;
+    authorAnnouncement = `«${authorDisplayName(entry, target)}» movido a la posición ${target + 1}.`;
+  }
+
+  function removeAuthor(index: number): void {
+    const entry = authors[index];
+    if (!entry) return;
+    authors = authors.filter((_, current) => current !== index);
+    authorAnnouncement = `Autor «${authorDisplayName(entry, index)}» quitado.`;
+  }
+
+  function resetAuthorSearch(): void {
+    if (authorSearchTimer) {
+      clearTimeout(authorSearchTimer);
+      authorSearchTimer = undefined;
+    }
+    authorSearchToken += 1;
+    authorResults = [];
+    authorLoading = false;
+    authorError = null;
+    authorOpen = false;
+    authorActiveIndex = 0;
+  }
+
+  function closeAuthorList(): void {
+    authorOpen = false;
+  }
+
+  function handleAuthorInput(): void {
+    if (authorSearchTimer) {
+      clearTimeout(authorSearchTimer);
+      authorSearchTimer = undefined;
+    }
+
+    authorSearchToken += 1;
+    const token = authorSearchToken;
     const term = authorSearch.trim();
-    if (!term) {
+    authorError = null;
+    authorOpen = true;
+    authorActiveIndex = 0;
+
+    if (term.length < 2) {
       authorResults = [];
+      authorLoading = false;
       return;
     }
 
-    searchTimer = setTimeout(() => {
+    authorLoading = true;
+    authorSearchTimer = setTimeout(() => {
       void catalogApi
         .authors({ search: term, limit: 10 })
         .then((result) => {
-          authorResults = result.items;
+          if (token !== authorSearchToken) return;
+          const normalized = normalizeLookupKey(term);
+          authorResults = [...result.items].sort((a, b) => {
+            const rankA =
+              normalizeLookupKey(a.name) === normalized
+                ? 0
+                : normalizeLookupKey(a.name).startsWith(normalized)
+                  ? 1
+                  : 2;
+            const rankB =
+              normalizeLookupKey(b.name) === normalized
+                ? 0
+                : normalizeLookupKey(b.name).startsWith(normalized)
+                  ? 1
+                  : 2;
+            return rankA - rankB || a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+          });
+          authorLoading = false;
+          authorActiveIndex = 0;
+          authorAnnouncement =
+            result.items.length === 0
+              ? `Sin resultados para «${term}».`
+              : `${result.items.length} ${result.items.length === 1 ? 'autor encontrado' : 'autores encontrados'}.`;
         })
         .catch(() => {
+          if (token !== authorSearchToken) return;
           authorResults = [];
+          authorLoading = false;
+          authorError = 'No se pudieron buscar autores. Puedes reintentar o crear uno nuevo.';
+          authorAnnouncement = 'Error al buscar autores.';
         });
     }, 300);
   }
 
-  function addExisting(author: AuthorSummaryWithCount): void {
-    if (!authors.some((entry) => entry.authorId === author.id)) {
-      authors = [
-        ...authors,
-        {
-          key: author.id,
-          authorId: author.id,
-          name: author.name,
-          role: 'AUTHOR',
-        },
-      ];
+  function handleAuthorFocus(): void {
+    if (authorTerm.length >= 2) {
+      authorOpen = true;
+      if (!authorLoading && !authorError && authorResults.length === 0) {
+        handleAuthorInput();
+      }
     }
-    authorSearch = '';
-    authorResults = [];
   }
 
-  function addNew(): void {
-    const name = newAuthorName.trim();
-    if (!name) return;
+  function handleAuthorKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      if (authorOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeAuthorList();
+      }
+      return;
+    }
+
+    if (event.key === 'Tab') {
+      closeAuthorList();
+      return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!authorOpen) {
+        if (authorTerm.length >= 2) {
+          event.preventDefault();
+          authorOpen = true;
+        }
+        return;
+      }
+      event.preventDefault();
+      if (authorOptions.length === 0) return;
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      authorActiveIndex =
+        (authorActiveIndex + direction + authorOptions.length) % authorOptions.length;
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      if (authorOpen) {
+        event.preventDefault();
+        const option = authorOptions[authorActiveIndex];
+        if (option) chooseAuthorOption(option);
+        return;
+      }
+      if (authorTerm.length >= 2) {
+        event.preventDefault();
+        authorOpen = true;
+        if (!authorLoading && !authorError && authorResults.length === 0) {
+          handleAuthorInput();
+        }
+      }
+    }
+  }
+
+  function chooseAuthorOption(option: AuthorOption): void {
+    if (option.kind === 'existing') {
+      addExistingAuthor(option.author);
+    } else {
+      addNewAuthor(option.name);
+    }
+  }
+
+  function addExistingAuthor(author: AuthorSummaryWithCount): void {
+    if (authors.some((entry) => entry.authorId === author.id && entry.role === 'AUTHOR')) {
+      authorAnnouncement = `«${author.name}» ya está en la lista.`;
+      closeAuthorList();
+      return;
+    }
 
     nextKey += 1;
-    authors = [...authors, { key: `new-${nextKey}`, name, role: 'AUTHOR' }];
-    newAuthorName = '';
+    authors = [
+      ...authors,
+      {
+        key: `author-${nextKey}`,
+        authorId: author.id,
+        name: author.name,
+        role: 'AUTHOR',
+      },
+    ];
+    resetAuthorSearch();
+    authorSearch = '';
+    authorAnnouncement = `Autor «${author.name}» añadido.`;
+    void tick().then(() => authorInput?.focus());
+  }
+
+  function addNewAuthor(name: string): void {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    if (
+      authors.some(
+        (entry) =>
+          entry.role === 'AUTHOR' && normalizeLookupKey(entry.name) === normalizeLookupKey(trimmed),
+      )
+    ) {
+      authorAnnouncement = `«${trimmed}» ya está en la lista.`;
+      closeAuthorList();
+      return;
+    }
+
+    nextKey += 1;
+    authors = [...authors, { key: `new-${nextKey}`, name: trimmed, role: 'AUTHOR' }];
+    resetAuthorSearch();
+    authorSearch = '';
+    authorAnnouncement = `Se creará «${trimmed}» al guardar.`;
+    void tick().then(() => authorInput?.focus());
   }
 </script>
 
@@ -783,68 +1008,216 @@
     <p class="muted">Cambiar el título no renombra la carpeta. Ejecuta la normalización después.</p>
   </form>
 
-  <section class="section">
-    <h2>Autores</h2>
+  <section class="section author-section">
+    <div class="author-section-head">
+      <div>
+        <h2>Autores</h2>
+        <p class="muted">El orden define el autor principal. Los cambios se aplican al guardar.</p>
+      </div>
+      <span class="badge">
+        {authors.length}
+        {authors.length === 1 ? 'autor' : 'autores'}
+      </span>
+    </div>
 
     <ul class="author-editor">
       {#each authors as entry, index (entry.key)}
-        <li>
-          {#if entry.authorId}
-            <span>{entry.name}</span>
-          {:else}
-            <input
-              bind:value={entry.name}
-              placeholder="Nombre del autor"
-              aria-label="Nombre del autor"
-            />
-          {/if}
+        <li class="author-card">
+          <span class="author-position" aria-hidden="true">{index + 1}</span>
 
-          <select bind:value={entry.role} aria-label="Rol">
-            {#each ROLES as role (role.value)}
-              <option value={role.value}>{role.label}</option>
-            {/each}
-          </select>
+          <div class="author-main">
+            {#if entry.authorId}
+              <span class="author-name">{entry.name}</span>
+            {:else}
+              <input
+                class="author-name-input"
+                bind:value={entry.name}
+                placeholder="Nombre del autor"
+                aria-label={`Nombre del autor ${index + 1}`}
+                disabled={savingAuthors}
+              />
+            {/if}
+            <div class="author-badges">
+              {#if entry.authorId}
+                <span class="badge">Existente</span>
+              {:else}
+                <span class="badge">Nuevo</span>
+              {/if}
+              {#if isPrimaryAuthor(entry, index)}
+                <span class="badge ok">Autor principal</span>
+              {/if}
+            </div>
+          </div>
 
-          <button class="chip chip-clear" type="button" onclick={() => removeAuthor(index)}>
-            Quitar
-          </button>
+          <label class="author-role">
+            <span>Rol</span>
+            <select
+              bind:value={entry.role}
+              aria-label={`Rol de ${authorDisplayName(entry, index)}`}
+              disabled={savingAuthors}
+            >
+              {#each ROLES as role (role.value)}
+                <option value={role.value}>{role.label}</option>
+              {/each}
+            </select>
+          </label>
+
+          <div class="author-actions">
+            <button
+              class="icon-btn author-move"
+              type="button"
+              aria-label={`Subir «${authorDisplayName(entry, index)}»`}
+              title="Subir"
+              disabled={index === 0 || savingAuthors}
+              onclick={() => moveAuthor(index, -1)}
+            >
+              <Icon name="arrow-up" size={16} />
+            </button>
+            <button
+              class="icon-btn author-move"
+              type="button"
+              aria-label={`Bajar «${authorDisplayName(entry, index)}»`}
+              title="Bajar"
+              disabled={index === authors.length - 1 || savingAuthors}
+              onclick={() => moveAuthor(index, 1)}
+            >
+              <Icon name="arrow-down" size={16} />
+            </button>
+            <button
+              class="chip chip-clear author-remove"
+              type="button"
+              aria-label={`Quitar «${authorDisplayName(entry, index)}»`}
+              disabled={savingAuthors}
+              onclick={() => removeAuthor(index)}
+            >
+              Quitar
+            </button>
+          </div>
         </li>
       {/each}
     </ul>
 
-    <div class="form-grid">
-      <div>
-        <label>
-          Añadir autor existente
-          <input bind:value={authorSearch} oninput={scheduleAuthorSearch} placeholder="Buscar…" />
-        </label>
+    {#if authors.length === 0}
+      <p class="muted">Añade al menos un autor para poder guardar.</p>
+    {/if}
 
-        {#if authorResults.length > 0}
-          <ul class="entity-list">
-            {#each authorResults as result (result.id)}
-              <li>
-                <span>{result.name}</span>
-                <button class="chip" type="button" onclick={() => addExisting(result)}>
-                  Añadir
-                </button>
-              </li>
-            {/each}
-          </ul>
-        {/if}
+    <div class="author-add">
+      <label class="field-label" for="author-add-input">Añadir autor</label>
+      <div class="author-combobox">
+        <input
+          id="author-add-input"
+          bind:this={authorInput}
+          bind:value={authorSearch}
+          oninput={handleAuthorInput}
+          onfocus={handleAuthorFocus}
+          onblur={closeAuthorList}
+          onkeydown={handleAuthorKeydown}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={authorOpen}
+          aria-controls={authorOpen ? 'author-listbox' : undefined}
+          aria-activedescendant={authorOpen &&
+          !authorLoading &&
+          !authorError &&
+          authorOptions.length > 0
+            ? `author-option-${authorActiveIndex}`
+            : undefined}
+          placeholder="Buscar autor existente o escribir uno nuevo…"
+          autocomplete="off"
+          disabled={savingAuthors}
+        />
       </div>
 
-      <form
-        class="form"
-        onsubmit={(event) => {
-          event.preventDefault();
-          addNew();
-        }}
-      >
-        <label>
-          Nuevo autor <input bind:value={newAuthorName} placeholder="Nombre completo" />
-        </label>
-        <button class="btn btn-ghost" type="submit">Añadir nuevo</button>
-      </form>
+      {#if authorTerm}
+        <p class="series-hint muted">
+          {#if authorAlreadyAdded}
+            <span class="badge">En la lista</span>
+            «{authorTerm}» ya está añadido.
+          {:else if authorExactResult}
+            Hay un autor existente con ese nombre: «{authorExactResult.name}».
+          {:else if authorTerm.length < 2}
+            Escribe al menos 2 letras para buscar.
+          {:else}
+            Elige un autor existente o crea «{authorTerm}».
+          {/if}
+        </p>
+      {:else}
+        <p class="series-hint muted">
+          Busca por nombre para añadir uno existente o escribe uno nuevo. Los autores nuevos no se
+          crean hasta guardar.
+        </p>
+      {/if}
+
+      {#if authorOpen}
+        <div class="series-combobox-popover author-combobox-popover">
+          {#if authorLoading}
+            <p class="muted series-status" role="status" aria-live="polite">
+              <span class="loading-spinner" aria-hidden="true"></span>
+              Buscando…
+            </p>
+          {:else if authorError}
+            <p class="error" role="alert">{authorError}</p>
+            <button
+              class="btn btn-ghost"
+              type="button"
+              onmousedown={(event) => event.preventDefault()}
+              onclick={handleAuthorInput}
+            >
+              Reintentar
+            </button>
+            {#if authorTerm.length >= 2 && !authorAlreadyAdded}
+              <button
+                class="btn btn-ghost"
+                type="button"
+                onmousedown={(event) => event.preventDefault()}
+                onclick={() => addNewAuthor(authorTerm)}
+              >
+                Crear «{authorTerm}»
+              </button>
+            {/if}
+          {:else if authorTerm.length > 0 && authorTerm.length < 2}
+            <p class="muted series-status">Escribe al menos 2 letras.</p>
+          {:else}
+            <div id="author-listbox" role="listbox" aria-label="Autores" class="series-list">
+              {#if authorOptions.length === 0}
+                <p class="muted series-status">
+                  {#if authorTerm}
+                    Sin resultados para «{authorTerm}».
+                  {:else}
+                    Escribe un nombre para buscar autores.
+                  {/if}
+                </p>
+              {:else}
+                {#each authorOptions as option, index (option.kind === 'existing' ? `a-${option.author.id}` : `new-${option.name}`)}
+                  <button
+                    type="button"
+                    id={`author-option-${index}`}
+                    role="option"
+                    aria-selected={authorActiveIndex === index}
+                    class="series-option"
+                    class:active={authorActiveIndex === index}
+                    class:series-option-create={option.kind === 'create'}
+                    onmousedown={(event) => event.preventDefault()}
+                    onclick={() => chooseAuthorOption(option)}
+                  >
+                    {#if option.kind === 'existing'}
+                      <span class="series-option-name">{option.author.name}</span>
+                      <span class="muted">
+                        {option.author.bookCount}
+                        {option.author.bookCount === 1 ? 'libro' : 'libros'}
+                      </span>
+                    {:else}
+                      <span class="series-option-name">Crear «{option.name}»</span>
+                    {/if}
+                  </button>
+                {/each}
+              {/if}
+            </div>
+          {/if}
+        </div>
+      {/if}
+
+      <p class="sr-only" aria-live="polite">{authorAnnouncement}</p>
     </div>
 
     <div class="actions">
