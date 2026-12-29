@@ -97,6 +97,10 @@
     <ellipse cx="12" cy="12" rx="9" ry="3.5" />
     <ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(60 12 12)" />
     <ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(120 12 12)" />
+  {:else if name === 'arrow-up'}
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  {:else if name === 'arrow-down'}
+    <path d="M12 5v14M6 13l6 6 6-6" />
   {:else if name === 'chevron-down'}
     <path d="m6 9 6 6 6-6" />
   {:else if name === 'chevron-left'}

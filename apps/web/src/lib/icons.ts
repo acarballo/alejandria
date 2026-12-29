@@ -24,6 +24,8 @@ export type IconName =
   | 'tag'
   | 'scroll'
   | 'atom'
+  | 'arrow-up'
+  | 'arrow-down'
   | 'chevron-down'
   | 'chevron-left'
   | 'chevron-right'

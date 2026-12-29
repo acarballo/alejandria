@@ -762,39 +762,42 @@ export class CurationService {
       throw new NotFoundException('Libro no encontrado');
     }
 
-    const resolved = new Map<string, { authorId: string; role: AuthorRole; position: number }>();
-    let index = 0;
+    await this.prisma.$transaction(async (tx) => {
+      const resolved = new Map<string, { authorId: string; role: AuthorRole; position: number }>();
+      let index = 0;
 
-    for (const input of dto.authors) {
-      const author = await this.resolveAuthor(input);
-      const role = input.role ?? 'AUTHOR';
-      const key = `${author.id}:${role}`;
+      for (const input of dto.authors) {
+        const author = await this.resolveAuthor(input, tx);
+        const role = input.role ?? 'AUTHOR';
+        const key = `${author.id}:${role}`;
 
-      if (!resolved.has(key)) {
-        resolved.set(key, {
-          authorId: author.id,
-          role,
-          position: input.position ?? index,
-        });
+        if (!resolved.has(key)) {
+          resolved.set(key, {
+            authorId: author.id,
+            role,
+            position: input.position ?? index,
+          });
+        }
+        index += 1;
       }
-      index += 1;
-    }
 
-    await this.prisma.$transaction([
-      this.prisma.bookAuthor.deleteMany({ where: { bookId } }),
-      this.prisma.bookAuthor.createMany({
+      await tx.bookAuthor.deleteMany({ where: { bookId } });
+      await tx.bookAuthor.createMany({
         data: [...resolved.values()].map((entry) => ({ bookId, ...entry })),
-      }),
-    ]);
+      });
+    });
 
     await this.regenerateSidecars(bookId);
   }
 
-  private async resolveAuthor(input: BookAuthorInputDto): Promise<Author> {
+  private async resolveAuthor(
+    input: BookAuthorInputDto,
+    db: Pick<Prisma.TransactionClient, 'author'> = this.prisma,
+  ): Promise<Author> {
     let author: Author | null;
 
     if (input.authorId) {
-      author = await this.prisma.author.findUnique({ where: { id: input.authorId } });
+      author = await db.author.findUnique({ where: { id: input.authorId } });
       if (!author) {
         throw new NotFoundException(`Autor no encontrado: ${input.authorId}`);
       }
@@ -804,13 +807,17 @@ export class CurationService {
       if (identityKeys.length === 0) {
         throw new BadRequestException('Nombre de autor no válido');
       }
-      author = await this.resolveOrCreateAuthor(identityKeys, normalizeAuthorDisplayName(rawName));
+      author = await this.resolveOrCreateAuthor(
+        identityKeys,
+        normalizeAuthorDisplayName(rawName),
+        db,
+      );
     } else {
       throw new BadRequestException('Cada autor necesita authorId o name');
     }
 
     if (author.mergedIntoId) {
-      const canonical = await this.prisma.author.findUnique({
+      const canonical = await db.author.findUnique({
         where: { id: author.mergedIntoId },
       });
       if (canonical) {
@@ -821,8 +828,12 @@ export class CurationService {
     return author;
   }
 
-  private async resolveOrCreateAuthor(identityKeys: string[], name: string): Promise<Author> {
-    const existing = await this.prisma.author.findFirst({
+  private async resolveOrCreateAuthor(
+    identityKeys: string[],
+    name: string,
+    db: Pick<Prisma.TransactionClient, 'author'> = this.prisma,
+  ): Promise<Author> {
+    const existing = await db.author.findFirst({
       where: { normalizedKey: { in: identityKeys } },
       orderBy: { createdAt: 'asc' },
     });
@@ -830,14 +841,14 @@ export class CurationService {
 
     const normalizedKey = identityKeys[0];
     try {
-      return await this.prisma.author.create({
+      return await db.author.create({
         data: { name, sortName: name, normalizedKey },
       });
     } catch (error) {
       if (isUniqueConstraint(error)) {
-        const byKey = await this.prisma.author.findUnique({ where: { normalizedKey } });
+        const byKey = await db.author.findUnique({ where: { normalizedKey } });
         if (byKey) return byKey;
-        const retry = await this.prisma.author.findFirst({
+        const retry = await db.author.findFirst({
           where: { normalizedKey: { in: identityKeys } },
           orderBy: { createdAt: 'asc' },
         });
