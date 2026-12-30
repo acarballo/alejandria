@@ -218,6 +218,25 @@
     return new Date(value).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
   }
 
+  function formatNumberRanges(values: number[]): string {
+    if (values.length === 0) return '—';
+    const parts: string[] = [];
+    let start = values[0];
+    let previous = values[0];
+    for (const [index, value] of values.entries()) {
+      if (index === 0) continue;
+      if (value === previous + 1) {
+        previous = value;
+        continue;
+      }
+      parts.push(start === previous ? String(start) : `${start}–${previous}`);
+      start = value;
+      previous = value;
+    }
+    parts.push(start === previous ? String(start) : `${start}–${previous}`);
+    return parts.join(', ');
+  }
+
   async function merge(targetId: string, sourceIds: string[]): Promise<void> {
     await curationApi.mergeAuthors(targetId, sourceIds);
     success = 'Autores fusionados. Las importaciones futuras usarán el autor canónico.';
@@ -566,11 +585,11 @@
                 <span class="muted">
                   {gap.bookCount}
                   {gap.bookCount === 1 ? 'libro' : 'libros'} · Hasta el nº
-                  {gap.maxIndex} · Presentes: {gap.presentIndexes.join(', ')}
+                  {gap.maxIndex} · Presentes: {formatNumberRanges(gap.presentIndexes)}
                 </span>
               </div>
               <span class="badge warn series-gap-missing">
-                Faltan: {gap.missingIndexes.join(', ')}
+                Faltan: {formatNumberRanges(gap.missingIndexes)}
               </span>
             </li>
           {/each}

@@ -133,6 +133,10 @@ marcar además una casilla de confirmación.
   opcional) importa **en sitio** los EPUB ya presentes, sin moverlos. Progreso y
   **fallos con ruta y mensaje** en `GET /api/import/rescan` (también en
   **Configuración → Mantenimiento**).
+- **Integridad de EPUB:** **Revisar todos los EPUB** en **Configuración →
+  Mantenimiento** comprueba archivo, ZIP/CRC, `mimetype`, `container.xml`, OPF,
+  manifiesto, espina y recursos sin modificar nada; lista los libros con problemas
+  y enlaza a su ficha.
 - **Normalización:** `POST /api/import/normalize/preview` calcula el plan y
   `POST /api/import/normalize/apply` mueve EPUB+sidecars a `Autor/Título`, elimina
   el numeral de Calibre y unifica carpetas de autor. Si al mover el último libro
@@ -169,7 +173,7 @@ LIBRARY_DIR/
 
 `/admin/calidad` es un **panel de trabajo**, no un historial: muestra solo los
 problemas actuales y lo resuelto desaparece. Se abre desde **Administración →
-Calidad de datos** y tiene tres pestañas:
+Calidad de datos** y tiene cuatro pestañas:
 
 ### Autores
 
@@ -220,6 +224,17 @@ API: `GET /api/admin/issues/books`, `POST /api/admin/issues/languages/scan`,
 `PATCH /api/admin/books/:id`, `PUT /api/admin/books/:id/authors`,
 `POST /api/admin/books/ratings/refresh`, `GET /api/admin/books/ratings/state`,
 `GET /api/admin/metadata/providers` y `PUT /api/admin/metadata/providers/:id`.
+
+### Series
+
+- Detecta series con números enteros de volumen faltantes entre `1` y el máximo
+  presente: `1, 3, 4` avisa de `2`; solo `4` avisa de `1, 2, 3`.
+- Los índices decimales (`2.5`), nulos, cero o negativos no tapan huecos enteros
+  ni generan incidencias por sí solos.
+- Cada serie enlaza con su ficha para corregir la numeración desde el editor de
+  sus libros.
+
+API: `GET /api/admin/issues/series`.
 
 La búsqueda de ISBN se ejecuta en el backend, con caché de 5 minutos. Open
 Library está activa por defecto; otros proveedores se configuran desde
