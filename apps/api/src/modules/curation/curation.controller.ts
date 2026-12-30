@@ -26,6 +26,7 @@ import type {
   IsbnCandidatesResponse,
   LanguageCheckState,
   RatingRefreshState,
+  SeriesIssuesResponse,
 } from '@alejandria/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurationService } from './curation.service';
@@ -64,6 +65,11 @@ export class CurationController {
   @Get('issues/books')
   bookIssues(): Promise<BookIssuesResponse> {
     return this.curationService.bookIssues();
+  }
+
+  @Get('issues/series')
+  seriesIssues(): Promise<SeriesIssuesResponse> {
+    return this.curationService.seriesIssues();
   }
 
   @Post('issues/languages/scan')

@@ -9,6 +9,7 @@
     BookIssuesResponse,
     IsbnCandidate,
     LanguageCheckState,
+    SeriesIssuesResponse,
   } from '@alejandria/shared';
   import { curationApi } from '#lib/api/curation.js';
   import AuthorEditModal from '#lib/components/AuthorEditModal.svelte';
@@ -19,7 +20,7 @@
   import { askConfirm } from '#lib/stores/confirm.svelte.js';
   import { languageLabel, languageName } from '#lib/language.js';
 
-  type Tab = 'authors' | 'books' | 'imports';
+  type Tab = 'authors' | 'books' | 'series' | 'imports';
 
   const BOOK_ISSUE_KINDS: BookIssueKind[] = [
     'missing-cover',
@@ -36,6 +37,7 @@
   let bookKind = $state<BookIssueKind | null>(null);
   let authorIssues = $state<AuthorIssuesResponse | null>(null);
   let bookIssues = $state<BookIssuesResponse | null>(null);
+  let seriesIssues = $state<SeriesIssuesResponse | null>(null);
   let loading = $state(true);
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
@@ -54,14 +56,16 @@
   );
   const bookGroups = $derived(bookIssues?.groups ?? []);
   const bookCount = $derived(bookGroups.reduce((total, group) => total + group.count, 0));
+  const seriesGapCount = $derived(seriesIssues?.gaps.length ?? 0);
   const importCount = $derived(bookIssues?.failedImports.length ?? 0);
   const activeBookGroup = $derived(
     bookGroups.find((group) => group.kind === bookKind) ?? bookGroups[0] ?? null,
   );
   const allClear = $derived(
-    Boolean(authorIssues || bookIssues) &&
+    Boolean(authorIssues || bookIssues || seriesIssues) &&
       authorCount === 0 &&
       bookCount === 0 &&
+      seriesGapCount === 0 &&
       importCount === 0,
   );
 
@@ -85,7 +89,12 @@
       success = `Libro «${deleted}» eliminado de la biblioteca.`;
     }
 
-    if (requestedTab === 'authors' || requestedTab === 'books' || requestedTab === 'imports') {
+    if (
+      requestedTab === 'authors' ||
+      requestedTab === 'books' ||
+      requestedTab === 'series' ||
+      requestedTab === 'imports'
+    ) {
       tab = requestedTab;
     }
     if (requestedIssue && BOOK_ISSUE_KINDS.includes(requestedIssue as BookIssueKind)) {
@@ -149,12 +158,14 @@
     error = null;
 
     try {
-      const [authors, books] = await Promise.all([
+      const [authors, books, series] = await Promise.all([
         curationApi.authorIssues(),
         curationApi.bookIssues(),
+        curationApi.seriesIssues(),
       ]);
       authorIssues = authors;
       bookIssues = books;
+      seriesIssues = series;
 
       if (requestedBookKind && books.groups.some((group) => group.kind === requestedBookKind)) {
         bookKind = requestedBookKind;
@@ -345,9 +356,9 @@
   {/if}
 {/if}
 
-{#if loading && !authorIssues && !bookIssues}
+{#if loading && !authorIssues && !bookIssues && !seriesIssues}
   <p class="muted">Analizando…</p>
-{:else if authorIssues || bookIssues}
+{:else if authorIssues || bookIssues || seriesIssues}
   <div class="admin-grid admin-tabs">
     <button
       class="admin-card admin-tab"
@@ -368,6 +379,16 @@
       <span class="admin-tab-title">Libros</span>
       <span class="admin-stat">{bookCount}</span>
       <span class="muted">incidencias detectadas.</span>
+    </button>
+    <button
+      class="admin-card admin-tab"
+      type="button"
+      aria-pressed={tab === 'series'}
+      onclick={() => setTab('series')}
+    >
+      <span class="admin-tab-title">Series</span>
+      <span class="admin-stat">{seriesGapCount}</span>
+      <span class="muted">con huecos de numeración.</span>
     </button>
     <button
       class="admin-card admin-tab"
@@ -528,6 +549,34 @@
         </section>
       {/if}
     {/if}
+  {:else if tab === 'series' && seriesIssues}
+    <section class="section">
+      <h2>Huecos de numeración ({seriesGapCount})</h2>
+      <p class="muted">
+        Series con números de volumen enteros que faltan entre el 1 y el último número presente.
+      </p>
+      {#if seriesIssues.gaps.length === 0}
+        <p class="empty">Sin huecos de numeración detectados.</p>
+      {:else}
+        <ul class="entity-list">
+          {#each seriesIssues.gaps as gap (gap.seriesId)}
+            <li class="issue-book-row">
+              <div class="issue-book-main">
+                <a href={`/series/${gap.seriesId}`}>{gap.seriesName}</a>
+                <span class="muted">
+                  {gap.bookCount}
+                  {gap.bookCount === 1 ? 'libro' : 'libros'} · Hasta el nº
+                  {gap.maxIndex} · Presentes: {gap.presentIndexes.join(', ')}
+                </span>
+              </div>
+              <span class="badge warn series-gap-missing">
+                Faltan: {gap.missingIndexes.join(', ')}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
   {:else if tab === 'imports' && bookIssues}
     <section class="section">
       <h2>Importaciones pendientes ({importCount})</h2>

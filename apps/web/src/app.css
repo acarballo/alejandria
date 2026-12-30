@@ -892,6 +892,15 @@ textarea {
   align-items: center;
 }
 
+.series-gap-missing {
+  flex: 0 0 auto;
+  max-width: 60%;
+  border-radius: 10px;
+  line-height: 1.35;
+  text-align: right;
+  white-space: normal;
+}
+
 .issue-book-main {
   display: flex;
   flex-direction: column;
@@ -3875,6 +3884,11 @@ textarea {
   .issue-book-row {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .series-gap-missing {
+    max-width: 100%;
+    text-align: left;
   }
 
   .issue-isbn-button {
