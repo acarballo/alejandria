@@ -7,6 +7,33 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-30
+
+### Added
+
+- **Integridad de EPUB:** nueva tarjeta en **Configuración → Mantenimiento** para
+  revisar manualmente todos los EPUB de la biblioteca. Comprueba archivo, ZIP y
+  CRC, `mimetype`, `container.xml`, OPF, manifiesto, espina y recursos
+  referenciados, y muestra contadores y el listado de libros con problemas con
+  enlace a su ficha.
+- **Puntuaciones cargadas:** al terminar una actualización en bloque de
+  puntuaciones se muestra un desplegable con los libros actualizados, su nota
+  resultante y la fuente (`Hardcover`, `Open Library` o `Combinada`).
+- **Huecos de series:** Calidad de datos incorpora una pestaña **Series** que
+  detecta números enteros faltantes entre `1` y el último número presente de cada
+  serie (por ejemplo, `1, 3, 4` avisa de que falta `2`; solo `4` avisa de `1, 2,
+3`). Los índices decimales no rellenan huecos enteros ni generan falsos
+  positivos.
+
+### Changed
+
+- Nuevos endpoints administrativos: `POST /api/admin/issues/epub/scan`,
+  `GET /api/admin/issues/epub/state` y `GET /api/admin/issues/series`.
+- El resumen de Administración incluye el número de series con huecos de
+  numeración.
+- `RatingRefreshState` incorpora `results` con el detalle de los libros
+  actualizados.
+
 ## [0.6.4] - 2026-12-29
 
 ### Added
