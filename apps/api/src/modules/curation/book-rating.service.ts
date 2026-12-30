@@ -10,18 +10,24 @@ export interface ProviderRatingInput {
   checkedAt?: Date | null;
 }
 
+export interface RatingAggregate {
+  rating: number | null;
+  ratingCount: number | null;
+  ratingSource: string | null;
+}
+
 @Injectable()
 export class BookRatingService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async applyProviderRating(input: ProviderRatingInput): Promise<void> {
+  async applyProviderRating(input: ProviderRatingInput): Promise<RatingAggregate> {
     const rating = normalizeRating(input.rating);
     const ratingsCount = normalizeCount(input.ratingsCount);
     const checkedAt = input.checkedAt === undefined ? new Date() : input.checkedAt;
     const provider = input.provider.trim().slice(0, 64);
-    if (!provider) return;
+    if (!provider) return { rating: null, ratingCount: null, ratingSource: null };
 
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       await tx.bookRating.upsert({
         where: { bookId_provider: { bookId: input.bookId, provider } },
         update: { rating, ratingsCount, checkedAt },
@@ -33,7 +39,7 @@ export class BookRatingService {
           checkedAt,
         },
       });
-      await this.recomputeWith(tx, input.bookId);
+      return this.recomputeWith(tx, input.bookId);
     });
   }
 
@@ -58,7 +64,10 @@ export class BookRatingService {
     });
   }
 
-  private async recomputeWith(tx: Prisma.TransactionClient, bookId: string): Promise<void> {
+  private async recomputeWith(
+    tx: Prisma.TransactionClient,
+    bookId: string,
+  ): Promise<RatingAggregate> {
     const rows = await tx.bookRating.findMany({
       where: { bookId, rating: { not: null } },
       orderBy: { provider: 'asc' },
@@ -89,6 +98,8 @@ export class BookRatingService {
       where: { id: bookId },
       data: { rating, ratingCount: ratingsCount, ratingSource },
     });
+
+    return { rating, ratingCount: ratingsCount, ratingSource };
   }
 }
 

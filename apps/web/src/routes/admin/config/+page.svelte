@@ -19,6 +19,7 @@
   import { curationApi } from '#lib/api/curation.js';
   import { askConfirm } from '#lib/stores/confirm.svelte.js';
   import Icon from '#lib/components/Icon.svelte';
+  import RatingStars from '#lib/components/RatingStars.svelte';
   import MetadataProvidersPanel from '#lib/components/MetadataProvidersPanel.svelte';
   import ApiAccessPanel from '#lib/components/ApiAccessPanel.svelte';
   import OpdsCheckPanel from '#lib/components/OpdsCheckPanel.svelte';
@@ -287,6 +288,19 @@
       dateStyle: 'short',
       timeStyle: 'short',
     });
+  }
+
+  function ratingSourceLabel(source: string | null): string {
+    switch (source) {
+      case 'hardcover':
+        return 'Hardcover';
+      case 'openlibrary':
+        return 'Open Library';
+      case 'combined':
+        return 'Combinada';
+      default:
+        return source ?? '—';
+    }
   }
 
   function formatBytes(value: number): string {
@@ -975,6 +989,25 @@
             {/each}
           </ul>
         </details>
+      {/if}
+
+      {#if ratings.results.length > 0}
+        <details class="moves" open>
+          <summary>Puntuaciones cargadas ({ratings.results.length})</summary>
+          <ul class="move-list">
+            {#each ratings.results as result (result.bookId)}
+              <li>
+                <a href={`/books/${result.bookId}`}>{result.title}</a>
+                <div class="rating-result-line">
+                  <RatingStars rating={result.rating} size={14} />
+                  <span>Fuente: {ratingSourceLabel(result.ratingSource)}</span>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        </details>
+      {:else if ratings.finishedAt}
+        <p class="muted">No se cargaron puntuaciones nuevas.</p>
       {/if}
     {/if}
   </section>
