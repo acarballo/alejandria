@@ -22,6 +22,7 @@ import type {
   BookIssuesResponse,
   BookMetadataDetailsResponse,
   BookMetadataImportResult,
+  EpubCheckState,
   IsbnCandidatesResponse,
   LanguageCheckState,
   RatingRefreshState,
@@ -37,6 +38,7 @@ import { ImportBookMetadataDto } from './dto/import-book-metadata.dto';
 import { RefreshBookRatingsDto } from './dto/refresh-book-ratings.dto';
 import { LanguageCheckService } from './language-check.service';
 import { RatingRefreshService } from './rating-refresh.service';
+import { EpubCheckService } from './epub-check.service';
 
 @Controller('admin')
 @Roles('ADMIN')
@@ -46,6 +48,7 @@ export class CurationController {
     private readonly metadataService: MetadataService,
     private readonly languageCheck: LanguageCheckService,
     private readonly ratingRefresh: RatingRefreshService,
+    private readonly epubCheck: EpubCheckService,
   ) {}
 
   @Get('overview')
@@ -72,6 +75,17 @@ export class CurationController {
   @Get('issues/languages/state')
   languageState(): LanguageCheckState {
     return this.languageCheck.getState();
+  }
+
+  @Post('issues/epub/scan')
+  @HttpCode(202)
+  scanEpub(): EpubCheckState {
+    return this.epubCheck.start();
+  }
+
+  @Get('issues/epub/state')
+  epubState(): EpubCheckState {
+    return this.epubCheck.getState();
   }
 
   @Post('books/ratings/refresh')

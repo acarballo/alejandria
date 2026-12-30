@@ -6,6 +6,7 @@ import type {
   BookMetadataDetailsResponse,
   BookMetadataImportRequest,
   BookMetadataImportResult,
+  EpubCheckState,
   IsbnCandidatesResponse,
   LanguageCheckState,
   RatingRefreshState,
@@ -40,6 +41,11 @@ export const curationApi = {
   languageCheckState: () => apiFetch<LanguageCheckState>('/admin/issues/languages/state'),
   scanLanguages: () =>
     apiFetch<LanguageCheckState>('/admin/issues/languages/scan', {
+      method: 'POST',
+    }),
+  epubCheckState: () => apiFetch<EpubCheckState>('/admin/issues/epub/state'),
+  checkEpubs: () =>
+    apiFetch<EpubCheckState>('/admin/issues/epub/scan', {
       method: 'POST',
     }),
   ratingRefreshState: () => apiFetch<RatingRefreshState>('/admin/books/ratings/state'),

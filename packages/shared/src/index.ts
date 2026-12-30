@@ -304,6 +304,25 @@ export interface RatingRefreshState {
   lastError: string | null;
 }
 
+export interface EpubCheckProblem {
+  bookId: string;
+  title: string;
+  filePath: string;
+  errors: string[];
+}
+
+export interface EpubCheckState {
+  running: boolean;
+  total: number;
+  processed: number;
+  valid: number;
+  problematic: number;
+  problems: EpubCheckProblem[];
+  startedAt: string | null;
+  finishedAt: string | null;
+  lastError: string | null;
+}
+
 export interface AuthorIssueGroup {
   key: string;
   reason: 'variant' | 'combined';

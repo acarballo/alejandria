@@ -1546,6 +1546,25 @@ textarea {
   color: var(--text);
 }
 
+.move-list .epub-problem-list {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.35rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--warn);
+  font-size: 0.75rem;
+}
+
+.move-list .epub-problem-list li {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
 .issue-group {
   background: var(--surface);
   border: 1px solid var(--surface-2);
