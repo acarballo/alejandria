@@ -10,6 +10,7 @@ import type {
   IsbnCandidatesResponse,
   LanguageCheckState,
   RatingRefreshState,
+  SeriesIssuesResponse,
 } from '@alejandria/shared';
 import { apiFetch } from './client';
 
@@ -38,6 +39,7 @@ export interface BookAuthorPayload {
 export const curationApi = {
   authorIssues: () => apiFetch<AuthorIssuesResponse>('/admin/issues/authors'),
   bookIssues: () => apiFetch<BookIssuesResponse>('/admin/issues/books'),
+  seriesIssues: () => apiFetch<SeriesIssuesResponse>('/admin/issues/series'),
   languageCheckState: () => apiFetch<LanguageCheckState>('/admin/issues/languages/state'),
   scanLanguages: () =>
     apiFetch<LanguageCheckState>('/admin/issues/languages/scan', {

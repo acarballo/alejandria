@@ -343,6 +343,19 @@ export interface AuthorIssuesResponse {
   combined: AuthorIssueGroup[];
 }
 
+export interface SeriesGapGroup {
+  seriesId: string;
+  seriesName: string;
+  bookCount: number;
+  maxIndex: number;
+  presentIndexes: number[];
+  missingIndexes: number[];
+}
+
+export interface SeriesIssuesResponse {
+  gaps: SeriesGapGroup[];
+}
+
 export type BookIssueKind =
   | 'missing-cover'
   | 'missing-isbn'
@@ -590,6 +603,9 @@ export interface AdminOverview {
   bookIssues: {
     total: number;
     byKind: Record<BookIssueKind, number>;
+  };
+  seriesIssues: {
+    gaps: number;
   };
   pendingImports: number;
 }

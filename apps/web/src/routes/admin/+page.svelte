@@ -42,8 +42,12 @@
   const authorIssueCount = $derived(
     (overview?.authorIssues.variants ?? 0) + (overview?.authorIssues.combined ?? 0),
   );
+  const seriesIssueCount = $derived(overview?.seriesIssues.gaps ?? 0);
   const totalIssues = $derived(
-    (overview?.bookIssues.total ?? 0) + authorIssueCount + (overview?.pendingImports ?? 0),
+    (overview?.bookIssues.total ?? 0) +
+      authorIssueCount +
+      seriesIssueCount +
+      (overview?.pendingImports ?? 0),
   );
 </script>
 
@@ -87,6 +91,7 @@
       <div class="admin-substat">
         <span>Autores: {authorIssueCount}</span>
         <span>Libros: {overview.bookIssues.total}</span>
+        <span>Series: {seriesIssueCount}</span>
         <span>Importaciones: {overview.pendingImports}</span>
       </div>
       <a class="btn btn-ghost" href="/admin/calidad">Revisar</a>

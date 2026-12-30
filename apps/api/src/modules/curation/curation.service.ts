@@ -12,6 +12,8 @@ import type {
   BookIssuesResponse,
   BookMetadataImportResult,
   MetadataImportField,
+  SeriesGapGroup,
+  SeriesIssuesResponse,
 } from '@alejandria/shared';
 import { lstat, readdir, realpath, rmdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -76,17 +78,17 @@ export class CurationService {
   ) {}
 
   async overview(): Promise<AdminOverview> {
-    const [users, books, authors, series, categories, authorIssues, bookIssues] = await Promise.all(
-      [
+    const [users, books, authors, series, categories, authorIssues, seriesIssues, bookIssues] =
+      await Promise.all([
         this.prisma.user.count(),
         this.prisma.book.count(),
         this.prisma.author.count({ where: { mergedIntoId: null } }),
         this.prisma.series.count(),
         this.prisma.category.count(),
         this.authorIssues(),
+        this.seriesIssues(),
         this.bookIssues(),
-      ],
-    );
+      ]);
 
     const byKind = Object.fromEntries(
       BOOK_ISSUE_ORDER.map((kind) => [
@@ -109,8 +111,59 @@ export class CurationService {
         total: Object.values(byKind).reduce((total, count) => total + count, 0),
         byKind,
       },
+      seriesIssues: {
+        gaps: seriesIssues.gaps.length,
+      },
       pendingImports: bookIssues.failedImports.length,
     };
+  }
+
+  async seriesIssues(): Promise<SeriesIssuesResponse> {
+    const series = await this.prisma.series.findMany({
+      include: {
+        books: { select: { id: true, title: true, seriesIndex: true } },
+      },
+    });
+
+    const gaps: SeriesGapGroup[] = [];
+    for (const entry of series) {
+      const present = new Set<number>();
+      for (const book of entry.books) {
+        if (book.seriesIndex == null) continue;
+        const value = Number(book.seriesIndex);
+        if (Number.isInteger(value) && value > 0) {
+          present.add(value);
+        }
+      }
+
+      if (present.size === 0) continue;
+
+      const presentIndexes = [...present].sort((a, b) => a - b);
+      const maxIndex = presentIndexes[presentIndexes.length - 1];
+      if (maxIndex == null) continue;
+      const missingIndexes: number[] = [];
+      for (let index = 1; index <= maxIndex; index += 1) {
+        if (!present.has(index)) missingIndexes.push(index);
+      }
+      if (missingIndexes.length === 0) continue;
+
+      gaps.push({
+        seriesId: entry.id,
+        seriesName: entry.name,
+        bookCount: entry.books.length,
+        maxIndex,
+        presentIndexes,
+        missingIndexes,
+      });
+    }
+
+    gaps.sort(
+      (a, b) =>
+        b.missingIndexes.length - a.missingIndexes.length ||
+        a.seriesName.localeCompare(b.seriesName, 'es', { sensitivity: 'base' }),
+    );
+
+    return { gaps };
   }
 
   async authorIssues(): Promise<AuthorIssuesResponse> {
