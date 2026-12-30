@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import type {
     AppSettings,
+    EpubCheckState,
     ImportJobSummary,
     ImportScanResult,
     ImportWatcherState,
@@ -114,6 +115,11 @@
   let ratingsStarting = $state(false);
   let ratingsPollTimer: ReturnType<typeof setTimeout> | undefined;
 
+  let epubCheck = $state<EpubCheckState | null>(null);
+  let epubCheckError = $state<string | null>(null);
+  let epubCheckStarting = $state(false);
+  let epubCheckPollTimer: ReturnType<typeof setTimeout> | undefined;
+
   const lastImportScan = $derived(importScan ?? watcher?.lastScan ?? null);
 
   onMount(() => {
@@ -123,6 +129,7 @@
       await refreshNormalize();
       await refreshImportStatus();
       await refreshRatingsState();
+      await refreshEpubCheck();
       await scrollToHash();
     })();
   });
@@ -139,6 +146,7 @@
     if (normalizePollTimer) clearTimeout(normalizePollTimer);
     if (importPollTimer) clearTimeout(importPollTimer);
     if (ratingsPollTimer) clearTimeout(ratingsPollTimer);
+    if (epubCheckPollTimer) clearTimeout(epubCheckPollTimer);
   });
 
   $effect(() => {
@@ -310,6 +318,39 @@
       ratingsPollTimer = setTimeout(() => {
         void refreshRatingsState();
       }, 2000);
+    }
+  }
+
+  async function refreshEpubCheck(): Promise<void> {
+    try {
+      epubCheck = await curationApi.epubCheckState();
+    } catch {
+      // El estado de la revisión de EPUB no es crítico.
+    } finally {
+      scheduleEpubCheckPoll();
+    }
+  }
+
+  function scheduleEpubCheckPoll(): void {
+    if (epubCheckPollTimer) clearTimeout(epubCheckPollTimer);
+    if (epubCheck?.running) {
+      epubCheckPollTimer = setTimeout(() => {
+        void refreshEpubCheck();
+      }, 2000);
+    }
+  }
+
+  async function startEpubCheck(): Promise<void> {
+    epubCheckError = null;
+    epubCheckStarting = true;
+    try {
+      epubCheck = await curationApi.checkEpubs();
+      scheduleEpubCheckPoll();
+    } catch (cause) {
+      epubCheckError =
+        cause instanceof Error ? cause.message : 'No se pudo iniciar la revisión de EPUB';
+    } finally {
+      epubCheckStarting = false;
     }
   }
 
@@ -738,6 +779,106 @@
                 <strong>{failure.path}</strong>
                 <br />
                 {failure.message}
+              </li>
+            {/each}
+          </ul>
+        </details>
+      {/if}
+    {/if}
+  </section>
+
+  <section class="config-section-card">
+    <div class="config-section-head">
+      <div class="config-section-title">
+        <Icon name="book" size={18} />
+        <div>
+          <h2>Integridad de EPUB</h2>
+          <p class="muted">
+            Revisa todos los EPUB de la biblioteca para detectar archivos dañados o estructuras
+            incompletas.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button
+        class="btn"
+        type="button"
+        onclick={() => void startEpubCheck()}
+        disabled={epubCheck?.running || epubCheckStarting}
+      >
+        {epubCheck?.running || epubCheckStarting ? 'Revisando…' : 'Revisar todos los EPUB'}
+      </button>
+      <button
+        class="btn btn-ghost"
+        type="button"
+        onclick={() => void refreshEpubCheck()}
+        disabled={epubCheck?.running || epubCheckStarting}
+      >
+        Refrescar estado
+      </button>
+    </div>
+
+    <p class="muted">
+      Comprueba el archivo, el ZIP, <code>container.xml</code>, el OPF, el manifiesto, la espina y
+      los recursos referenciados. No modifica ningún archivo.
+    </p>
+
+    {#if epubCheckError}
+      <p class="error" role="alert">{epubCheckError}</p>
+    {/if}
+
+    {#if epubCheck}
+      <div class="config-stat-grid config-stat-grid-wide">
+        <div class="config-stat">
+          <span>Total</span>
+          <strong>{epubCheck.total}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Procesados</span>
+          <strong>{epubCheck.processed}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Correctos</span>
+          <strong>{epubCheck.valid}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Con problemas</span>
+          <strong>{epubCheck.problematic}</strong>
+        </div>
+      </div>
+
+      {#if epubCheck.running}
+        <p class="badge muted">En curso…</p>
+      {:else if epubCheck.finishedAt}
+        <p class="badge ok" role="status" aria-live="polite">Finalizado</p>
+      {/if}
+      {#if epubCheck.lastError}
+        <p class="error" role="alert">{epubCheck.lastError}</p>
+      {/if}
+
+      {#if epubCheck.finishedAt && epubCheck.problematic === 0}
+        <p class="muted">No se detectaron problemas en los EPUB revisados.</p>
+      {/if}
+
+      {#if epubCheck.problems.length > 0}
+        <details class="moves" open>
+          <summary>Ver libros con problemas ({epubCheck.problematic})</summary>
+          {#if epubCheck.problems.length < epubCheck.problematic}
+            <p class="muted">
+              Mostrando los primeros {epubCheck.problems.length} de {epubCheck.problematic}.
+            </p>
+          {/if}
+          <ul class="move-list">
+            {#each epubCheck.problems as problem (problem.bookId)}
+              <li>
+                <a href={`/books/${problem.bookId}`}>{problem.title}</a>
+                <ul class="epub-problem-list">
+                  {#each problem.errors as message (message)}
+                    <li>{message}</li>
+                  {/each}
+                </ul>
               </li>
             {/each}
           </ul>
