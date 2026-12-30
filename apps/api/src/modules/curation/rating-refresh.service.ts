@@ -48,7 +48,11 @@ export class RatingRefreshService {
   }
 
   getState(): RatingRefreshState {
-    return { ...this.state, errors: [...this.state.errors] };
+    return {
+      ...this.state,
+      errors: [...this.state.errors],
+      results: this.state.results.map((result) => ({ ...result })),
+    };
   }
 
   private async run(limit: number): Promise<void> {
@@ -71,7 +75,7 @@ export class RatingRefreshService {
               );
 
               if (detail?.rating != null) {
-                await this.bookRatings.applyProviderRating({
+                const aggregate = await this.bookRatings.applyProviderRating({
                   bookId: book.id,
                   provider: HARDCOVER_PROVIDER,
                   rating: detail.rating,
@@ -79,6 +83,15 @@ export class RatingRefreshService {
                   checkedAt: new Date(),
                 });
                 this.state.updated += 1;
+                if (aggregate.rating != null) {
+                  this.state.results.push({
+                    bookId: book.id,
+                    title: book.title,
+                    isbn13: book.isbn13,
+                    rating: aggregate.rating,
+                    ratingSource: aggregate.ratingSource,
+                  });
+                }
               } else {
                 await this.bookRatings.markProviderChecked(book.id, HARDCOVER_PROVIDER);
                 this.state.withoutRating += 1;
@@ -138,6 +151,7 @@ function createState(): RatingRefreshState {
     withoutRating: 0,
     failed: 0,
     errors: [],
+    results: [],
     startedAt: null,
     finishedAt: null,
     lastError: null,

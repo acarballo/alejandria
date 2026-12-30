@@ -291,6 +291,14 @@ export interface LanguageCheckState {
   lastError: string | null;
 }
 
+export interface RatingRefreshItem {
+  bookId: string;
+  title: string;
+  isbn13: string;
+  rating: number;
+  ratingSource: string | null;
+}
+
 export interface RatingRefreshState {
   running: boolean;
   total: number;
@@ -299,6 +307,7 @@ export interface RatingRefreshState {
   withoutRating: number;
   failed: number;
   errors: string[];
+  results: RatingRefreshItem[];
   startedAt: string | null;
   finishedAt: string | null;
   lastError: string | null;

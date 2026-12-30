@@ -1565,6 +1565,15 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.rating-result-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+}
+
 .issue-group {
   background: var(--surface);
   border: 1px solid var(--surface-2);
