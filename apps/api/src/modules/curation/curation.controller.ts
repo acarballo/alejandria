@@ -19,6 +19,7 @@ import type {
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
   BookDeletionResult,
+  BookLocation,
   BookIssuesResponse,
   BookMetadataDetailsResponse,
   BookMetadataImportResult,
@@ -108,6 +109,11 @@ export class CurationController {
   @Get('books/:id/isbn-candidates')
   isbnCandidates(@Param('id') id: string): Promise<IsbnCandidatesResponse> {
     return this.metadataService.isbnCandidates(id);
+  }
+
+  @Get('books/:id/location')
+  bookLocation(@Param('id') id: string): Promise<BookLocation> {
+    return this.curationService.getBookLocation(id);
   }
 
   @Get('books/:id/metadata-details')
