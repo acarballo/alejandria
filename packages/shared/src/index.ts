@@ -297,6 +297,9 @@ export interface RatingRefreshItem {
   isbn13: string;
   rating: number;
   ratingSource: string | null;
+  previousRating: number | null;
+  previousRatingSource: string | null;
+  previousRatingAt: string | null;
 }
 
 export interface RatingRefreshState {

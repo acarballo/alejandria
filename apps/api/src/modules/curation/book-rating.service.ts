@@ -96,7 +96,12 @@ export class BookRatingService {
 
     await tx.book.update({
       where: { id: bookId },
-      data: { rating, ratingCount: ratingsCount, ratingSource },
+      data: {
+        rating,
+        ratingCount: ratingsCount,
+        ratingSource,
+        ratingUpdatedAt: new Date(),
+      },
     });
 
     return { rating, ratingCount: ratingsCount, ratingSource };

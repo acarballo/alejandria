@@ -16,6 +16,9 @@ interface RefreshBookRow {
   id: string;
   title: string;
   isbn13: string;
+  rating: number | null;
+  ratingSource: string | null;
+  ratingUpdatedAt: Date | string | null;
 }
 
 @Injectable()
@@ -90,6 +93,9 @@ export class RatingRefreshService {
                     isbn13: book.isbn13,
                     rating: aggregate.rating,
                     ratingSource: aggregate.ratingSource,
+                    previousRating: book.rating,
+                    previousRatingSource: book.ratingSource,
+                    previousRatingAt: toIsoString(book.ratingUpdatedAt),
                   });
                 }
               } else {
@@ -128,7 +134,8 @@ export class RatingRefreshService {
 
   private async selectBooks(limit: number): Promise<RefreshBookRow[]> {
     return this.prisma.$queryRaw<RefreshBookRow[]>(Prisma.sql`
-      SELECT b.id, b.title, b.isbn13
+      SELECT b.id, b.title, b.isbn13,
+        b.rating, b.rating_source AS ratingSource, b.rating_updated_at AS ratingUpdatedAt
       FROM books b
       LEFT JOIN book_ratings r
         ON r.book_id = b.id AND r.provider = ${HARDCOVER_PROVIDER}
@@ -160,6 +167,12 @@ function createState(): RatingRefreshState {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function toIsoString(value: Date | string | null): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 function isRateLimitMessage(message: string): boolean {
