@@ -884,6 +884,11 @@ textarea {
   white-space: nowrap;
 }
 
+.author-order-note {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+}
+
 .author-external-link {
   font-size: 0.8rem;
 }

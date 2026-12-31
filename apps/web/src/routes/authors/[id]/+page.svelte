@@ -66,6 +66,9 @@
     <h1>{data?.name ?? 'Autor'}</h1>
     {#if data}
       <p class="muted">{data.bookCount} {data.bookCount === 1 ? 'libro' : 'libros'}</p>
+      <p class="muted author-order-note">
+        Ordenados por serie y número de volumen; los libros sin serie, por título.
+      </p>
     {/if}
   </div>
   <div class="head-links">
