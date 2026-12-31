@@ -372,6 +372,14 @@ export interface SeriesIssuesResponse {
   gaps: SeriesGapGroup[];
 }
 
+export interface SeriesDeletionResult {
+  seriesId: string;
+  seriesName: string;
+  bookCount: number;
+  sidecarsUpdated: number;
+  warnings: string[];
+}
+
 export type BookIssueKind =
   | 'missing-cover'
   | 'missing-isbn'
