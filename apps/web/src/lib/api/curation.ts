@@ -12,6 +12,7 @@ import type {
   LanguageCheckState,
   RatingRefreshState,
   RatingStats,
+  SeriesDeletionResult,
   SeriesIssuesResponse,
 } from '@alejandria/shared';
 import { apiFetch } from './client';
@@ -105,6 +106,10 @@ export const curationApi = {
     }),
   deleteBook: (id: string) =>
     apiFetch<BookDeletionResult>(`/admin/books/${id}`, {
+      method: 'DELETE',
+    }),
+  deleteSeries: (id: string) =>
+    apiFetch<SeriesDeletionResult>(`/admin/series/${id}`, {
       method: 'DELETE',
     }),
 };

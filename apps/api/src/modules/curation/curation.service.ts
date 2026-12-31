@@ -13,6 +13,7 @@ import type {
   BookIssuesResponse,
   BookMetadataImportResult,
   MetadataImportField,
+  SeriesDeletionResult,
   SeriesGapGroup,
   SeriesIssuesResponse,
 } from '@alejandria/shared';
@@ -116,6 +117,45 @@ export class CurationService {
         gaps: seriesIssues.gaps.length,
       },
       pendingImports: bookIssues.failedImports.length,
+    };
+  }
+
+  async deleteSeries(id: string): Promise<SeriesDeletionResult> {
+    const series = await this.prisma.series.findUnique({
+      where: { id },
+      include: {
+        books: { select: { id: true, title: true }, orderBy: { sortTitle: 'asc' } },
+      },
+    });
+    if (!series) {
+      throw new NotFoundException('Serie no encontrada');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.book.updateMany({
+        where: { seriesId: id },
+        data: { seriesId: null, seriesIndex: null },
+      });
+      await tx.series.delete({ where: { id } });
+    });
+
+    const warnings: string[] = [];
+    let sidecarsUpdated = 0;
+    for (const book of series.books) {
+      try {
+        await this.regenerateSidecars(book.id);
+        sidecarsUpdated += 1;
+      } catch (error) {
+        warnings.push(`${book.title}: ${messageOf(error)}`);
+      }
+    }
+
+    return {
+      seriesId: series.id,
+      seriesName: series.name,
+      bookCount: series.books.length,
+      sidecarsUpdated,
+      warnings,
     };
   }
 

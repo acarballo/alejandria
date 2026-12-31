@@ -28,6 +28,7 @@ import type {
   LanguageCheckState,
   RatingRefreshState,
   RatingStats,
+  SeriesDeletionResult,
   SeriesIssuesResponse,
 } from '@alejandria/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -177,6 +178,11 @@ export class CurationController {
   @Delete('books/:id')
   deleteBook(@Param('id') id: string): Promise<BookDeletionResult> {
     return this.curationService.deleteBook(id);
+  }
+
+  @Delete('series/:id')
+  deleteSeries(@Param('id') id: string): Promise<SeriesDeletionResult> {
+    return this.curationService.deleteSeries(id);
   }
 
   @Put('books/:id/authors')
