@@ -7,6 +7,36 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-30
+
+### Added
+
+- **Puntuación previa en el refresco:** el resultado de **Puntuaciones cargadas**
+  muestra la nota anterior, su fuente y la fecha en que se actualizó, o indica
+  `Sin puntuación previa` / `Fecha desconocida`. Nueva columna
+  `Book.ratingUpdatedAt` con migración `20261230120000_book_rating_updated_at`.
+- **Ruta del EPUB para administradores:** el editor de libros muestra la ruta del
+  archivo en solo lectura, con botón para copiarla y sin exponerla en la API
+  pública.
+- **Eliminar series:** botón **Eliminar serie** solo para administradores en
+  `/series/:id`, con confirmación, limpieza de `seriesId`/`seriesIndex` en todos
+  sus libros y regeneración de `metadata.opf`.
+- **Totales globales de puntuaciones:** **Configuración → Mantenimiento** muestra
+  libros totales, puntuados, sin puntuar y no puntuados sin ISBN, separados del
+  resultado del último lote.
+- **Ordenar por puntuación:** `GET /api/books?sort=rating` y la opción
+  **Puntuación** en Explorar; las mejores notas primero y los no puntuados al
+  final por título.
+- **Orden de la página de autor:** los libros se agrupan por serie, se ordenan por
+  `seriesIndex` ascendente y los libros sin serie quedan al final por título; se
+  indica el criterio en la propia página.
+
+### Changed
+
+- Nuevos endpoints administrativos: `GET /api/admin/books/:id/location`,
+  `DELETE /api/admin/series/:id` y `GET /api/admin/books/ratings/stats`.
+- `GET /api/books` acepta `sort=rating`.
+
 ## [0.6.5] - 2026-12-30
 
 ### Added

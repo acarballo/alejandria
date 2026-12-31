@@ -211,19 +211,29 @@ API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
   puntuación y otros campos seleccionados uno a uno.
 - **Series:** el editor de metadatos autocompleta series existentes, permite
   crear una nueva pendiente hasta guardar y avisa si se cambia el número de
-  serie.
+  serie. En la vista de una serie, un administrador puede eliminarla completa
+  desde su cabecera; se quita la serie y su número de todos sus libros y se
+  regeneran los sidecars.
 - **Reasignación de autores**: añadir existentes o nuevos con búsqueda, cambiar
   rol y ordenar el autor principal.
+- **Ruta del EPUB:** el editor muestra a los administradores la ruta del archivo
+  en solo lectura, con opción de copiarla.
 - **Puntuaciones:** combina las valoraciones de Open Library y Hardcover con una
   media ponderada por votos; el refresco manual se lanza desde **Configuración →
-  Mantenimiento**.
+  Mantenimiento**, muestra la nota previa y su fecha, y ofrece totales globales
+  de libros puntuados y sin puntuar.
 - Al guardar se **regeneran** `metadata.opf` y, si hay portada, `cover.jpg`.
 
 API: `GET /api/admin/issues/books`, `POST /api/admin/issues/languages/scan`,
 `GET /api/admin/issues/languages/state`, `GET /api/admin/books/:id/isbn-candidates`,
-`PATCH /api/admin/books/:id`, `PUT /api/admin/books/:id/authors`,
+`GET /api/admin/books/:id/location`, `PATCH /api/admin/books/:id`,
+`PUT /api/admin/books/:id/authors`, `DELETE /api/admin/series/:id`,
 `POST /api/admin/books/ratings/refresh`, `GET /api/admin/books/ratings/state`,
-`GET /api/admin/metadata/providers` y `PUT /api/admin/metadata/providers/:id`.
+`GET /api/admin/books/ratings/stats`, `GET /api/admin/metadata/providers` y
+`PUT /api/admin/metadata/providers/:id`.
+
+En `/authors/:id` los libros se ordenan por serie y número de volumen; los libros
+sin serie van al final por título.
 
 ### Series
 
@@ -252,15 +262,15 @@ ejecución del reescan sigue estando en **Configuración → Mantenimiento**.
 
 Endpoints **públicos** (sin sesión, modo consulta):
 
-| Endpoint                                    | Descripción                                                                                                                                      |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/books`                            | Listado paginado con `search`, `author`, `series`, `category`, `tag`, `language`, `decade`, `sort` (`recent`/`title`/`author`), `page` y `limit` |
-| `GET /api/books/decades`                    | Décadas disponibles con recuento de libros                                                                                                       |
-| `GET /api/books/:id`                        | Ficha del libro                                                                                                                                  |
-| `GET /api/authors` · `GET /api/authors/:id` | Autores y libros del autor                                                                                                                       |
-| `GET /api/series` · `GET /api/series/:id`   | Series y libros de la serie                                                                                                                      |
-| `GET /api/categories` · `GET /api/tags`     | Categorías y etiquetas con recuento                                                                                                              |
-| `GET /api/languages`                        | Idiomas disponibles con recuento (normaliza `spa`/`es` → `es`)                                                                                   |
+| Endpoint                                    | Descripción                                                                                                                                               |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/books`                            | Listado paginado con `search`, `author`, `series`, `category`, `tag`, `language`, `decade`, `sort` (`recent`/`title`/`author`/`rating`), `page` y `limit` |
+| `GET /api/books/decades`                    | Décadas disponibles con recuento de libros                                                                                                                |
+| `GET /api/books/:id`                        | Ficha del libro                                                                                                                                           |
+| `GET /api/authors` · `GET /api/authors/:id` | Autores y libros del autor                                                                                                                                |
+| `GET /api/series` · `GET /api/series/:id`   | Series y libros de la serie                                                                                                                               |
+| `GET /api/categories` · `GET /api/tags`     | Categorías y etiquetas con recuento                                                                                                                       |
+| `GET /api/languages`                        | Idiomas disponibles con recuento (normaliza `spa`/`es` → `es`)                                                                                            |
 
 Protegido (requiere sesión): `GET /api/books/:id/file` (descarga del EPUB).
 
