@@ -1002,6 +1002,19 @@
                   <RatingStars rating={result.rating} size={14} />
                   <span>Fuente: {ratingSourceLabel(result.ratingSource)}</span>
                 </div>
+                <span class="rating-previous">
+                  {#if result.previousRating != null}
+                    Anterior: {result.previousRating.toFixed(1).replace('.', ',')}
+                    {#if result.previousRatingSource}
+                      · {ratingSourceLabel(result.previousRatingSource)}
+                    {/if}
+                    · {result.previousRatingAt
+                      ? formatDateTime(result.previousRatingAt)
+                      : 'Fecha desconocida'}
+                  {:else}
+                    Sin puntuación previa
+                  {/if}
+                </span>
               </li>
             {/each}
           </ul>

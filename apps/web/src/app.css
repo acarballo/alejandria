@@ -1583,6 +1583,12 @@ textarea {
   font-size: 0.75rem;
 }
 
+.rating-previous {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+}
+
 .issue-group {
   background: var(--surface);
   border: 1px solid var(--surface-2);
