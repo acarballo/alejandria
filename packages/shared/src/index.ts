@@ -308,6 +308,13 @@ export interface RatingRefreshItem {
   previousRatingAt: string | null;
 }
 
+export interface RatingStats {
+  totalBooks: number;
+  ratedBooks: number;
+  unratedBooks: number;
+  unratedWithoutIsbn: number;
+}
+
 export interface RatingRefreshState {
   running: boolean;
   total: number;

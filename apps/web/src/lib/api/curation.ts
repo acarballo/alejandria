@@ -11,6 +11,7 @@ import type {
   IsbnCandidatesResponse,
   LanguageCheckState,
   RatingRefreshState,
+  RatingStats,
   SeriesIssuesResponse,
 } from '@alejandria/shared';
 import { apiFetch } from './client';
@@ -52,6 +53,7 @@ export const curationApi = {
       method: 'POST',
     }),
   ratingRefreshState: () => apiFetch<RatingRefreshState>('/admin/books/ratings/state'),
+  ratingStats: () => apiFetch<RatingStats>('/admin/books/ratings/stats'),
   refreshRatings: (limit: number) =>
     apiFetch<RatingRefreshState>('/admin/books/ratings/refresh', {
       method: 'POST',

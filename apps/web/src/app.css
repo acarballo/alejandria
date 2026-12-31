@@ -2358,6 +2358,11 @@ textarea {
   margin-top: 0.85rem;
 }
 
+.ratings-block-title {
+  margin: 1rem 0 0.35rem;
+  font-size: 0.95rem;
+}
+
 .rating-limit-field {
   display: flex;
   align-items: center;

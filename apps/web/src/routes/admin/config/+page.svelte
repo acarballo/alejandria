@@ -10,6 +10,7 @@
     NormalizePlan,
     NormalizeState,
     RatingRefreshState,
+    RatingStats,
     RescanState,
     StoragePathKey,
     StorageStatusResponse,
@@ -111,6 +112,7 @@
   let importPollTimer: ReturnType<typeof setTimeout> | undefined;
 
   let ratings = $state<RatingRefreshState | null>(null);
+  let ratingStats = $state<RatingStats | null>(null);
   let ratingLimit = $state<string | number>(20);
   let ratingsError = $state<string | null>(null);
   let ratingsStarting = $state(false);
@@ -129,6 +131,7 @@
       await refreshRescan();
       await refreshNormalize();
       await refreshImportStatus();
+      await refreshRatingStats();
       await refreshRatingsState();
       await refreshEpubCheck();
       await scrollToHash();
@@ -316,9 +319,20 @@
     return `${formatted} ${units[unit]}`;
   }
 
+  async function refreshRatingStats(): Promise<void> {
+    try {
+      ratingStats = await curationApi.ratingStats();
+    } catch {
+      // Las estadísticas globales no son críticas para el resto de la pantalla.
+    }
+  }
+
   async function refreshRatingsState(): Promise<void> {
     try {
       ratings = await curationApi.ratingRefreshState();
+      if (ratings && !ratings.running) {
+        await refreshRatingStats();
+      }
     } catch {
       // El estado del refresco de puntuaciones no es crítico.
     } finally {
@@ -944,11 +958,36 @@
       libros sin comprobar y después los que tienen una comprobación más antigua.
     </p>
 
+    {#if ratingStats}
+      <h3 class="ratings-block-title">Estado de la biblioteca</h3>
+      <div class="config-stat-grid">
+        <div class="config-stat">
+          <span>Total</span>
+          <strong>{ratingStats.totalBooks}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Puntuados</span>
+          <strong>{ratingStats.ratedBooks}</strong>
+        </div>
+        <div class="config-stat">
+          <span>Sin puntuar</span>
+          <strong>{ratingStats.unratedBooks}</strong>
+        </div>
+      </div>
+      {#if ratingStats.unratedWithoutIsbn > 0}
+        <p class="muted">
+          De los no puntuados, {ratingStats.unratedWithoutIsbn} no tienen ISBN y no entran en el refresco
+          automático.
+        </p>
+      {/if}
+    {/if}
+
     {#if ratingsError}
       <p class="error" role="alert">{ratingsError}</p>
     {/if}
 
     {#if ratings}
+      <h3 class="ratings-block-title">Resultado del último lote</h3>
       <div class="config-stat-grid config-stat-grid-wide">
         <div class="config-stat">
           <span>Total</span>
