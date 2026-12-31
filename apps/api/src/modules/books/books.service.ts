@@ -34,18 +34,36 @@ export class BooksService {
     const limit = query.limit ?? 30;
     const where = this.buildWhere(query);
 
-    if (query.sort === 'author') {
+    if (query.sort === 'author' || query.sort === 'rating') {
       const allBooks = await this.prisma.book.findMany({ where, include: SUMMARY_INCLUDE });
-      allBooks.sort((a, b) => {
-        const authorA = this.primaryAuthorKey(a);
-        const authorB = this.primaryAuthorKey(b);
-        return (
-          authorA.localeCompare(authorB, 'es', { sensitivity: 'base' }) ||
-          (a.sortTitle ?? a.title).localeCompare(b.sortTitle ?? b.title, 'es', {
-            sensitivity: 'base',
-          })
-        );
-      });
+      if (query.sort === 'author') {
+        allBooks.sort((a, b) => {
+          const authorA = this.primaryAuthorKey(a);
+          const authorB = this.primaryAuthorKey(b);
+          return (
+            authorA.localeCompare(authorB, 'es', { sensitivity: 'base' }) ||
+            (a.sortTitle ?? a.title).localeCompare(b.sortTitle ?? b.title, 'es', {
+              sensitivity: 'base',
+            })
+          );
+        });
+      } else {
+        allBooks.sort((a, b) => {
+          if (a.rating == null && b.rating == null) {
+            return (a.sortTitle ?? a.title).localeCompare(b.sortTitle ?? b.title, 'es', {
+              sensitivity: 'base',
+            });
+          }
+          if (a.rating == null) return 1;
+          if (b.rating == null) return -1;
+          return (
+            b.rating - a.rating ||
+            (a.sortTitle ?? a.title).localeCompare(b.sortTitle ?? b.title, 'es', {
+              sensitivity: 'base',
+            })
+          );
+        });
+      }
 
       return {
         items: allBooks

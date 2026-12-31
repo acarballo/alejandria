@@ -36,7 +36,7 @@ export interface BookListParams {
   tag?: string;
   language?: string;
   decade?: number;
-  sort?: 'recent' | 'title' | 'author';
+  sort?: 'recent' | 'title' | 'author' | 'rating';
   page?: number;
   limit?: number;
 }

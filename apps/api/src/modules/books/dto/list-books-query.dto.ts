@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
-const SORTS = ['recent', 'title', 'author'] as const;
+const SORTS = ['recent', 'title', 'author', 'rating'] as const;
 
 export type BookSort = (typeof SORTS)[number];
 
