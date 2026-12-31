@@ -89,6 +89,18 @@ antigua. El proceso no descarga portadas, evita ejecuciones simultáneas y pausa
 las peticiones para respetar el límite de Hardcover. Un libro sin puntuación
 conserva la que ya tuviera y queda marcado como comprobado.
 
+Los resultados del lote incluyen la nota anterior, su fuente y la fecha de
+`Book.ratingUpdatedAt` cuando existe. El agregado guarda su última actualización
+en `ratingUpdatedAt`; las puntuaciones antiguas sin fecha fiable muestran
+`Fecha desconocida`.
+
+```text
+GET /api/admin/books/ratings/stats
+```
+
+Devuelve los totales globales de la biblioteca (`totalBooks`, `ratedBooks`,
+`unratedBooks` y `unratedWithoutIsbn`).
+
 ## Añadir un proveedor
 
 1. Implementar `MetadataProvider` en `apps/api/src/modules/metadata/providers/`.
