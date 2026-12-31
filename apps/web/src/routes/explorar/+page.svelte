@@ -16,7 +16,7 @@
   import Pagination from '#lib/components/Pagination.svelte';
   import { themeIcon } from '#lib/themes.js';
 
-  type Sort = 'recent' | 'title' | 'author';
+  type Sort = 'recent' | 'title' | 'author' | 'rating';
 
   const LIMIT = 12;
 
@@ -32,7 +32,9 @@
   );
   const sortParam = $derived(params.get('sort'));
   const sort = $derived<Sort>(
-    sortParam === 'title' || sortParam === 'author' ? sortParam : 'recent',
+    sortParam === 'title' || sortParam === 'author' || sortParam === 'rating'
+      ? sortParam
+      : 'recent',
   );
   const currentPage = $derived(Math.max(1, Number(params.get('page') ?? '1') || 1));
 
@@ -478,6 +480,7 @@
         <option value="recent">Recientes</option>
         <option value="title">Título</option>
         <option value="author">Autor</option>
+        <option value="rating">Puntuación</option>
       </select>
 
       <button
