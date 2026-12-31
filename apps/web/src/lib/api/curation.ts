@@ -2,6 +2,7 @@ import type {
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
   BookDeletionResult,
+  BookLocation,
   BookIssuesResponse,
   BookMetadataDetailsResponse,
   BookMetadataImportRequest,
@@ -59,6 +60,7 @@ export const curationApi = {
     }),
   isbnCandidates: (bookId: string) =>
     apiFetch<IsbnCandidatesResponse>(`/admin/books/${bookId}/isbn-candidates`),
+  bookLocation: (bookId: string) => apiFetch<BookLocation>(`/admin/books/${bookId}/location`),
   metadataDetails: (bookId: string) =>
     apiFetch<BookMetadataDetailsResponse>(`/admin/books/${bookId}/metadata-details`),
   importBookMetadata: (bookId: string, body: BookMetadataImportRequest) =>

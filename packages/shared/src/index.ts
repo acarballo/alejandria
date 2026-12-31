@@ -105,6 +105,12 @@ export interface BookDetail extends BookSummary {
   ratingSource?: string | null;
 }
 
+export interface BookLocation {
+  bookId: string;
+  filePath: string;
+  directory: string;
+}
+
 export interface BookDeletionResult {
   bookId: string;
   title: string;

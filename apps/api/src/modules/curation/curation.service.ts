@@ -6,6 +6,7 @@ import type {
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
   BookDeletionResult,
+  BookLocation,
   BookIssueGroup,
   BookIssueItem,
   BookIssueKind,
@@ -489,6 +490,21 @@ export class CurationService {
 
     await this.prisma.book.update({ where: { id }, data });
     await this.regenerateSidecars(id);
+  }
+
+  async getBookLocation(id: string): Promise<BookLocation> {
+    const book = await this.prisma.book.findUnique({
+      where: { id },
+      select: { id: true, filePath: true },
+    });
+    if (!book) {
+      throw new NotFoundException('Libro no encontrado');
+    }
+    return {
+      bookId: book.id,
+      filePath: book.filePath,
+      directory: path.dirname(book.filePath),
+    };
   }
 
   async getBookCoverFile(

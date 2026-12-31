@@ -3,6 +3,7 @@
   import type {
     AuthorSummaryWithCount,
     BookDetail,
+    BookLocation,
     IsbnCandidate,
     SeriesSummaryWithCount,
   } from '@alejandria/shared';
@@ -12,6 +13,7 @@
   import IsbnLookupModal from '#lib/components/IsbnLookupModal.svelte';
   import MetadataImportModal from '#lib/components/MetadataImportModal.svelte';
   import { askConfirm } from '#lib/stores/confirm.svelte.js';
+  import { auth } from '#lib/stores/auth.svelte.js';
 
   type AuthorRole = NonNullable<BookAuthorPayload['role']>;
 
@@ -52,6 +54,11 @@
   let statusEl = $state<HTMLElement | null>(null);
   let savingMeta = $state(false);
   let savingAuthors = $state(false);
+  let location = $state<BookLocation | null>(null);
+  let locationLoading = $state(false);
+  let locationError = $state<string | null>(null);
+  let locationCopied = $state(false);
+  let locationCopyTimer: ReturnType<typeof setTimeout> | undefined;
 
   let title = $state('');
   let subtitle = $state('');
@@ -157,12 +164,16 @@
   });
 
   onMount(() => {
-    void load();
+    void (async () => {
+      await auth.load();
+      await load();
+    })();
   });
 
   onDestroy(() => {
     if (authorSearchTimer) clearTimeout(authorSearchTimer);
     if (seriesSearchTimer) clearTimeout(seriesSearchTimer);
+    if (locationCopyTimer) clearTimeout(locationCopyTimer);
   });
 
   async function load(): Promise<void> {
@@ -170,6 +181,9 @@
 
     loading = true;
     error = null;
+    location = null;
+    locationError = null;
+    locationCopied = false;
 
     try {
       const detail = await catalogApi.book(bookId);
@@ -216,6 +230,29 @@
       error = cause instanceof Error ? cause.message : 'No se pudo cargar el libro';
     } finally {
       loading = false;
+    }
+
+    if (auth.isAdmin) {
+      locationLoading = true;
+      try {
+        location = await curationApi.bookLocation(bookId);
+      } catch (cause) {
+        locationError = cause instanceof Error ? cause.message : 'No se pudo cargar la ruta';
+      } finally {
+        locationLoading = false;
+      }
+    }
+  }
+
+  async function copyLocation(): Promise<void> {
+    if (!location?.filePath) return;
+    try {
+      await navigator.clipboard.writeText(location.filePath);
+      locationCopied = true;
+      if (locationCopyTimer) clearTimeout(locationCopyTimer);
+      locationCopyTimer = setTimeout(() => (locationCopied = false), 2000);
+    } catch {
+      locationError = 'No se pudo copiar la ruta al portapapeles.';
     }
   }
 
@@ -1007,6 +1044,39 @@
 
     <p class="muted">Cambiar el título no renombra la carpeta. Ejecuta la normalización después.</p>
   </form>
+
+  {#if auth.isAdmin}
+    <section class="section book-location-section">
+      <h2>Ubicación del EPUB</h2>
+      {#if locationLoading}
+        <p class="muted">Cargando ruta…</p>
+      {:else if location}
+        <div class="location-field">
+          <span class="field-label">Ruta del EPUB</span>
+          <div class="location-row">
+            <input
+              class="location-input"
+              readonly
+              value={location.filePath}
+              aria-label="Ruta del EPUB"
+              onfocus={(event) => event.currentTarget.select()}
+            />
+            <button class="btn btn-ghost" type="button" onclick={() => void copyLocation()}>
+              {locationCopied ? 'Copiada' : 'Copiar ruta'}
+            </button>
+          </div>
+          <p class="muted location-hint">
+            La ruta no se edita desde aquí. Para mover el archivo usa Normalizar estructura.
+          </p>
+        </div>
+        {#if locationError}
+          <p class="error" role="alert">{locationError}</p>
+        {/if}
+      {:else if locationError}
+        <p class="muted">No se pudo cargar la ubicación: {locationError}</p>
+      {/if}
+    </section>
+  {/if}
 
   <section class="section author-section">
     <div class="author-section-head">
