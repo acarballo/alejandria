@@ -27,6 +27,7 @@ import type {
   IsbnCandidatesResponse,
   LanguageCheckState,
   RatingRefreshState,
+  RatingStats,
   SeriesIssuesResponse,
 } from '@alejandria/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -40,6 +41,7 @@ import { ImportBookMetadataDto } from './dto/import-book-metadata.dto';
 import { RefreshBookRatingsDto } from './dto/refresh-book-ratings.dto';
 import { LanguageCheckService } from './language-check.service';
 import { RatingRefreshService } from './rating-refresh.service';
+import { BookRatingService } from './book-rating.service';
 import { EpubCheckService } from './epub-check.service';
 
 @Controller('admin')
@@ -50,6 +52,7 @@ export class CurationController {
     private readonly metadataService: MetadataService,
     private readonly languageCheck: LanguageCheckService,
     private readonly ratingRefresh: RatingRefreshService,
+    private readonly bookRatings: BookRatingService,
     private readonly epubCheck: EpubCheckService,
   ) {}
 
@@ -104,6 +107,11 @@ export class CurationController {
   @Get('books/ratings/state')
   ratingsState(): RatingRefreshState {
     return this.ratingRefresh.getState();
+  }
+
+  @Get('books/ratings/stats')
+  ratingStats(): Promise<RatingStats> {
+    return this.bookRatings.getStats();
   }
 
   @Get('books/:id/isbn-candidates')

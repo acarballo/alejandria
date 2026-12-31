@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { RatingStats } from '@alejandria/shared';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -41,6 +42,26 @@ export class BookRatingService {
       });
       return this.recomputeWith(tx, input.bookId);
     });
+  }
+
+  async getStats(): Promise<RatingStats> {
+    const [totalBooks, ratedBooks, unratedWithoutIsbn] = await Promise.all([
+      this.prisma.book.count(),
+      this.prisma.book.count({ where: { rating: { not: null } } }),
+      this.prisma.book.count({
+        where: {
+          rating: null,
+          OR: [{ isbn13: null }, { isbn13: '' }],
+        },
+      }),
+    ]);
+
+    return {
+      totalBooks,
+      ratedBooks,
+      unratedBooks: totalBooks - ratedBooks,
+      unratedWithoutIsbn,
+    };
   }
 
   async markProviderChecked(
