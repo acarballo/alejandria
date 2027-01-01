@@ -142,6 +142,7 @@
 <BookEditModal
   bookId={editOpen && book ? book.id : null}
   onclose={() => (editOpen = false)}
+  oncoverchanged={() => (refreshToken += 1)}
   onsaved={() => {
     editOpen = false;
     refreshToken += 1;

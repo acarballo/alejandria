@@ -111,6 +111,16 @@ export interface BookLocation {
   directory: string;
 }
 
+export interface BookCoverUploadResult {
+  bookId: string;
+  coverHash: string;
+  coverUrl: string;
+  width: number | null;
+  height: number | null;
+  format: string;
+  bytes: number;
+}
+
 export interface BookDeletionResult {
   bookId: string;
   title: string;

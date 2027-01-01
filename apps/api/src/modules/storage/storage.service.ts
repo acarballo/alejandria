@@ -129,6 +129,16 @@ export class StorageService implements OnModuleInit {
     await rename(temporary, destination);
   }
 
+  async writeCoverJpegFromBuffer(cover: Buffer, directory: string): Promise<boolean> {
+    if (!(await this.pathExists(directory))) return false;
+
+    const destination = path.join(directory, 'cover.jpg');
+    const temporary = `${destination}.tmp-${process.pid}-${Date.now()}`;
+    await writeFile(temporary, cover);
+    await rename(temporary, destination);
+    return true;
+  }
+
   async writeCoverJpegFromHash(coverHash: string, directory: string): Promise<boolean> {
     for (const size of ['md', 'sm']) {
       const webp = path.join(this.coverDir, `${coverHash}-${size}.webp`);

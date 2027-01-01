@@ -642,6 +642,7 @@
 <BookEditModal
   bookId={bookEditId}
   onclose={() => (bookEditId = null)}
+  oncoverchanged={() => void load()}
   onsaved={() => {
     bookEditId = null;
     success = 'Libro actualizado.';

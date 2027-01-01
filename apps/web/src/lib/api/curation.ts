@@ -1,6 +1,7 @@
 import type {
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
+  BookCoverUploadResult,
   BookDeletionResult,
   BookLocation,
   BookIssuesResponse,
@@ -64,6 +65,14 @@ export const curationApi = {
   isbnCandidates: (bookId: string) =>
     apiFetch<IsbnCandidatesResponse>(`/admin/books/${bookId}/isbn-candidates`),
   bookLocation: (bookId: string) => apiFetch<BookLocation>(`/admin/books/${bookId}/location`),
+  uploadBookCover: (bookId: string, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return apiFetch<BookCoverUploadResult>(`/admin/books/${bookId}/cover`, {
+      method: 'POST',
+      body,
+    });
+  },
   metadataDetails: (bookId: string) =>
     apiFetch<BookMetadataDetailsResponse>(`/admin/books/${bookId}/metadata-details`),
   importBookMetadata: (bookId: string, body: BookMetadataImportRequest) =>

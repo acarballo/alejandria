@@ -7,10 +7,12 @@
     bookId,
     onclose,
     onsaved,
+    oncoverchanged,
   }: {
     bookId: string | null;
     onclose: () => void;
     onsaved?: () => void;
+    oncoverchanged?: () => void;
   } = $props();
 
   let dialog: HTMLDialogElement;
@@ -81,7 +83,7 @@
   <div class="tag-dialog-body">
     {#if bookId}
       {#key bookId}
-        <BookEditForm {bookId} onsaved={handleSaved} />
+        <BookEditForm {bookId} onsaved={handleSaved} {oncoverchanged} />
       {/key}
     {/if}
   </div>

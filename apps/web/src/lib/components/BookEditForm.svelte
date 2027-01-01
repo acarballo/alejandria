@@ -9,6 +9,7 @@
   } from '@alejandria/shared';
   import { catalogApi } from '#lib/api/catalog.js';
   import { curationApi, type BookAuthorPayload } from '#lib/api/curation.js';
+  import CoverImage from '#lib/components/CoverImage.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import IsbnLookupModal from '#lib/components/IsbnLookupModal.svelte';
   import MetadataImportModal from '#lib/components/MetadataImportModal.svelte';
@@ -36,7 +37,11 @@
   type AuthorOption =
     { kind: 'existing'; author: AuthorSummaryWithCount } | { kind: 'create'; name: string };
 
-  let { bookId, onsaved }: { bookId: string; onsaved?: () => void } = $props();
+  let {
+    bookId,
+    onsaved,
+    oncoverchanged,
+  }: { bookId: string; onsaved?: () => void; oncoverchanged?: () => void } = $props();
 
   const ROLES: Array<{ value: AuthorRole; label: string }> = [
     { value: 'AUTHOR', label: 'Autor' },
@@ -59,6 +64,13 @@
   let locationError = $state<string | null>(null);
   let locationCopied = $state(false);
   let locationCopyTimer: ReturnType<typeof setTimeout> | undefined;
+  let coverFile = $state<File | null>(null);
+  let coverPreviewUrl = $state<string | null>(null);
+  let coverUploading = $state(false);
+  let coverError = $state<string | null>(null);
+  let coverSuccess = $state<string | null>(null);
+  let coverInput = $state<HTMLInputElement | null>(null);
+  let coverObjectUrl: string | null = null;
 
   let title = $state('');
   let subtitle = $state('');
@@ -174,6 +186,7 @@
     if (authorSearchTimer) clearTimeout(authorSearchTimer);
     if (seriesSearchTimer) clearTimeout(seriesSearchTimer);
     if (locationCopyTimer) clearTimeout(locationCopyTimer);
+    if (coverObjectUrl) URL.revokeObjectURL(coverObjectUrl);
   });
 
   async function load(): Promise<void> {
@@ -184,6 +197,9 @@
     location = null;
     locationError = null;
     locationCopied = false;
+    clearCoverSelection();
+    coverError = null;
+    coverSuccess = null;
 
     try {
       const detail = await catalogApi.book(bookId);
@@ -253,6 +269,91 @@
       locationCopyTimer = setTimeout(() => (locationCopied = false), 2000);
     } catch {
       locationError = 'No se pudo copiar la ruta al portapapeles.';
+    }
+  }
+
+  function revokeCoverPreview(): void {
+    if (coverObjectUrl) {
+      URL.revokeObjectURL(coverObjectUrl);
+      coverObjectUrl = null;
+    }
+    coverPreviewUrl = null;
+  }
+
+  function clearCoverSelection(resetInput = true): void {
+    revokeCoverPreview();
+    coverFile = null;
+    if (resetInput && coverInput) {
+      coverInput.value = '';
+    }
+  }
+
+  function handleCoverFile(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    coverError = null;
+    coverSuccess = null;
+
+    if (!file) {
+      clearCoverSelection(false);
+      return;
+    }
+
+    const extensionAllowed = /\.(jpe?g|png|webp)$/i.test(file.name);
+    const mimeAllowed = /^image\/(jpeg|png|webp)$/i.test(file.type);
+    if (!extensionAllowed && !mimeAllowed) {
+      clearCoverSelection();
+      coverError = 'Formato no permitido. Usa una imagen JPEG, PNG o WebP.';
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      clearCoverSelection();
+      coverError = 'La imagen supera el límite de 10 MB.';
+      return;
+    }
+
+    revokeCoverPreview();
+    coverFile = file;
+    coverObjectUrl = URL.createObjectURL(file);
+    coverPreviewUrl = coverObjectUrl;
+  }
+
+  function formatCoverFileSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  async function uploadCover(): Promise<void> {
+    if (!book || !coverFile || coverUploading) return;
+    if (
+      !(await askConfirm({
+        title: 'Sustituir portada',
+        message: `¿Sustituir la portada de «${book.title}»?`,
+        details: [
+          'Se sustituirá cover.jpg y se regenerarán las variantes WebP de la portada.',
+          'La portada anterior se guardará en la carpeta de copias de seguridad.',
+          'El EPUB y metadata.opf no se modifican.',
+        ],
+        confirmLabel: 'Subir portada',
+      }))
+    ) {
+      return;
+    }
+
+    coverUploading = true;
+    coverError = null;
+    coverSuccess = null;
+    try {
+      const result = await curationApi.uploadBookCover(bookId, coverFile);
+      book = { ...book, coverUrl: result.coverUrl };
+      clearCoverSelection();
+      coverSuccess = 'Portada actualizada.';
+      oncoverchanged?.();
+    } catch (cause) {
+      coverError = cause instanceof Error ? cause.message : 'No se pudo subir la nueva portada';
+    } finally {
+      coverUploading = false;
     }
   }
 
@@ -850,6 +951,72 @@
 {#if loading && !book}
   <p class="muted">Cargando…</p>
 {:else if book}
+  {#if auth.isAdmin}
+    <section class="section cover-edit-section">
+      <h2>Portada</h2>
+      <div class="cover-edit-layout">
+        <div class="cover-edit-preview">
+          {#if coverPreviewUrl}
+            <div class="cover cover-edit-cover">
+              <img src={coverPreviewUrl} alt="Vista previa de la nueva portada" />
+            </div>
+          {:else}
+            <CoverImage src={book.coverUrl} alt={`Portada de ${book.title}`} sizes="160px" />
+          {/if}
+        </div>
+        <div class="cover-edit-controls">
+          <p class="muted">
+            Sustituye la portada de la biblioteca. Se guardará como cover.jpg y se generarán las
+            variantes WebP; el EPUB no se modifica.
+          </p>
+          <label class="btn btn-ghost cover-file-button">
+            {coverFile ? 'Elegir otra imagen' : 'Seleccionar imagen'}
+            <input
+              bind:this={coverInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-label="Seleccionar imagen de portada"
+              onchange={handleCoverFile}
+              disabled={coverUploading}
+            />
+          </label>
+          {#if coverFile}
+            <p class="muted cover-file-meta">
+              {coverFile.name} · {formatCoverFileSize(coverFile.size)}
+            </p>
+          {/if}
+          {#if coverFile}
+            <div class="actions">
+              <button
+                class="btn"
+                type="button"
+                onclick={() => void uploadCover()}
+                disabled={coverUploading}
+                aria-busy={coverUploading}
+              >
+                {coverUploading ? 'Subiendo…' : 'Subir portada'}
+              </button>
+              <button
+                class="btn btn-ghost"
+                type="button"
+                onclick={() => clearCoverSelection()}
+                disabled={coverUploading}
+              >
+                Cancelar selección
+              </button>
+            </div>
+          {/if}
+          {#if coverError}
+            <p class="error" role="alert">{coverError}</p>
+          {/if}
+          {#if coverSuccess}
+            <p class="badge ok" role="status" aria-live="polite">{coverSuccess}</p>
+          {/if}
+        </div>
+      </div>
+    </section>
+  {/if}
+
   <form class="form panel" onsubmit={saveMetadata}>
     <div class="form-grid">
       <label class="full">Título <input bind:value={title} required /></label>
