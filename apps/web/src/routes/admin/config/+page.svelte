@@ -1061,6 +1061,22 @@
       {:else if ratings.finishedAt}
         <p class="muted">No se cargaron puntuaciones nuevas.</p>
       {/if}
+
+      {#if ratings.withoutRatingResults.length > 0}
+        <details class="moves" open>
+          <summary>Libros sin puntuación ({ratings.withoutRatingResults.length})</summary>
+          <ul class="move-list">
+            {#each ratings.withoutRatingResults as item (item.bookId)}
+              <li>
+                <a href={`/books/${item.bookId}`}>{item.title}</a>
+                <span class="rating-without-isbn">ISBN {item.isbn13}</span>
+              </li>
+            {/each}
+          </ul>
+        </details>
+      {:else if ratings.finishedAt && ratings.withoutRating > 0}
+        <p class="muted">No se recibió el detalle de los libros sin puntuación de este lote.</p>
+      {/if}
     {/if}
   </section>
 

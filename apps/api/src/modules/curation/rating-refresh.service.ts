@@ -55,6 +55,7 @@ export class RatingRefreshService {
       ...this.state,
       errors: [...this.state.errors],
       results: this.state.results.map((result) => ({ ...result })),
+      withoutRatingResults: this.state.withoutRatingResults.map((result) => ({ ...result })),
     };
   }
 
@@ -101,6 +102,11 @@ export class RatingRefreshService {
               } else {
                 await this.bookRatings.markProviderChecked(book.id, HARDCOVER_PROVIDER);
                 this.state.withoutRating += 1;
+                this.state.withoutRatingResults.push({
+                  bookId: book.id,
+                  title: book.title,
+                  isbn13: book.isbn13,
+                });
               }
             } catch (error) {
               const message = messageOf(error);
@@ -159,6 +165,7 @@ function createState(): RatingRefreshState {
     failed: 0,
     errors: [],
     results: [],
+    withoutRatingResults: [],
     startedAt: null,
     finishedAt: null,
     lastError: null,
