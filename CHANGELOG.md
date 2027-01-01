@@ -7,6 +7,25 @@ y el proyecto usa [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.7] - 2027-01-01
+
+### Added
+
+- **Libros sin puntuación en el refresco:** el resultado de **Puntuaciones de
+  libros** muestra ahora un desplegable **Libros sin puntuación (N)** con enlace
+  a cada ficha e ISBN, separado de **Puntuaciones cargadas** y **Ver fallos**.
+- **Subir portada desde el editor:** **Editar libro** muestra la portada actual,
+  permite seleccionar una imagen JPEG, PNG o WebP con vista previa y sustituirla
+  mediante confirmación. El servidor valida la imagen con `sharp`, genera
+  `cover.jpg` y las variantes WebP, conserva una copia de la portada anterior en
+  `backups/covers` y no modifica el EPUB.
+
+### Changed
+
+- Nuevo endpoint administrativo `POST /api/admin/books/:id/cover` con límite de
+  10 MB; la portada se actualiza en la ficha y los listados sin recargar el
+  editor ni perder cambios sin guardar.
+
 ## [0.6.6] - 2026-12-30
 
 ### Added
