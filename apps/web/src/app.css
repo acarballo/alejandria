@@ -1594,6 +1594,12 @@ textarea {
   font-size: 0.72rem;
 }
 
+.rating-without-isbn {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+}
+
 .issue-group {
   background: var(--surface);
   border: 1px solid var(--surface-2);

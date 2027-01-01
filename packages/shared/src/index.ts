@@ -308,6 +308,12 @@ export interface RatingRefreshItem {
   previousRatingAt: string | null;
 }
 
+export interface RatingWithoutResult {
+  bookId: string;
+  title: string;
+  isbn13: string;
+}
+
 export interface RatingStats {
   totalBooks: number;
   ratedBooks: number;
@@ -324,6 +330,7 @@ export interface RatingRefreshState {
   failed: number;
   errors: string[];
   results: RatingRefreshItem[];
+  withoutRatingResults: RatingWithoutResult[];
   startedAt: string | null;
   finishedAt: string | null;
   lastError: string | null;
