@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -11,13 +12,17 @@ import {
   Query,
   Res,
   StreamableFile,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { createReadStream } from 'node:fs';
 import type { Response } from 'express';
 import type {
   AdminOverview,
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
+  BookCoverUploadResult,
   BookDeletionResult,
   BookLocation,
   BookIssuesResponse,
@@ -44,6 +49,8 @@ import { LanguageCheckService } from './language-check.service';
 import { RatingRefreshService } from './rating-refresh.service';
 import { BookRatingService } from './book-rating.service';
 import { EpubCheckService } from './epub-check.service';
+
+const MAX_COVER_BYTES = 10 * 1024 * 1024;
 
 @Controller('admin')
 @Roles('ADMIN')
@@ -137,6 +144,19 @@ export class CurationController {
     @Body() dto: ImportBookMetadataDto,
   ): Promise<BookMetadataImportResult> {
     return this.curationService.importBookMetadata(id, dto);
+  }
+
+  @Post('books/:id/cover')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_COVER_BYTES } }))
+  uploadCover(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<BookCoverUploadResult> {
+    if (!file) {
+      throw new BadRequestException('Falta el fichero de imagen (campo "file")');
+    }
+    return this.curationService.uploadBookCover(id, file.buffer);
   }
 
   @Get('books/:id/cover')

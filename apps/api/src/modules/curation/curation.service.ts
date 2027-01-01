@@ -5,6 +5,7 @@ import type {
   AuthorIssueGroup,
   AuthorIssuesResponse,
   AuthorSummaryWithCount,
+  BookCoverUploadResult,
   BookDeletionResult,
   BookLocation,
   BookIssueGroup,
@@ -17,8 +18,9 @@ import type {
   SeriesGapGroup,
   SeriesIssuesResponse,
 } from '@alejandria/shared';
-import { lstat, readdir, realpath, rmdir, unlink } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readdir, realpath, rmdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
+import sharp from 'sharp';
 import { PrismaService } from '../../prisma/prisma.service';
 import { buildMetadataOpf } from '../import/epub/opf-writer';
 import {
@@ -530,6 +532,100 @@ export class CurationService {
 
     await this.prisma.book.update({ where: { id }, data });
     await this.regenerateSidecars(id);
+  }
+
+  async uploadBookCover(id: string, buffer: Buffer): Promise<BookCoverUploadResult> {
+    if (!buffer?.length) {
+      throw new BadRequestException('El archivo de imagen está vacío');
+    }
+
+    const book = await this.prisma.book.findUnique({
+      where: { id },
+      select: { id: true, filePath: true, coverHash: true },
+    });
+    if (!book) {
+      throw new NotFoundException('Libro no encontrado');
+    }
+
+    let metadata: sharp.Metadata;
+    try {
+      metadata = await sharp(buffer, { failOn: 'error' }).metadata();
+    } catch {
+      throw new BadRequestException('El archivo no es una imagen válida');
+    }
+
+    const allowed = ['jpeg', 'png', 'webp'];
+    if (!metadata.format || !allowed.includes(metadata.format)) {
+      throw new BadRequestException('Formato de imagen no permitido. Usa JPEG, PNG o WebP.');
+    }
+    if (!metadata.width || !metadata.height) {
+      throw new BadRequestException('La imagen no tiene unas dimensiones válidas');
+    }
+
+    let processed: Buffer;
+    try {
+      processed = await sharp(buffer, { failOn: 'error' })
+        .rotate()
+        .jpeg({ quality: 85 })
+        .toBuffer();
+    } catch {
+      throw new BadRequestException('No se pudo procesar la imagen');
+    }
+
+    const processedMetadata = await sharp(processed).metadata();
+    const coverHash = this.storage.sha256Buffer(processed);
+    const directory = path.dirname(book.filePath);
+    if (!(await this.storage.pathExists(directory))) {
+      throw new BadRequestException('La carpeta del libro no existe');
+    }
+
+    try {
+      const currentCover = path.join(directory, 'cover.jpg');
+      if (await this.storage.pathExists(currentCover)) {
+        const backupDir = path.join(path.dirname(this.storage.libraryDir), 'backups', 'covers');
+        await mkdir(backupDir, { recursive: true });
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+        await copyFile(currentCover, path.join(backupDir, `${timestamp}-${book.id}.jpg`));
+      }
+    } catch {
+      // La copia de seguridad no debe bloquear la subida de la portada.
+    }
+
+    await this.storage.writeCoverVariants(processed, coverHash);
+    const wroteCover = await this.storage.writeCoverJpegFromBuffer(processed, directory);
+    if (!wroteCover) {
+      throw new BadRequestException('No se pudo escribir la portada en la carpeta del libro');
+    }
+
+    await this.prisma.book.update({
+      where: { id },
+      data: { coverHash },
+    });
+
+    if (book.coverHash && book.coverHash !== coverHash) {
+      const shared = await this.prisma.book.count({
+        where: { coverHash: book.coverHash, id: { not: id } },
+      });
+      if (shared === 0) {
+        const coverDir = path.resolve(this.storage.coverDir);
+        for (const suffix of ['sm', 'md']) {
+          const target = path.resolve(coverDir, `${book.coverHash}-${suffix}.webp`);
+          if (isPathInside(coverDir, target)) {
+            await unlink(target).catch(() => {});
+          }
+        }
+      }
+    }
+
+    return {
+      bookId: book.id,
+      coverHash,
+      coverUrl: this.storage.coverUrl(coverHash, 'sm'),
+      width: processedMetadata.width ?? null,
+      height: processedMetadata.height ?? null,
+      format: 'jpeg',
+      bytes: processed.length,
+    };
   }
 
   async getBookLocation(id: string): Promise<BookLocation> {
