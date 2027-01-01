@@ -220,14 +220,18 @@ API: `GET /api/admin/issues/authors`, `POST /api/admin/authors/:id/merge`,
   en solo lectura, con opción de copiarla.
 - **Puntuaciones:** combina las valoraciones de Open Library y Hardcover con una
   media ponderada por votos; el refresco manual se lanza desde **Configuración →
-  Mantenimiento**, muestra la nota previa y su fecha, y ofrece totales globales
-  de libros puntuados y sin puntuar.
+  Mantenimiento**, muestra la nota previa y su fecha, los libros sin puntuación
+  obtenida y totales globales de libros puntuados y sin puntuar.
+- **Portada:** el editor muestra la portada actual y permite subir una imagen
+  JPEG, PNG o WebP para sustituirla, con vista previa y copia de seguridad de la
+  anterior; el EPUB no se modifica.
 - Al guardar se **regeneran** `metadata.opf` y, si hay portada, `cover.jpg`.
 
 API: `GET /api/admin/issues/books`, `POST /api/admin/issues/languages/scan`,
 `GET /api/admin/issues/languages/state`, `GET /api/admin/books/:id/isbn-candidates`,
-`GET /api/admin/books/:id/location`, `PATCH /api/admin/books/:id`,
-`PUT /api/admin/books/:id/authors`, `DELETE /api/admin/series/:id`,
+`GET /api/admin/books/:id/location`, `POST /api/admin/books/:id/cover`,
+`PATCH /api/admin/books/:id`, `PUT /api/admin/books/:id/authors`,
+`DELETE /api/admin/series/:id`,
 `POST /api/admin/books/ratings/refresh`, `GET /api/admin/books/ratings/state`,
 `GET /api/admin/books/ratings/stats`, `GET /api/admin/metadata/providers` y
 `PUT /api/admin/metadata/providers/:id`.
